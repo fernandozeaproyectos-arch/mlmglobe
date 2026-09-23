@@ -10,33 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EnRenderTestSlugRouteImport } from './routes/en/render-test.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnRenderTestSlugRoute = EnRenderTestSlugRouteImport.update({
+  id: '/en/render-test/$slug',
+  path: '/en/render-test/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/en/render-test/$slug': typeof EnRenderTestSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/en/render-test/$slug': typeof EnRenderTestSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/en/render-test/$slug': typeof EnRenderTestSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/en/render-test/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/en/render-test/$slug'
+  id: '__root__' | '/' | '/en/render-test/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EnRenderTestSlugRoute: typeof EnRenderTestSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +58,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en/render-test/$slug': {
+      id: '/en/render-test/$slug'
+      path: '/en/render-test/$slug'
+      fullPath: '/en/render-test/$slug'
+      preLoaderRoute: typeof EnRenderTestSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EnRenderTestSlugRoute: EnRenderTestSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
