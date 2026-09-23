@@ -14,7 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      render_test: {
+        Row: {
+          body: string
+          id: string
+          slug: string
+          title: string
+        }
+        Insert: {
+          body: string
+          id?: string
+          slug: string
+          title: string
+        }
+        Update: {
+          body?: string
+          id?: string
+          slug?: string
+          title?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
