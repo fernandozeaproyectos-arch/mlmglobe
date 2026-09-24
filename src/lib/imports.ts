@@ -17,7 +17,8 @@ export type PlanRow = {
 };
 export type Plan = { kind: Kind; refused: string | null; rows: PlanRow[] };
 
-type AnyRow = Record<string, unknown> & { id: string };
+type AnyRow = { id: string; slug?: unknown; parent_company_id?: unknown; normalized_domain?: unknown; company_id?: unknown; status?: unknown; verified_by?: unknown; verified_at?: unknown; source_key?: unknown; normalized_url?: unknown; verification_status?: unknown } & { [k: string]: unknown };
+type R = {blocks_automation: string; cadence: string; category: string; company_slug: string; country_iso: string; desk: string; domain_type: string; evidence_url: string; founded_year: string; is_competitor: string; is_public: string; kind: string; label: string; legal_name: string; normalized_domain: string; notes: string; origin_country_iso: string; parent_company_slug: string; query_template: string; requires_subscription: string; source_key: string; source_language: string; source_type: string; status: string; tier: string; trade_name: string; url: string; verification_status: string;};
 export type Ref = {
   countries: Map<string, string>;             // ISO code -> id
   companies: Map<string, AnyRow>;             // slug -> row
@@ -79,10 +80,11 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
 
   for (let i = 0; i < rows.length; i++) {
     const line = i + 2;
-    const r = Object.fromEntries(want.map((h, j) => [h, (rows[i][j] ?? "").trim()]));
+    const cells = rows[i] ?? [];
+    const r = Object.fromEntries(want.map((h, j) => [h, (cells[j] ?? "").trim()])) as R;
     const issues: Issue[] = [];
     const notes: string[] = [];
-    if (rows[i].length !== want.length) issues.push({ column: "(row)", message: `has ${rows[i].length} columns, expected ${want.length}` });
+    if (cells.length !== want.length) issues.push({ column: "(row)", message: `has ${cells.length} columns, expected ${want.length}` });
     let key = "";
     let payload: Record<string, unknown> = {};
     let existing: AnyRow | undefined;
@@ -113,8 +115,8 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
       existing = ref.companies.get(key);
       payload = { slug: key, legal_name: r.legal_name, trade_name: r.trade_name || null, origin_country_id: country, founded_year: year, category: r.category || null, status };
       const parentId = parentSlug ? (ref.companies.get(parentSlug)?.id ?? null) : null;
-      if (existing && parentSlug && parentId && existing.parent_company_id !== parentId) payload.parent_company_id = parentId;
-      if (existing && !parentSlug && existing.parent_company_id) payload.parent_company_id = null;
+      if (existing && parentSlug && parentId && existing.parent_company_id !== parentId) payload["parent_company_id"] = parentId;
+      if (existing && !parentSlug && existing.parent_company_id) payload["parent_company_id"] = null;
     }
 
     if (kind === "domains") {
@@ -136,9 +138,9 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
       if (existing && co && existing.company_id !== co.id) issues.push({ column: "normalized_domain", message: `already registered to another company` });
       payload = { company_id: co?.id, normalized_domain: host, domain_type: type, status, evidence_url: r.evidence_url || null };
       if (status === "verified") {
-        if (existing?.status === "verified") { payload.verified_by = existing.verified_by; payload.verified_at = existing.verified_at; }
-        else { payload.verified_by = ref.userId; payload.verified_at = ref.now; }
-      } else { payload.verified_by = null; payload.verified_at = null; }
+        if (existing?.status === "verified") { payload["verified_by"] = existing.verified_by; payload["verified_at"] = existing.verified_at; }
+        else { payload["verified_by"] = ref.userId; payload["verified_at"] = ref.now; }
+      } else { payload["verified_by"] = null; payload["verified_at"] = null; }
     }
 
     if (kind === "watchlist") {
@@ -148,7 +150,7 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
       const wk = enumOf(EN.watch_kind, r.kind, "kind", issues);
       const st = enumOf(EN.source_type, r.source_type, "source_type", issues);
       const tier = enumOf(EN.source_tier, r.tier, "tier", issues);
-      if (st && tier && !TIER_FOR[st]?.includes(tier)) issues.push({ column: "tier", message: `${tier} is not allowed for source_type ${st} (allowed: ${TIER_FOR[st].join(", ")})` });
+      if (st && tier && !TIER_FOR[st]?.includes(tier)) issues.push({ column: "tier", message: `${tier} is not allowed for source_type ${st} (allowed: ${(TIER_FOR[st] ?? []).join(", ")})` });
       const url = r.url ? await ref.normUrl(r.url) : null;
       if (!url) issues.push({ column: "url", message: `invalid URL "${r.url}"` });
       if (r.query_template) {
@@ -185,9 +187,9 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
         blocks_automation: bool(r.blocks_automation, "blocks_automation", issues), verification_status: ver, notes: r.notes || null,
       };
       if (ver === "verified") {
-        if (existing?.verification_status === "verified" && existing.normalized_url === url) { payload.verified_by = existing.verified_by; payload.verified_at = existing.verified_at; }
-        else { payload.verified_by = ref.userId; payload.verified_at = ref.now; }
-      } else { payload.verified_by = null; payload.verified_at = null; }
+        if (existing?.verification_status === "verified" && existing.normalized_url === url) { payload["verified_by"] = existing.verified_by; payload["verified_at"] = existing.verified_at; }
+        else { payload["verified_by"] = ref.userId; payload["verified_at"] = ref.now; }
+      } else { payload["verified_by"] = null; payload["verified_at"] = null; }
     }
 
     if (seen.has(key)) issues.push({ column: kind === "watchlist" ? "source_key" : kind === "companies" ? "company_slug" : "normalized_domain", message: `duplicate key (also on line ${seen.get(key)})` });
