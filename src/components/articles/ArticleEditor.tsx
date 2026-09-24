@@ -103,7 +103,7 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
     try {
       if (!id) {
         const created = await must(supabase.from("articles").insert({ ...row, article_language: f!.article_language }).select("id").single());
-        await nav({ to: "/admin/articles/$id", params: { id: created.id } });
+        await nav({ to: "/admin/articles/$id", params: { id: created!.id } });
       } else {
         await must(supabase.from("articles").update(row).eq("id", id));
         setOk("Saved.");
