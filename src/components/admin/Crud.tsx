@@ -20,7 +20,8 @@ export type CrudProps = {
 type Row = Record<string, unknown>;
 const AUDIT = ["created_at", "updated_at", "created_by", "updated_by"];
 // Untyped access: the table name is dynamic. RLS still governs every request.
-const from = (t: string) => (supabase.from as unknown as (t: string) => ReturnType<typeof supabase.from>)(t);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const from = (t: string): any => (supabase.from as unknown as (t: string) => unknown)(t);
 
 function useFk(f: Field) {
   return useQuery({

@@ -37,7 +37,7 @@ async function loadRef(role: Role, uid: string): Promise<Ref> {
 async function exportCsv(kind: Kind) {
   if (kind === "companies") {
     const rows = await must(supabase.from("companies").select("slug,legal_name,trade_name,founded_year,category,status,is_public,countries(iso_code),parent:companies!companies_parent_company_id_fkey(slug)").order("slug"));
-    return toCsv(HEADERS.companies, rows.map((r) => [r.slug, r.legal_name, r.trade_name, (r.countries as { iso_code: string } | null)?.iso_code, r.founded_year, r.category, r.status, (r.parent as { slug: string } | null)?.slug, r.is_public, ""]));
+    return toCsv(HEADERS.companies, rows.map((r) => [r.slug, r.legal_name, r.trade_name, (r.countries as { iso_code: string } | null)?.iso_code, r.founded_year, r.category, r.status, (r.parent as unknown as { slug: string } | null)?.slug, r.is_public, ""]));
   }
   if (kind === "domains") {
     const rows = await must(supabase.from("company_domains").select("normalized_domain,domain_type,status,evidence_url,companies(slug)").order("normalized_domain"));

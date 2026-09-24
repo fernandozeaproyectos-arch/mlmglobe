@@ -35,7 +35,7 @@ function Companies({ role }: { role: Role }) {
       <Crud table="companies" title="Company list" orderBy="legal_name" searchKey="legal_name" canWrite={writable}
         note="is_public is changed only in the company detail, after the database guard passes."
         defaults={{ status: "active" }}
-        rowActions={(r) => <button type="button" className="underline" onClick={() => setSel(r.id as string)}>Open</button>}
+        rowActions={(r) => <button type="button" className="underline" onClick={() => setSel(r["id"] as string)}>Open</button>}
         fields={[
           { key: "legal_name", type: "text", required: true }, { key: "trade_name", type: "text" }, { key: "slug", type: "text", required: true },
           { key: "status", type: "enum", options: E.company_status }, { key: "is_public", type: "bool", readOnly: true },
@@ -92,7 +92,7 @@ function CompanyDetail({ id, role }: { id: string; role: Role }) {
   };
   const markReviewed = async () => {
     const { data } = await supabase.auth.getUser();
-    const { error } = await supabase.from("companies").update({ last_reviewed_at: new Date().toISOString(), last_reviewed_by: data.user?.id }).eq("id", id);
+    const { error } = await supabase.from("companies").update({ last_reviewed_at: new Date().toISOString(), last_reviewed_by: data.user?.id ?? null }).eq("id", id);
     if (error) setErr(dbMessage(error)); qc.invalidateQueries({ queryKey: ["company", id] });
   };
   return (

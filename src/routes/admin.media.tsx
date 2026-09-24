@@ -56,7 +56,7 @@ function Upload() {
         variants[k] = { path, width: v.w, height: v.h };
       }
       await must(supabase.from("media_assets").insert({
-        storage_path: variants.article.path, original_path: orig, mime_type: file.type, width: bmp.width, height: bmp.height, variants,
+        storage_path: variants["article"]!.path, original_path: orig, mime_type: file.type, width: bmp.width, height: bmp.height, variants,
         rights_basis: m.rights_basis.trim(), credit: m.credit.trim() || null, rights_internal_notes: m.rights_internal_notes || null,
         alt_en: m.alt_en || null, alt_es: m.alt_es || null, caption_en: m.caption_en || null, caption_es: m.caption_es || null,
       }));

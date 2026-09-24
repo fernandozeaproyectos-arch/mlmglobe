@@ -39,7 +39,7 @@ function Inbox({ role }: { role: Role }) {
     const { error } = await supabase.from("watch_signals").update(patch as never).eq("id", id);
     if (error) setErr(dbMessage(error)); qc.invalidateQueries({ queryKey: ["signals"] });
   };
-  const rows = [...(q.data ?? [])].sort((a, b) => PRI[a.priority] - PRI[b.priority]);
+  const rows = [...(q.data ?? [])].sort((a, b) => (PRI[a.priority] ?? 3) - (PRI[b.priority] ?? 3));
   return (
     <div>
       <label className="text-sm">Show <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded border"><option value="open">open (new + triaged)</option>{E.signal_status.map((s) => <option key={s}>{s}</option>)}</select></label>

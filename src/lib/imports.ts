@@ -13,7 +13,7 @@ export type Issue = { column: string; message: string };
 export type Action = "create" | "update" | "unchanged" | "rejected";
 export type PlanRow = {
   line: number; key: string; action: Action; issues: Issue[]; notes: string[];
-  payload?: Record<string, unknown>; existingId?: string; parentSlug?: string | null;
+  payload?: Record<string, unknown> | undefined; existingId?: string | undefined; parentSlug?: string | null | undefined;
 };
 export type Plan = { kind: Kind; refused: string | null; rows: PlanRow[] };
 

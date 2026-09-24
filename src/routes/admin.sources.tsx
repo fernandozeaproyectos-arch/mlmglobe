@@ -58,7 +58,7 @@ function ReviewOfficial() {
     for (const k of picked) {
       const { error } = await supabase.rpc("review_confirm_official_source", {
         p_company_id: company, p_url: url, p_publication_name: pub, p_source_language: lang, p_field_keys: [k],
-        p_root_supports_facts: root, p_source_title: title || undefined,
+        p_root_supports_facts: root, ...(title ? { p_source_title: title } : {}),
       });
       out.push({ key: k, ok: !error, msg: error ? dbMessage(error) : "accepted as evidence" });
     }
@@ -100,7 +100,7 @@ function Sources({ role }: { role: Role }) {
       {roleIn(role, ["admin", "reviewer"]) && <ReviewOfficial />}
       <Crud table="sources" title="Source library" orderBy="retrieved_date" ascending={false} searchKey="publication_name" canWrite={canEdit || role === "author"} canDelete={roleIn(role, ["admin", "editor"])}
         defaults={{ verification_status: "unverified", retrieved_date: new Date().toISOString().slice(0, 10) }}
-        rowActions={(r) => ["official_site", "newsroom"].includes(r.source_type as string) ? <DomainOrigin companyId={r.company_id as string | null} host={r.normalized_hostname as string} /> : null}
+        rowActions={(r) => ["official_site", "newsroom"].includes(r["source_type"] as string) ? <DomainOrigin companyId={r["company_id"] as string | null} host={r["normalized_hostname"] as string} /> : null}
         fields={[
           { key: "publication_name", type: "text", required: true }, { key: "source_title", type: "text" }, { key: "source_type", type: "enum", options: E.source_type, required: true },
           { key: "tier", type: "enum", options: E.source_tier, required: true }, { key: "verification_status", type: "enum", options: E.source_verification_status },
