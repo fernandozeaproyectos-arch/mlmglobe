@@ -80,7 +80,7 @@ function AdminLayout() {
           <li><Link to="/admin" activeOptions={{ exact: true }} activeProps={{ className: "font-semibold underline" }}>Overview</Link></li>
           {visible.map((s) => (
             <li key={s.key}>
-              <Link to={`/admin/${s.key}`} activeProps={{ className: "font-semibold underline" }}>{s.label}</Link>
+              <Link to={`/admin/${s.key}` as "/admin/articles"} activeProps={{ className: "font-semibold underline" }}>{s.label}</Link>
             </li>
           ))}
         </ul>
