@@ -12,6 +12,19 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
+import { Route as AdminCompaniesRouteImport } from './routes/admin.companies'
+import { Route as AdminFactFieldsRouteImport } from './routes/admin.fact-fields'
+import { Route as AdminGlossaryRouteImport } from './routes/admin.glossary'
+import { Route as AdminImportsRouteImport } from './routes/admin.imports'
+import { Route as AdminMarketsRouteImport } from './routes/admin.markets'
+import { Route as AdminMediaRouteImport } from './routes/admin.media'
+import { Route as AdminPeopleRouteImport } from './routes/admin.people'
+import { Route as AdminRankingsRouteImport } from './routes/admin.rankings'
+import { Route as AdminSignalsRouteImport } from './routes/admin.signals'
+import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
+import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
+import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,28 +41,180 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminArticlesRoute = AdminArticlesRouteImport.update({
+  id: '/articles',
+  path: '/articles',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCompaniesRoute = AdminCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFactFieldsRoute = AdminFactFieldsRouteImport.update({
+  id: '/fact-fields',
+  path: '/fact-fields',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminGlossaryRoute = AdminGlossaryRouteImport.update({
+  id: '/glossary',
+  path: '/glossary',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportsRoute = AdminImportsRouteImport.update({
+  id: '/imports',
+  path: '/imports',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMarketsRoute = AdminMarketsRouteImport.update({
+  id: '/markets',
+  path: '/markets',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMediaRoute = AdminMediaRouteImport.update({
+  id: '/media',
+  path: '/media',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPeopleRoute = AdminPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRankingsRoute = AdminRankingsRouteImport.update({
+  id: '/rankings',
+  path: '/rankings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSignalsRoute = AdminSignalsRouteImport.update({
+  id: '/signals',
+  path: '/signals',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSourcesRoute = AdminSourcesRouteImport.update({
+  id: '/sources',
+  path: '/sources',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTopicsRoute = AdminTopicsRouteImport.update({
+  id: '/topics',
+  path: '/topics',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
+  id: '/watchlist',
+  path: '/watchlist',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/admin/articles': typeof AdminArticlesRoute
+  '/admin/companies': typeof AdminCompaniesRoute
+  '/admin/fact-fields': typeof AdminFactFieldsRoute
+  '/admin/glossary': typeof AdminGlossaryRoute
+  '/admin/imports': typeof AdminImportsRoute
+  '/admin/markets': typeof AdminMarketsRoute
+  '/admin/media': typeof AdminMediaRoute
+  '/admin/people': typeof AdminPeopleRoute
+  '/admin/rankings': typeof AdminRankingsRoute
+  '/admin/signals': typeof AdminSignalsRoute
+  '/admin/sources': typeof AdminSourcesRoute
+  '/admin/topics': typeof AdminTopicsRoute
+  '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin/': typeof AdminIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin/articles': typeof AdminArticlesRoute
+  '/admin/companies': typeof AdminCompaniesRoute
+  '/admin/fact-fields': typeof AdminFactFieldsRoute
+  '/admin/glossary': typeof AdminGlossaryRoute
+  '/admin/imports': typeof AdminImportsRoute
+  '/admin/markets': typeof AdminMarketsRoute
+  '/admin/media': typeof AdminMediaRoute
+  '/admin/people': typeof AdminPeopleRoute
+  '/admin/rankings': typeof AdminRankingsRoute
+  '/admin/signals': typeof AdminSignalsRoute
+  '/admin/sources': typeof AdminSourcesRoute
+  '/admin/topics': typeof AdminTopicsRoute
+  '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin': typeof AdminIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
+  '/admin/articles': typeof AdminArticlesRoute
+  '/admin/companies': typeof AdminCompaniesRoute
+  '/admin/fact-fields': typeof AdminFactFieldsRoute
+  '/admin/glossary': typeof AdminGlossaryRoute
+  '/admin/imports': typeof AdminImportsRoute
+  '/admin/markets': typeof AdminMarketsRoute
+  '/admin/media': typeof AdminMediaRoute
+  '/admin/people': typeof AdminPeopleRoute
+  '/admin/rankings': typeof AdminRankingsRoute
+  '/admin/signals': typeof AdminSignalsRoute
+  '/admin/sources': typeof AdminSourcesRoute
+  '/admin/topics': typeof AdminTopicsRoute
+  '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/admin/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/admin/articles'
+    | '/admin/companies'
+    | '/admin/fact-fields'
+    | '/admin/glossary'
+    | '/admin/imports'
+    | '/admin/markets'
+    | '/admin/media'
+    | '/admin/people'
+    | '/admin/rankings'
+    | '/admin/signals'
+    | '/admin/sources'
+    | '/admin/topics'
+    | '/admin/watchlist'
+    | '/admin/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin'
-  id: '__root__' | '/' | '/admin' | '/admin/'
+  to:
+    | '/'
+    | '/admin/articles'
+    | '/admin/companies'
+    | '/admin/fact-fields'
+    | '/admin/glossary'
+    | '/admin/imports'
+    | '/admin/markets'
+    | '/admin/media'
+    | '/admin/people'
+    | '/admin/rankings'
+    | '/admin/signals'
+    | '/admin/sources'
+    | '/admin/topics'
+    | '/admin/watchlist'
+    | '/admin'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/admin/articles'
+    | '/admin/companies'
+    | '/admin/fact-fields'
+    | '/admin/glossary'
+    | '/admin/imports'
+    | '/admin/markets'
+    | '/admin/media'
+    | '/admin/people'
+    | '/admin/rankings'
+    | '/admin/signals'
+    | '/admin/sources'
+    | '/admin/topics'
+    | '/admin/watchlist'
+    | '/admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -80,14 +245,131 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/articles': {
+      id: '/admin/articles'
+      path: '/articles'
+      fullPath: '/admin/articles'
+      preLoaderRoute: typeof AdminArticlesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/companies': {
+      id: '/admin/companies'
+      path: '/companies'
+      fullPath: '/admin/companies'
+      preLoaderRoute: typeof AdminCompaniesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/fact-fields': {
+      id: '/admin/fact-fields'
+      path: '/fact-fields'
+      fullPath: '/admin/fact-fields'
+      preLoaderRoute: typeof AdminFactFieldsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/glossary': {
+      id: '/admin/glossary'
+      path: '/glossary'
+      fullPath: '/admin/glossary'
+      preLoaderRoute: typeof AdminGlossaryRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/imports': {
+      id: '/admin/imports'
+      path: '/imports'
+      fullPath: '/admin/imports'
+      preLoaderRoute: typeof AdminImportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/markets': {
+      id: '/admin/markets'
+      path: '/markets'
+      fullPath: '/admin/markets'
+      preLoaderRoute: typeof AdminMarketsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/media': {
+      id: '/admin/media'
+      path: '/media'
+      fullPath: '/admin/media'
+      preLoaderRoute: typeof AdminMediaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/people': {
+      id: '/admin/people'
+      path: '/people'
+      fullPath: '/admin/people'
+      preLoaderRoute: typeof AdminPeopleRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/rankings': {
+      id: '/admin/rankings'
+      path: '/rankings'
+      fullPath: '/admin/rankings'
+      preLoaderRoute: typeof AdminRankingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/signals': {
+      id: '/admin/signals'
+      path: '/signals'
+      fullPath: '/admin/signals'
+      preLoaderRoute: typeof AdminSignalsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/sources': {
+      id: '/admin/sources'
+      path: '/sources'
+      fullPath: '/admin/sources'
+      preLoaderRoute: typeof AdminSourcesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/topics': {
+      id: '/admin/topics'
+      path: '/topics'
+      fullPath: '/admin/topics'
+      preLoaderRoute: typeof AdminTopicsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/watchlist': {
+      id: '/admin/watchlist'
+      path: '/watchlist'
+      fullPath: '/admin/watchlist'
+      preLoaderRoute: typeof AdminWatchlistRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
+  AdminArticlesRoute: typeof AdminArticlesRoute
+  AdminCompaniesRoute: typeof AdminCompaniesRoute
+  AdminFactFieldsRoute: typeof AdminFactFieldsRoute
+  AdminGlossaryRoute: typeof AdminGlossaryRoute
+  AdminImportsRoute: typeof AdminImportsRoute
+  AdminMarketsRoute: typeof AdminMarketsRoute
+  AdminMediaRoute: typeof AdminMediaRoute
+  AdminPeopleRoute: typeof AdminPeopleRoute
+  AdminRankingsRoute: typeof AdminRankingsRoute
+  AdminSignalsRoute: typeof AdminSignalsRoute
+  AdminSourcesRoute: typeof AdminSourcesRoute
+  AdminTopicsRoute: typeof AdminTopicsRoute
+  AdminWatchlistRoute: typeof AdminWatchlistRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminArticlesRoute: AdminArticlesRoute,
+  AdminCompaniesRoute: AdminCompaniesRoute,
+  AdminFactFieldsRoute: AdminFactFieldsRoute,
+  AdminGlossaryRoute: AdminGlossaryRoute,
+  AdminImportsRoute: AdminImportsRoute,
+  AdminMarketsRoute: AdminMarketsRoute,
+  AdminMediaRoute: AdminMediaRoute,
+  AdminPeopleRoute: AdminPeopleRoute,
+  AdminRankingsRoute: AdminRankingsRoute,
+  AdminSignalsRoute: AdminSignalsRoute,
+  AdminSourcesRoute: AdminSourcesRoute,
+  AdminTopicsRoute: AdminTopicsRoute,
+  AdminWatchlistRoute: AdminWatchlistRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
