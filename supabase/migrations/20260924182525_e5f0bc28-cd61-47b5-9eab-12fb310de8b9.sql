@@ -1,0 +1,25 @@
+-- 0020 Index review: cover foreign keys used by RLS checks, joins and deletes.
+create index if not exists companies_origin_country_idx on public.companies(origin_country_id);
+create index if not exists company_fact_values_field_idx on public.company_fact_values(field_key);
+create index if not exists company_fact_sources_field_idx on public.company_fact_sources(field_key);
+create index if not exists people_country_idx on public.people(country_id);
+create index if not exists company_people_source_idx on public.company_people(source_id);
+create index if not exists company_markets_source_idx on public.company_markets(source_id);
+create index if not exists topics_fallback_image_idx on public.topics(fallback_image_id);
+create index if not exists articles_featured_image_idx on public.articles(featured_image_id);
+create index if not exists articles_primary_source_idx on public.articles(primary_source_id);
+create index if not exists article_responses_source_idx on public.article_responses(source_id);
+create index if not exists translations_source_article_idx on public.translations(source_article_id);
+create index if not exists translations_target_article_idx on public.translations(target_article_id);
+create index if not exists glossary_counterpart_idx on public.glossary_terms(counterpart_term_id);
+create index if not exists glossary_source_idx on public.glossary_terms(source_id);
+create index if not exists activity_log_actor_idx on public.editorial_activity_log(actor_id);
+create index if not exists activity_log_table_time_idx on public.editorial_activity_log(table_name, occurred_at desc);
+create index if not exists watchlist_country_idx on public.watchlist_items(country_id);
+create index if not exists watchlist_owner_idx on public.watchlist_items(owner_profile_id);
+create index if not exists watch_signals_company_idx on public.watch_signals(company_id);
+create index if not exists watch_signals_country_idx on public.watch_signals(country_id);
+create index if not exists watch_signals_source_idx on public.watch_signals(source_id);
+create index if not exists metric_snapshots_source_idx on public.metric_snapshots(source_id);
+create index if not exists ranking_editions_methodology_idx on public.ranking_editions(methodology_id);
+create index if not exists ranking_corrections_edition_idx on public.ranking_corrections(edition_id);
