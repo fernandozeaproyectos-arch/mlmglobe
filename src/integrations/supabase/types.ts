@@ -1539,6 +1539,179 @@ export type Database = {
           },
         ]
       }
+      metric_definitions: {
+        Row: {
+          active: boolean
+          allowed_source_tiers: Database["public"]["Enums"]["source_tier"][]
+          created_at: string
+          created_by: string | null
+          description_en: string
+          description_es: string
+          favorable_direction: string
+          label_en: string
+          label_es: string
+          methodology_notes: string | null
+          metric_key: string
+          normalization_method: string
+          periodicity: string
+          unit: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          allowed_source_tiers: Database["public"]["Enums"]["source_tier"][]
+          created_at?: string
+          created_by?: string | null
+          description_en: string
+          description_es: string
+          favorable_direction: string
+          label_en: string
+          label_es: string
+          methodology_notes?: string | null
+          metric_key: string
+          normalization_method: string
+          periodicity: string
+          unit: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          allowed_source_tiers?: Database["public"]["Enums"]["source_tier"][]
+          created_at?: string
+          created_by?: string | null
+          description_en?: string
+          description_es?: string
+          favorable_direction?: string
+          label_en?: string
+          label_es?: string
+          methodology_notes?: string | null
+          metric_key?: string
+          normalization_method?: string
+          periodicity?: string
+          unit?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metric_definitions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metric_definitions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      metric_snapshots: {
+        Row: {
+          captured_at: string
+          company_id: string | null
+          country_id: string | null
+          created_at: string
+          created_by: string | null
+          figure_basis: Database["public"]["Enums"]["figure_basis"]
+          id: string
+          methodology_version: string
+          metric_key: string
+          person_id: string | null
+          source_id: string
+          updated_at: string
+          updated_by: string | null
+          value: number
+        }
+        Insert: {
+          captured_at: string
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          figure_basis: Database["public"]["Enums"]["figure_basis"]
+          id?: string
+          methodology_version: string
+          metric_key: string
+          person_id?: string | null
+          source_id: string
+          updated_at?: string
+          updated_by?: string | null
+          value: number
+        }
+        Update: {
+          captured_at?: string
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          figure_basis?: Database["public"]["Enums"]["figure_basis"]
+          id?: string
+          methodology_version?: string
+          metric_key?: string
+          person_id?: string | null
+          source_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metric_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metric_snapshots_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metric_snapshots_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metric_snapshots_metric_key_fkey"
+            columns: ["metric_key"]
+            isOneToOne: false
+            referencedRelation: "metric_definitions"
+            referencedColumns: ["metric_key"]
+          },
+          {
+            foreignKeyName: "metric_snapshots_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metric_snapshots_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "metric_snapshots_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       people: {
         Row: {
           biography_en: string | null
@@ -1701,6 +1874,412 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "profiles_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ranking_corrections: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          edition_id: string
+          entry_id: string | null
+          id: string
+          internal_reason: string
+          previous_snapshot: Json
+          public_note: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          edition_id: string
+          entry_id?: string | null
+          id?: string
+          internal_reason: string
+          previous_snapshot: Json
+          public_note?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          edition_id?: string
+          entry_id?: string | null
+          id?: string
+          internal_reason?: string
+          previous_snapshot?: Json
+          public_note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_corrections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_corrections_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "ranking_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_corrections_entry_fk"
+            columns: ["entry_id", "edition_id"]
+            isOneToOne: false
+            referencedRelation: "ranking_entries"
+            referencedColumns: ["id", "edition_id"]
+          },
+        ]
+      }
+      ranking_editions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          cutoff_date: string | null
+          id: string
+          methodology_id: string
+          participant_kind: string
+          published_at: string | null
+          slug: string
+          state: Database["public"]["Enums"]["ranking_state"]
+          title_en: string
+          title_es: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          cutoff_date?: string | null
+          id?: string
+          methodology_id: string
+          participant_kind: string
+          published_at?: string | null
+          slug: string
+          state?: Database["public"]["Enums"]["ranking_state"]
+          title_en: string
+          title_es: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          cutoff_date?: string | null
+          id?: string
+          methodology_id?: string
+          participant_kind?: string
+          published_at?: string | null
+          slug?: string
+          state?: Database["public"]["Enums"]["ranking_state"]
+          title_en?: string
+          title_es?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_editions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_editions_methodology_id_fkey"
+            columns: ["methodology_id"]
+            isOneToOne: false
+            referencedRelation: "ranking_methodologies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_editions_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ranking_entries: {
+        Row: {
+          company_id: string | null
+          country_id: string | null
+          created_at: string
+          created_by: string | null
+          edition_id: string
+          id: string
+          person_id: string | null
+          position: number
+          score: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          edition_id: string
+          id?: string
+          person_id?: string | null
+          position: number
+          score?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          edition_id?: string
+          id?: string
+          person_id?: string | null
+          position?: number
+          score?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_entries_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entries_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entries_edition_id_fkey"
+            columns: ["edition_id"]
+            isOneToOne: false
+            referencedRelation: "ranking_editions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entries_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ranking_entry_metrics: {
+        Row: {
+          calculation_note: string | null
+          contribution: number
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          id: string
+          metric_snapshot_id: string
+          normalized_value: number
+          raw_value: number
+          updated_at: string
+          updated_by: string | null
+          weight: number
+        }
+        Insert: {
+          calculation_note?: string | null
+          contribution: number
+          created_at?: string
+          created_by?: string | null
+          entry_id: string
+          id?: string
+          metric_snapshot_id: string
+          normalized_value: number
+          raw_value: number
+          updated_at?: string
+          updated_by?: string | null
+          weight: number
+        }
+        Update: {
+          calculation_note?: string | null
+          contribution?: number
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string
+          id?: string
+          metric_snapshot_id?: string
+          normalized_value?: number
+          raw_value?: number
+          updated_at?: string
+          updated_by?: string | null
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_entry_metrics_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entry_metrics_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "ranking_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entry_metrics_metric_snapshot_id_fkey"
+            columns: ["metric_snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "metric_snapshots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entry_metrics_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ranking_entry_sources: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entry_id: string
+          note: string | null
+          source_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entry_id: string
+          note?: string | null
+          source_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entry_id?: string
+          note?: string | null
+          source_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_entry_sources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entry_sources_entry_id_fkey"
+            columns: ["entry_id"]
+            isOneToOne: false
+            referencedRelation: "ranking_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entry_sources_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_entry_sources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ranking_methodologies: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          description_en: string
+          description_es: string
+          id: string
+          name_en: string
+          name_es: string
+          score_method: string
+          slug: string
+          updated_at: string
+          updated_by: string | null
+          version: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          description_en: string
+          description_es: string
+          id?: string
+          name_en: string
+          name_es: string
+          score_method?: string
+          slug: string
+          updated_at?: string
+          updated_by?: string | null
+          version: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          description_en?: string
+          description_es?: string
+          id?: string
+          name_en?: string
+          name_es?: string
+          score_method?: string
+          slug?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_methodologies_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_methodologies_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -2272,9 +2851,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      article_advisories: { Args: { p_article_id: string }; Returns: string[] }
+      article_fallback_image_resolves: {
+        Args: { p_article_id: string }
+        Returns: boolean
+      }
+      article_forcing_conditions: {
+        Args: { p_article_id: string }
+        Returns: string[]
+      }
       article_publication_blockers: {
         Args: { p_article_id: string }
         Returns: string[]
+      }
+      article_transition_allowed: {
+        Args: {
+          p_from: Database["public"]["Enums"]["article_state"]
+          p_to: Database["public"]["Enums"]["article_state"]
+        }
+        Returns: boolean
       }
       check_article_primary_source: {
         Args: { p_article_id: string }
@@ -2307,6 +2902,14 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: string[]
       }
+      convert_signal_to_article: {
+        Args: {
+          p_article_id: string
+          p_role?: Database["public"]["Enums"]["source_role"]
+          p_signal_id: string
+        }
+        Returns: string
+      }
       ensure_my_profile: {
         Args: { p_full_name?: string }
         Returns: {
@@ -2332,6 +2935,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      force_enhanced_risk: {
+        Args: { p_article_id: string; p_reason: string }
+        Returns: undefined
+      }
       has_active_role: {
         Args: {
           _roles: Database["public"]["Enums"]["user_role"][]
@@ -2340,6 +2947,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _uid: string }; Returns: boolean }
+      is_commercial_metric_text: { Args: { p: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
       is_link_array: { Args: { p: Json }; Returns: boolean }
       is_official_hostname: {
@@ -2354,8 +2962,38 @@ export type Database = {
       is_safe_html: { Args: { p: string }; Returns: boolean }
       is_valid_bcp47: { Args: { p: string }; Returns: boolean }
       is_valid_hostname: { Args: { p: string }; Returns: boolean }
+      normalize_headline: { Args: { p: string }; Returns: string }
       normalize_hostname: { Args: { p: string }; Returns: string }
       normalize_url: { Args: { p: string }; Returns: string }
+      participant_kind: {
+        Args: { p_company: string; p_country: string; p_person: string }
+        Returns: string
+      }
+      person_public_eligible: {
+        Args: { p_person_id: string }
+        Returns: boolean
+      }
+      publish_due_articles: {
+        Args: { p_limit?: number }
+        Returns: {
+          article_id: string
+          error: string
+          published: boolean
+        }[]
+      }
+      ranking_edition_blockers: {
+        Args: { p_edition_id: string }
+        Returns: string[]
+      }
+      ranking_edition_editable: {
+        Args: { p_edition_id: string }
+        Returns: boolean
+      }
+      ranking_edition_snapshot: {
+        Args: { p_edition_id: string }
+        Returns: Json
+      }
+      refresh_watch_next_due: { Args: never; Returns: number }
       review_confirm_official_source: {
         Args: {
           p_company_id: string
@@ -2378,8 +3016,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      sources_independent: {
+        Args: { p_a: string; p_b: string }
+        Returns: boolean
+      }
       watch_cadence_interval: {
         Args: { p: Database["public"]["Enums"]["watch_cadence"] }
+        Returns: string
+      }
+      watch_next_due: {
+        Args: {
+          p_cadence: Database["public"]["Enums"]["watch_cadence"]
+          p_current: string
+          p_last_checked: string
+          p_status: Database["public"]["Enums"]["watch_status"]
+          p_verification: Database["public"]["Enums"]["source_verification_status"]
+        }
         Returns: string
       }
     }
@@ -2442,6 +3094,7 @@ export type Database = {
         | "distributor"
         | "specialist"
         | "other"
+      ranking_state: "draft" | "in_review" | "published" | "archived"
       response_status: "requested" | "received" | "declined" | "no_response"
       signal_priority: "routine" | "elevated" | "immediate"
       signal_status: "new" | "triaged" | "discarded" | "converted"
@@ -2694,6 +3347,7 @@ export const Constants = {
         "specialist",
         "other",
       ],
+      ranking_state: ["draft", "in_review", "published", "archived"],
       response_status: ["requested", "received", "declined", "no_response"],
       signal_priority: ["routine", "elevated", "immediate"],
       signal_status: ["new", "triaged", "discarded", "converted"],
