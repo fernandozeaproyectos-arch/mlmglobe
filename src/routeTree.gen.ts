@@ -26,6 +26,9 @@ import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
+import { Route as AdminArticlesIndexRouteImport } from './routes/admin.articles.index'
+import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
+import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -112,11 +115,26 @@ const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminArticlesIndexRoute = AdminArticlesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminArticlesRoute,
+} as any)
+const AdminArticlesIdRoute = AdminArticlesIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AdminArticlesRoute,
+} as any)
+const AdminArticlesNewRoute = AdminArticlesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminArticlesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/admin/articles': typeof AdminArticlesRoute
+  '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -131,10 +149,12 @@ export interface FileRoutesByFullPath {
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/admin/articles/': typeof AdminArticlesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/admin/articles': typeof AdminArticlesRoute
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -149,12 +169,15 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/admin/articles': typeof AdminArticlesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/admin/articles': typeof AdminArticlesRoute
+  '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -169,6 +192,9 @@ export interface FileRoutesById {
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/articles/$id': typeof AdminArticlesIdRoute
+  '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/admin/articles/': typeof AdminArticlesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -190,10 +216,12 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/watchlist'
     | '/admin/'
+    | '/admin/articles/$id'
+    | '/admin/articles/new'
+    | '/admin/articles/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/admin/articles'
     | '/admin/companies'
     | '/admin/fact-fields'
     | '/admin/glossary'
@@ -208,6 +236,9 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/watchlist'
     | '/admin'
+    | '/admin/articles/$id'
+    | '/admin/articles/new'
+    | '/admin/articles'
   id:
     | '__root__'
     | '/'
@@ -227,6 +258,9 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/admin/watchlist'
     | '/admin/'
+    | '/admin/articles/$id'
+    | '/admin/articles/new'
+    | '/admin/articles/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -355,11 +389,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWatchlistRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/articles/': {
+      id: '/admin/articles/'
+      path: '/'
+      fullPath: '/admin/articles/'
+      preLoaderRoute: typeof AdminArticlesIndexRouteImport
+      parentRoute: typeof AdminArticlesRoute
+    }
+    '/admin/articles/$id': {
+      id: '/admin/articles/$id'
+      path: '/$id'
+      fullPath: '/admin/articles/$id'
+      preLoaderRoute: typeof AdminArticlesIdRouteImport
+      parentRoute: typeof AdminArticlesRoute
+    }
+    '/admin/articles/new': {
+      id: '/admin/articles/new'
+      path: '/new'
+      fullPath: '/admin/articles/new'
+      preLoaderRoute: typeof AdminArticlesNewRouteImport
+      parentRoute: typeof AdminArticlesRoute
+    }
   }
 }
 
+interface AdminArticlesRouteChildren {
+  AdminArticlesIdRoute: typeof AdminArticlesIdRoute
+  AdminArticlesNewRoute: typeof AdminArticlesNewRoute
+  AdminArticlesIndexRoute: typeof AdminArticlesIndexRoute
+}
+
+const AdminArticlesRouteChildren: AdminArticlesRouteChildren = {
+  AdminArticlesIdRoute: AdminArticlesIdRoute,
+  AdminArticlesNewRoute: AdminArticlesNewRoute,
+  AdminArticlesIndexRoute: AdminArticlesIndexRoute,
+}
+
+const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
+  AdminArticlesRouteChildren,
+)
+
 interface AdminRouteChildren {
-  AdminArticlesRoute: typeof AdminArticlesRoute
+  AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
   AdminCompaniesRoute: typeof AdminCompaniesRoute
   AdminFactFieldsRoute: typeof AdminFactFieldsRoute
   AdminGlossaryRoute: typeof AdminGlossaryRoute
@@ -377,7 +448,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminArticlesRoute: AdminArticlesRoute,
+  AdminArticlesRoute: AdminArticlesRouteWithChildren,
   AdminCompaniesRoute: AdminCompaniesRoute,
   AdminFactFieldsRoute: AdminFactFieldsRoute,
   AdminGlossaryRoute: AdminGlossaryRoute,
