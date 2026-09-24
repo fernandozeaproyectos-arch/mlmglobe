@@ -54,7 +54,7 @@ BEGIN
   PERFORM pg_temp.as_system();
   INSERT INTO t_results (area, name, ok, detail) VALUES (p_area, p_name,
     CASE WHEN p_expect IS NULL THEN err IS NULL
-         ELSE err IS NOT NULL AND err <> '__expected_error_not_raised__' AND err ~* p_expect END,
+         ELSE err IS NOT NULL AND err <> '__expected_error_not_raised__' AND err !~* 'malformed array literal' AND err ~* p_expect END,
     coalesce(err, 'ok'));
 END $f$;
 
@@ -592,11 +592,11 @@ $q$);
 SELECT pg_temp.chk('html', 'script in body rejected [negative]', $q$
   PERFORM pg_temp.article('a_xss', 'XSS test');
   UPDATE public.articles SET body_html = '<p>x</p><script>alert(1)</script>' WHERE id = pg_temp.id('a_xss');
-$q$, 'unsafe');
+$q$, 'unsafe|articles_body_html_check');
 SELECT pg_temp.chk('html', 'inline handler and javascript: URL rejected [negative]', $q$
   PERFORM pg_temp.article('a_xss2', 'XSS test two');
   UPDATE public.articles SET body_html = '<a href="JaVa script:alert(1)" onmouseover="x">x</a>' WHERE id = pg_temp.id('a_xss2');
-$q$, 'unsafe');
+$q$, 'unsafe|articles_body_html_check');
 SELECT pg_temp.chk('workflow', 'draft -> published directly rejected [negative]', $q$
   PERFORM pg_temp.article('a_skip', 'Skip review test');
   PERFORM pg_temp.attach('a_skip', 's_media_c', 'primary');
