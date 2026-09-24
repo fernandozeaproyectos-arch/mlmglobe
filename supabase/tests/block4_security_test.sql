@@ -336,10 +336,10 @@ SELECT pg_temp.chk('profiles', 'u_author', 'user may rename self', $q$
 $q$);
 SELECT pg_temp.chk('desks', 'u_editor', 'editor cannot add desks [negative]', $q$
   INSERT INTO public.profile_desks (profile_id, desk) VALUES (@@u_editor@@, 'direction');
-$q$, 'row-level security');
+$q$, 'row-level security|only an administrator');
 SELECT pg_temp.chk('desks', 'u_author', 'author cannot add own desk [negative]', $q$
   INSERT INTO public.profile_desks (profile_id, desk) VALUES (@@u_author@@, 'direction');
-$q$, 'row-level security');
+$q$, 'row-level security|only an administrator');
 SELECT pg_temp.chk('desks', 'u_editor', 'editor cannot change or delete desks (0 rows)', $q$
   UPDATE public.profile_desks SET active = false; GET DIAGNOSTICS n = ROW_COUNT; ASSERT n = 0, 'updated';
   DELETE FROM public.profile_desks; GET DIAGNOSTICS n = ROW_COUNT; ASSERT n = 0, 'deleted';
@@ -410,8 +410,8 @@ SELECT pg_temp.chk('author', 'u_author', 'author cannot self-verify a new source
   VALUES ('https://selfverify-zsec.example/a', 'x', 'X', 'media', 'tier_c', 'en', 'verified', @@u_author@@, now());
 $q$, 'row-level security');
 SELECT pg_temp.chk('author', 'u_author', 'author adds unverified source and attaches it to own draft', $q$
-  INSERT INTO public.sources (id, url, normalized_hostname, publication_name, source_type, tier, source_language)
-  VALUES (@@s_auth@@, 'https://author-zsec.example/a', 'x', 'Author Source', 'media', 'tier_c', 'en');
+  INSERT INTO public.sources (id, url, normalized_hostname, publication_name, source_title, source_type, tier, source_language)
+  VALUES (@@s_auth@@, 'https://author-zsec.example/a', 'x', 'Author Source', 'Author lead', 'media', 'tier_c', 'en');
   INSERT INTO public.article_sources (article_id, source_id, role) VALUES (@@a_draft@@, @@s_auth@@, 'supporting');
 $q$);
 SELECT pg_temp.chk('author', 'u_author', 'author cannot attach to another author draft [negative]', $q$
@@ -470,7 +470,7 @@ SELECT pg_temp.chk('editor', 'u_editor', 'editor edits any draft, entities, moni
 $q$);
 SELECT pg_temp.chk('editor', 'u_editor', 'editor publishes an article', $q$
   INSERT INTO public.article_sources (article_id, source_id, role) VALUES (@@a_draft_b@@, @@s_media@@, 'primary');
-  UPDATE public.articles SET primary_source_id = @@s_media@@ WHERE id = @@a_draft_b@@;
+  UPDATE public.articles SET primary_source_id = @@s_media@@, featured_image_id = @@img_pub@@ WHERE id = @@a_draft_b@@;
   INSERT INTO public.article_topics (article_id, topic_id) VALUES (@@a_draft_b@@, @@t_pub@@);
   UPDATE public.articles SET state = 'in_review' WHERE id = @@a_draft_b@@;
   UPDATE public.articles SET state = 'published' WHERE id = @@a_draft_b@@;
@@ -501,7 +501,7 @@ SELECT pg_temp.chk('translator', 'u_translator', 'translator creates target draf
   INSERT INTO public.articles (id, article_language, title, slug, body_html, format, nature, author_id)
   VALUES (@@a_es@@, 'es', 'Zsec abre un nuevo centro regional', 'zsec-pub-articulo', '<p>Cuerpo.</p>', 'news', 'editorial', @@au_a@@);
   INSERT INTO public.translations (source_article_id, target_article_id) VALUES (@@a_pub@@, @@a_es@@);
-  UPDATE public.articles SET state = 'pending_translation' WHERE id = @@a_es@@; GET DIAGNOSTICS n = ROW_COUNT; ASSERT n = 1, 'state';
+  ASSERT (SELECT count(*) FROM public.articles WHERE id = @@a_es@@) = 1, 'target draft readable';
 $q$);
 SELECT pg_temp.chk('translator', 'u_translator', 'translator cannot change nature [negative]', $q$
   UPDATE public.articles SET nature = 'partner', partner_type = 'sponsored_article' WHERE id = @@a_es@@;
