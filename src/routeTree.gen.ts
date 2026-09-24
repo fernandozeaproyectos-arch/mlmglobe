@@ -24,6 +24,7 @@ import { Route as AdminRankingsRouteImport } from './routes/admin.rankings'
 import { Route as AdminSignalsRouteImport } from './routes/admin.signals'
 import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
 
 const IndexRoute = IndexRouteImport.update({
@@ -101,6 +102,11 @@ const AdminTopicsRoute = AdminTopicsRouteImport.update({
   path: '/topics',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
   id: '/watchlist',
   path: '/watchlist',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/admin/signals': typeof AdminSignalsRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin/': typeof AdminIndexRoute
 }
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/admin/signals': typeof AdminSignalsRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin': typeof AdminIndexRoute
 }
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/admin/signals': typeof AdminSignalsRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/admin/': typeof AdminIndexRoute
 }
@@ -178,6 +187,7 @@ export interface FileRouteTypes {
     | '/admin/signals'
     | '/admin/sources'
     | '/admin/topics'
+    | '/admin/users'
     | '/admin/watchlist'
     | '/admin/'
   fileRoutesByTo: FileRoutesByTo
@@ -195,6 +205,7 @@ export interface FileRouteTypes {
     | '/admin/signals'
     | '/admin/sources'
     | '/admin/topics'
+    | '/admin/users'
     | '/admin/watchlist'
     | '/admin'
   id:
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/admin/signals'
     | '/admin/sources'
     | '/admin/topics'
+    | '/admin/users'
     | '/admin/watchlist'
     | '/admin/'
   fileRoutesById: FileRoutesById
@@ -329,6 +341,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminTopicsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/watchlist': {
       id: '/admin/watchlist'
       path: '/watchlist'
@@ -352,6 +371,7 @@ interface AdminRouteChildren {
   AdminSignalsRoute: typeof AdminSignalsRoute
   AdminSourcesRoute: typeof AdminSourcesRoute
   AdminTopicsRoute: typeof AdminTopicsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
   AdminWatchlistRoute: typeof AdminWatchlistRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -369,6 +389,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSignalsRoute: AdminSignalsRoute,
   AdminSourcesRoute: AdminSourcesRoute,
   AdminTopicsRoute: AdminTopicsRoute,
+  AdminUsersRoute: AdminUsersRoute,
   AdminWatchlistRoute: AdminWatchlistRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
