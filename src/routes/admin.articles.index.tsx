@@ -20,7 +20,7 @@ function Queue() {
     queryKey: ["article-queue", state],
     queryFn: () => {
       let s = supabase.from("articles")
-        .select("id,title,state,nature,format,article_language,editorial_risk,updated_at,scheduled_for,authors!articles_author_id_fkey(display_name)")
+        .select("id,title,state,nature,format,article_language,editorial_risk,updated_at,scheduled_for,authors(display_name)")
         .order("updated_at", { ascending: false }).limit(200);
       if (state !== "all") s = s.eq("state", state);
       return must(s);
