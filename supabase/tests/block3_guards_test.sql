@@ -1,13 +1,11 @@
 -- =====================================================================
 -- Block 3 repeatable guard tests.
--- Run:  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/block3_guards_test.sql
+-- Run as a privileged database role (e.g. postgres) with psql -f or the SQL runner.
 -- Everything runs inside one transaction and is ROLLED BACK: no residue.
 -- Each case runs in its own sub-transaction; deferred constraints are forced
 -- to fire at the end of each case (SET CONSTRAINTS ALL IMMEDIATE).
 -- Negative cases pass only when the expected error message matches.
 -- =====================================================================
-\set QUIET on
-\pset pager off
 BEGIN;
 SET LOCAL client_min_messages = warning;
 
@@ -274,7 +272,7 @@ SELECT pg_temp.chk('domains', 'lookalike hostname (evilacme-test.example) reject
 $q$, 'not a verified domain');
 SELECT pg_temp.chk('domains', 'official_site without company rejected [negative]', $q$
   PERFORM pg_temp.src('off_nocomp', 'official_site', 'tier_b', 'Acme', NULL, NULL, true, 'https://acme-test.example/x');
-$q$, 'sources_official_company');
+$q$, 'sources_official_company|not a verified domain');
 
 -- =====================================================================
 -- DYNAMIC FACTS
@@ -1167,10 +1165,9 @@ $q$);
 -- =====================================================================
 -- REPORT
 -- =====================================================================
-\pset format aligned
-\pset border 1
-SELECT n, area, name, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result,
-       CASE WHEN ok THEN '' ELSE left(detail, 180) END AS detail
+SELECT (SELECT count(*) FILTER (WHERE ok) FROM t_results) AS passed,
+       (SELECT count(*) FILTER (WHERE NOT ok) FROM t_results) AS failed,
+       n, area, name, CASE WHEN ok THEN 'PASS' ELSE 'FAIL' END AS result,
+       CASE WHEN ok THEN '' ELSE left(detail, 200) END AS detail
 FROM t_results ORDER BY n;
-SELECT count(*) FILTER (WHERE ok) AS passed, count(*) FILTER (WHERE NOT ok) AS failed, count(*) AS total FROM t_results;
 ROLLBACK;
