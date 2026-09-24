@@ -111,9 +111,8 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
         else if (!ref.companies.has(parentSlug) && !fileSlugs.has(parentSlug)) issues.push({ column: "parent_company_slug", message: `unknown company "${parentSlug}"` });
       }
       if (r.is_public && r.is_public.toLowerCase() !== "false") notes.push("is_public ignored: publication happens only through the database guard.");
-      if (r.notes) notes.push("notes are not stored (no notes field on companies).");
       existing = ref.companies.get(key);
-      payload = { slug: key, legal_name: r.legal_name, trade_name: r.trade_name || null, origin_country_id: country, founded_year: year, category: r.category || null, status };
+      payload = { slug: key, legal_name: r.legal_name, trade_name: r.trade_name || null, origin_country_id: country, founded_year: year, category: r.category || null, status, internal_notes: r.notes || null };
       const parentId = parentSlug ? (ref.companies.get(parentSlug)?.id ?? null) : null;
       if (existing && parentSlug && parentId && existing.parent_company_id !== parentId) payload["parent_company_id"] = parentId;
       if (existing && !parentSlug && existing.parent_company_id) payload["parent_company_id"] = null;
@@ -133,10 +132,9 @@ export async function planImport(kind: Kind, header: string[], rows: string[][],
         status = "unverified";
         notes.push("forced to unverified: a file cannot grant verification without evidence and an authorized verifier.");
       }
-      if (r.notes) notes.push("notes are not stored (no notes field on company domains).");
       existing = ref.domains.find((d) => d.normalized_domain === host);
       if (existing && co && existing.company_id !== co.id) issues.push({ column: "normalized_domain", message: `already registered to another company` });
-      payload = { company_id: co?.id, normalized_domain: host, domain_type: type, status, evidence_url: r.evidence_url || null };
+      payload = { company_id: co?.id, normalized_domain: host, domain_type: type, status, evidence_url: r.evidence_url || null, internal_notes: r.notes || null };
       if (status === "verified") {
         if (existing?.status === "verified") { payload["verified_by"] = existing.verified_by; payload["verified_at"] = existing.verified_at; }
         else { payload["verified_by"] = ref.userId; payload["verified_at"] = ref.now; }

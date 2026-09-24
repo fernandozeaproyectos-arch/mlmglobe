@@ -11,7 +11,7 @@ export const Route = createFileRoute("/admin/media")({
 });
 
 const ORIGINALS = "media-originals"; // private bucket
-const VARIANTS = "media-variants";   // public bucket, optimized copies only
+const VARIANTS = "media-variants";   // private bucket; optimized copies only (public delivery to be added with public pages)
 const SIZES = { article: [1200, 0], card: [600, 400], social: [1200, 630] } as const;
 const MIME = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
 
