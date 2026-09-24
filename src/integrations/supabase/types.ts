@@ -698,6 +698,7 @@ export type Database = {
           created_by: string | null
           founded_year: number | null
           id: string
+          internal_notes: string | null
           is_public: boolean
           last_reviewed_at: string | null
           last_reviewed_by: string | null
@@ -716,6 +717,7 @@ export type Database = {
           created_by?: string | null
           founded_year?: number | null
           id?: string
+          internal_notes?: string | null
           is_public?: boolean
           last_reviewed_at?: string | null
           last_reviewed_by?: string | null
@@ -734,6 +736,7 @@ export type Database = {
           created_by?: string | null
           founded_year?: number | null
           id?: string
+          internal_notes?: string | null
           is_public?: boolean
           last_reviewed_at?: string | null
           last_reviewed_by?: string | null
@@ -799,6 +802,7 @@ export type Database = {
           domain_type: Database["public"]["Enums"]["domain_type"]
           evidence_url: string | null
           id: string
+          internal_notes: string | null
           normalized_domain: string
           status: Database["public"]["Enums"]["domain_status"]
           updated_at: string
@@ -813,6 +817,7 @@ export type Database = {
           domain_type: Database["public"]["Enums"]["domain_type"]
           evidence_url?: string | null
           id?: string
+          internal_notes?: string | null
           normalized_domain: string
           status?: Database["public"]["Enums"]["domain_status"]
           updated_at?: string
@@ -827,6 +832,7 @@ export type Database = {
           domain_type?: Database["public"]["Enums"]["domain_type"]
           evidence_url?: string | null
           id?: string
+          internal_notes?: string | null
           normalized_domain?: string
           status?: Database["public"]["Enums"]["domain_status"]
           updated_at?: string
@@ -3532,6 +3538,16 @@ export type Database = {
         Args: { p_edition_id: string }
         Returns: Json
       }
+      record_watch_check: {
+        Args: {
+          p_error_message: string
+          p_item_id: string
+          p_notes: string
+          p_result: Database["public"]["Enums"]["watch_check_result"]
+          p_signals: Json
+        }
+        Returns: string
+      }
       refresh_watch_next_due: { Args: never; Returns: number }
       review_confirm_official_source: {
         Args: {
@@ -3547,6 +3563,10 @@ export type Database = {
         Returns: string
       }
       sanitize_html: { Args: { p: string }; Returns: string }
+      set_article_primary_source: {
+        Args: { p_article_id: string; p_source_id: string }
+        Returns: string
+      }
       source_satisfies_policy: {
         Args: {
           p_company_id: string
