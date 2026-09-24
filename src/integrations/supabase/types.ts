@@ -1932,6 +1932,341 @@ export type Database = {
           },
         ]
       }
+      watch_checks: {
+        Row: {
+          checked_at: string
+          checked_by: string | null
+          created_at: string
+          error_message: string | null
+          id: string
+          notes: string | null
+          result: Database["public"]["Enums"]["watch_check_result"]
+          watchlist_item_id: string
+        }
+        Insert: {
+          checked_at?: string
+          checked_by?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          notes?: string | null
+          result: Database["public"]["Enums"]["watch_check_result"]
+          watchlist_item_id: string
+        }
+        Update: {
+          checked_at?: string
+          checked_by?: string | null
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          notes?: string | null
+          result?: Database["public"]["Enums"]["watch_check_result"]
+          watchlist_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watch_checks_checked_by_fkey"
+            columns: ["checked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_checks_watchlist_item_id_fkey"
+            columns: ["watchlist_item_id"]
+            isOneToOne: false
+            referencedRelation: "watchlist_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watch_signals: {
+        Row: {
+          article_id: string | null
+          assigned_desk: Database["public"]["Enums"]["editorial_desk"] | null
+          company_id: string | null
+          country_id: string | null
+          created_at: string
+          created_by: string | null
+          discard_reason: string | null
+          follow_up_at: string | null
+          headline: string
+          id: string
+          immediate_reason: string | null
+          observed_at: string
+          priority: Database["public"]["Enums"]["signal_priority"]
+          requires_legal_review: boolean
+          source_id: string | null
+          status: Database["public"]["Enums"]["signal_status"]
+          summary: string | null
+          triaged_at: string | null
+          triaged_by: string | null
+          updated_at: string
+          updated_by: string | null
+          url: string | null
+          watch_check_id: string
+          watchlist_item_id: string
+        }
+        Insert: {
+          article_id?: string | null
+          assigned_desk?: Database["public"]["Enums"]["editorial_desk"] | null
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          discard_reason?: string | null
+          follow_up_at?: string | null
+          headline: string
+          id?: string
+          immediate_reason?: string | null
+          observed_at?: string
+          priority?: Database["public"]["Enums"]["signal_priority"]
+          requires_legal_review?: boolean
+          source_id?: string | null
+          status?: Database["public"]["Enums"]["signal_status"]
+          summary?: string | null
+          triaged_at?: string | null
+          triaged_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          url?: string | null
+          watch_check_id: string
+          watchlist_item_id: string
+        }
+        Update: {
+          article_id?: string | null
+          assigned_desk?: Database["public"]["Enums"]["editorial_desk"] | null
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          discard_reason?: string | null
+          follow_up_at?: string | null
+          headline?: string
+          id?: string
+          immediate_reason?: string | null
+          observed_at?: string
+          priority?: Database["public"]["Enums"]["signal_priority"]
+          requires_legal_review?: boolean
+          source_id?: string | null
+          status?: Database["public"]["Enums"]["signal_status"]
+          summary?: string | null
+          triaged_at?: string | null
+          triaged_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          url?: string | null
+          watch_check_id?: string
+          watchlist_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watch_signals_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_check_same_item"
+            columns: ["watch_check_id", "watchlist_item_id"]
+            isOneToOne: false
+            referencedRelation: "watch_checks"
+            referencedColumns: ["id", "watchlist_item_id"]
+          },
+          {
+            foreignKeyName: "watch_signals_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_triaged_by_fkey"
+            columns: ["triaged_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watch_signals_watchlist_item_id_fkey"
+            columns: ["watchlist_item_id"]
+            isOneToOne: false
+            referencedRelation: "watchlist_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      watchlist_items: {
+        Row: {
+          blocks_automation: boolean
+          cadence: Database["public"]["Enums"]["watch_cadence"]
+          company_id: string | null
+          country_id: string | null
+          created_at: string
+          created_by: string | null
+          desk: Database["public"]["Enums"]["editorial_desk"]
+          id: string
+          is_competitor: boolean
+          kind: Database["public"]["Enums"]["watch_kind"]
+          label: string
+          last_checked_at: string | null
+          next_due_at: string | null
+          normalized_hostname: string
+          normalized_url: string
+          notes: string | null
+          owner_profile_id: string | null
+          query_template: string | null
+          requires_subscription: boolean
+          source_key: string
+          source_language: string
+          source_type_on_conversion: Database["public"]["Enums"]["source_type"]
+          status: Database["public"]["Enums"]["watch_status"]
+          tier: Database["public"]["Enums"]["source_tier"]
+          updated_at: string
+          updated_by: string | null
+          url: string
+          verification_status: Database["public"]["Enums"]["source_verification_status"]
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          blocks_automation?: boolean
+          cadence: Database["public"]["Enums"]["watch_cadence"]
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          desk: Database["public"]["Enums"]["editorial_desk"]
+          id?: string
+          is_competitor?: boolean
+          kind: Database["public"]["Enums"]["watch_kind"]
+          label: string
+          last_checked_at?: string | null
+          next_due_at?: string | null
+          normalized_hostname: string
+          normalized_url: string
+          notes?: string | null
+          owner_profile_id?: string | null
+          query_template?: string | null
+          requires_subscription?: boolean
+          source_key: string
+          source_language: string
+          source_type_on_conversion: Database["public"]["Enums"]["source_type"]
+          status?: Database["public"]["Enums"]["watch_status"]
+          tier: Database["public"]["Enums"]["source_tier"]
+          updated_at?: string
+          updated_by?: string | null
+          url: string
+          verification_status?: Database["public"]["Enums"]["source_verification_status"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          blocks_automation?: boolean
+          cadence?: Database["public"]["Enums"]["watch_cadence"]
+          company_id?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          desk?: Database["public"]["Enums"]["editorial_desk"]
+          id?: string
+          is_competitor?: boolean
+          kind?: Database["public"]["Enums"]["watch_kind"]
+          label?: string
+          last_checked_at?: string | null
+          next_due_at?: string | null
+          normalized_hostname?: string
+          normalized_url?: string
+          notes?: string | null
+          owner_profile_id?: string | null
+          query_template?: string | null
+          requires_subscription?: boolean
+          source_key?: string
+          source_language?: string
+          source_type_on_conversion?: Database["public"]["Enums"]["source_type"]
+          status?: Database["public"]["Enums"]["watch_status"]
+          tier?: Database["public"]["Enums"]["source_tier"]
+          updated_at?: string
+          updated_by?: string | null
+          url?: string
+          verification_status?: Database["public"]["Enums"]["source_verification_status"]
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchlist_items_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_items_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_items_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_items_owner_profile_id_fkey"
+            columns: ["owner_profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_items_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_items_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1943,6 +2278,10 @@ export type Database = {
       }
       check_article_primary_source: {
         Args: { p_article_id: string }
+        Returns: undefined
+      }
+      check_watch_check_signals: {
+        Args: { p_check_id: string }
         Returns: undefined
       }
       company_fact_evidenced_value: {
@@ -2038,6 +2377,10 @@ export type Database = {
           p_source_id: string
         }
         Returns: boolean
+      }
+      watch_cadence_interval: {
+        Args: { p: Database["public"]["Enums"]["watch_cadence"] }
+        Returns: string
       }
     }
     Enums: {
