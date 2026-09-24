@@ -36,12 +36,12 @@ async function loadRef(role: Role, uid: string): Promise<Ref> {
 
 async function exportCsv(kind: Kind) {
   if (kind === "companies") {
-    const rows = await must(supabase.from("companies").select("slug,legal_name,trade_name,founded_year,category,status,is_public,countries(iso_code),parent:companies!companies_parent_company_id_fkey(slug)").order("slug"));
-    return toCsv(HEADERS.companies, rows.map((r) => [r.slug, r.legal_name, r.trade_name, (r.countries as { iso_code: string } | null)?.iso_code, r.founded_year, r.category, r.status, (r.parent as unknown as { slug: string } | null)?.slug, r.is_public, ""]));
+    const rows = await must(supabase.from("companies").select("slug,legal_name,trade_name,founded_year,category,status,is_public,internal_notes,countries(iso_code),parent:companies!companies_parent_company_id_fkey(slug)").order("slug"));
+    return toCsv(HEADERS.companies, rows.map((r) => [r.slug, r.legal_name, r.trade_name, (r.countries as { iso_code: string } | null)?.iso_code, r.founded_year, r.category, r.status, (r.parent as unknown as { slug: string } | null)?.slug, r.is_public, (r as { internal_notes?: string | null }).internal_notes]));
   }
   if (kind === "domains") {
-    const rows = await must(supabase.from("company_domains").select("normalized_domain,domain_type,status,evidence_url,companies(slug)").order("normalized_domain"));
-    return toCsv(HEADERS.domains, rows.map((r) => [(r.companies as { slug: string } | null)?.slug, r.normalized_domain, r.domain_type, r.status, r.evidence_url, ""]));
+    const rows = await must(supabase.from("company_domains").select("normalized_domain,domain_type,status,evidence_url,internal_notes,companies(slug)").order("normalized_domain"));
+    return toCsv(HEADERS.domains, rows.map((r) => [(r.companies as { slug: string } | null)?.slug, r.normalized_domain, r.domain_type, r.status, r.evidence_url, (r as { internal_notes?: string | null }).internal_notes]));
   }
   const rows = await must(supabase.from("watchlist_items").select("*,companies(slug),countries(iso_code)").order("source_key"));
   return toCsv(HEADERS.watchlist, rows.map((r) => [r.source_key, r.label, r.kind, r.source_type_on_conversion, r.url, r.query_template, r.tier,
