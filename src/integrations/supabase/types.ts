@@ -3024,6 +3024,16 @@ export type Database = {
         Args: { p: Database["public"]["Enums"]["watch_cadence"] }
         Returns: string
       }
+      watch_next_due: {
+        Args: {
+          p_cadence: Database["public"]["Enums"]["watch_cadence"]
+          p_current: string
+          p_last_checked: string
+          p_status: Database["public"]["Enums"]["watch_status"]
+          p_verification: Database["public"]["Enums"]["source_verification_status"]
+        }
+        Returns: string
+      }
     }
     Enums: {
       article_format:
