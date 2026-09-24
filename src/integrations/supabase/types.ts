@@ -58,6 +58,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "article_companies_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "article_companies_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -769,6 +776,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "companies_parent_company_id_fkey"
+            columns: ["parent_company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "companies_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
@@ -826,6 +840,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_domains_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
             referencedColumns: ["id"]
           },
           {
@@ -960,6 +981,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "company_fact_sources_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "company_fact_sources_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -972,6 +1000,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "company_fact_fields"
             referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "company_fact_sources_field_key_fkey"
+            columns: ["field_key"]
+            isOneToOne: false
+            referencedRelation: "public_company_facts"
+            referencedColumns: ["field_key"]
           },
           {
             foreignKeyName: "company_fact_sources_source_id_fkey"
@@ -1045,6 +1080,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "company_fact_values_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "company_fact_values_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -1057,6 +1099,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "company_fact_fields"
             referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "company_fact_values_field_key_fkey"
+            columns: ["field_key"]
+            isOneToOne: false
+            referencedRelation: "public_company_facts"
+            referencedColumns: ["field_key"]
           },
           {
             foreignKeyName: "company_fact_values_updated_by_fkey"
@@ -1116,6 +1165,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_markets_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
             referencedColumns: ["id"]
           },
           {
@@ -1197,6 +1253,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_people_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
             referencedColumns: ["id"]
           },
           {
@@ -1669,6 +1732,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "metric_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "metric_snapshots_country_id_fkey"
             columns: ["country_id"]
             isOneToOne: false
@@ -2055,6 +2125,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "ranking_entries_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "ranking_entries_country_id_fkey"
             columns: ["country_id"]
             isOneToOne: false
@@ -2363,6 +2440,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "sources_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "sources_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
@@ -2661,6 +2745,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "watch_signals_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "watch_signals_country_id_fkey"
             columns: ["country_id"]
             isOneToOne: false
@@ -2810,6 +2901,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "watchlist_items_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "watchlist_items_country_id_fkey"
             columns: ["country_id"]
             isOneToOne: false
@@ -2848,7 +2946,460 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      internal_companies_needing_regularization: {
+        Row: {
+          id: string | null
+          legal_name: string | null
+          missing_required_facts: string[] | null
+          slug: string | null
+        }
+        Insert: {
+          id?: string | null
+          legal_name?: string | null
+          missing_required_facts?: never
+          slug?: string | null
+        }
+        Update: {
+          id?: string | null
+          legal_name?: string | null
+          missing_required_facts?: never
+          slug?: string | null
+        }
+        Relationships: []
+      }
+      public_article_companies: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          company_slug: string | null
+        }
+        Relationships: []
+      }
+      public_article_corrections: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          corrected_at: string | null
+          correction_text: string | null
+        }
+        Relationships: []
+      }
+      public_article_countries: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          iso_code: string | null
+          name_en: string | null
+          name_es: string | null
+          slug_en: string | null
+          slug_es: string | null
+        }
+        Relationships: []
+      }
+      public_article_people: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          full_name: string | null
+          person_slug: string | null
+        }
+        Relationships: []
+      }
+      public_article_sources: {
+        Row: {
+          archive_url: string | null
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          is_primary: boolean | null
+          publication_name: string | null
+          published_date: string | null
+          role: Database["public"]["Enums"]["source_role"] | null
+          source_language: string | null
+          source_title: string | null
+          url: string | null
+        }
+        Relationships: []
+      }
+      public_article_topics: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          name_en: string | null
+          name_es: string | null
+          slug_en: string | null
+          slug_es: string | null
+        }
+        Relationships: []
+      }
+      public_article_translations: {
+        Row: {
+          source_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          source_slug: string | null
+          target_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          target_slug: string | null
+        }
+        Relationships: []
+      }
+      public_authors: {
+        Row: {
+          bio_en: string | null
+          bio_es: string | null
+          credentials: string | null
+          display_name: string | null
+          public_links: Json | null
+          slug: string | null
+        }
+        Insert: {
+          bio_en?: string | null
+          bio_es?: string | null
+          credentials?: string | null
+          display_name?: string | null
+          public_links?: Json | null
+          slug?: string | null
+        }
+        Update: {
+          bio_en?: string | null
+          bio_es?: string | null
+          credentials?: string | null
+          display_name?: string | null
+          public_links?: Json | null
+          slug?: string | null
+        }
+        Relationships: []
+      }
+      public_companies: {
+        Row: {
+          category: string | null
+          founded_year: number | null
+          legal_name: string | null
+          origin_country_iso: string | null
+          parent_company_slug: string | null
+          slug: string | null
+          status: string | null
+          trade_name: string | null
+        }
+        Insert: {
+          category?: never
+          founded_year?: never
+          legal_name?: never
+          origin_country_iso?: never
+          parent_company_slug?: never
+          slug?: string | null
+          status?: never
+          trade_name?: never
+        }
+        Update: {
+          category?: never
+          founded_year?: never
+          legal_name?: never
+          origin_country_iso?: never
+          parent_company_slug?: never
+          slug?: string | null
+          status?: never
+          trade_name?: never
+        }
+        Relationships: []
+      }
+      public_company_domains: {
+        Row: {
+          company_slug: string | null
+          domain_type: Database["public"]["Enums"]["domain_type"] | null
+          normalized_domain: string | null
+        }
+        Relationships: []
+      }
+      public_company_fact_evidence: {
+        Row: {
+          archive_url: string | null
+          company_slug: string | null
+          field_key: string | null
+          publication_name: string | null
+          published_date: string | null
+          source_title: string | null
+          source_type: Database["public"]["Enums"]["source_type"] | null
+          url: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_fact_sources_field_key_fkey"
+            columns: ["field_key"]
+            isOneToOne: false
+            referencedRelation: "company_fact_fields"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "company_fact_sources_field_key_fkey"
+            columns: ["field_key"]
+            isOneToOne: false
+            referencedRelation: "public_company_facts"
+            referencedColumns: ["field_key"]
+          },
+        ]
+      }
+      public_company_facts: {
+        Row: {
+          company_slug: string | null
+          display_order: number | null
+          field_key: string | null
+          label_en: string | null
+          label_es: string | null
+          valid_from: string | null
+          valid_to: string | null
+          value: Json | null
+          value_type:
+            | Database["public"]["Enums"]["company_fact_value_type"]
+            | null
+        }
+        Relationships: []
+      }
+      public_company_markets: {
+        Row: {
+          company_slug: string | null
+          entry_date: string | null
+          exit_date: string | null
+          iso_code: string | null
+          name_en: string | null
+          name_es: string | null
+          operation_type: string | null
+          source_date: string | null
+          source_publication: string | null
+          source_title: string | null
+          source_url: string | null
+          status: Database["public"]["Enums"]["market_status"] | null
+        }
+        Relationships: []
+      }
+      public_company_people: {
+        Row: {
+          company_slug: string | null
+          end_date: string | null
+          full_name: string | null
+          person_slug: string | null
+          rank_title: string | null
+          role_title: string | null
+          source_date: string | null
+          source_publication: string | null
+          source_title: string | null
+          source_url: string | null
+          start_date: string | null
+        }
+        Relationships: []
+      }
+      public_countries: {
+        Row: {
+          iso_code: string | null
+          name_en: string | null
+          name_es: string | null
+          region: string | null
+          slug_en: string | null
+          slug_es: string | null
+        }
+        Insert: {
+          iso_code?: string | null
+          name_en?: string | null
+          name_es?: string | null
+          region?: string | null
+          slug_en?: string | null
+          slug_es?: string | null
+        }
+        Update: {
+          iso_code?: string | null
+          name_en?: string | null
+          name_es?: string | null
+          region?: string | null
+          slug_en?: string | null
+          slug_es?: string | null
+        }
+        Relationships: []
+      }
+      public_editorial_articles: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          author_name: string | null
+          author_slug: string | null
+          body_html: string | null
+          dek: string | null
+          format: Database["public"]["Enums"]["article_format"] | null
+          has_corrections: boolean | null
+          image_alt: string | null
+          image_caption: string | null
+          image_credit: string | null
+          image_height: number | null
+          image_path: string | null
+          image_width: number | null
+          primary_source_date: string | null
+          primary_source_publication: string | null
+          primary_source_title: string | null
+          primary_source_url: string | null
+          published_at: string | null
+          slug: string | null
+          title: string | null
+          updated_at: string | null
+        }
+        Relationships: []
+      }
+      public_glossary_terms: {
+        Row: {
+          counterpart_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          counterpart_slug: string | null
+          definition_html: string | null
+          slug: string | null
+          term: string | null
+          term_language: Database["public"]["Enums"]["article_language"] | null
+        }
+        Relationships: []
+      }
+      public_partner_articles: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          author_name: string | null
+          author_slug: string | null
+          body_html: string | null
+          dek: string | null
+          format: Database["public"]["Enums"]["article_format"] | null
+          has_corrections: boolean | null
+          image_alt: string | null
+          image_credit: string | null
+          image_height: number | null
+          image_path: string | null
+          image_width: number | null
+          is_partner_content: boolean | null
+          partner_disclosure: string | null
+          partner_type: Database["public"]["Enums"]["partner_type"] | null
+          primary_source_date: string | null
+          primary_source_publication: string | null
+          primary_source_title: string | null
+          primary_source_url: string | null
+          published_at: string | null
+          slug: string | null
+          title: string | null
+          updated_at: string | null
+        }
+        Relationships: []
+      }
+      public_people: {
+        Row: {
+          biography_en: string | null
+          biography_es: string | null
+          country_iso: string | null
+          full_name: string | null
+          person_type: Database["public"]["Enums"]["person_type"] | null
+          public_links: Json | null
+          slug: string | null
+        }
+        Relationships: []
+      }
+      public_ranking_corrections: {
+        Row: {
+          created_at: string | null
+          edition_slug: string | null
+          public_note: string | null
+        }
+        Relationships: []
+      }
+      public_ranking_entries: {
+        Row: {
+          company_slug: string | null
+          country_iso: string | null
+          edition_slug: string | null
+          person_slug: string | null
+          position: number | null
+          score: number | null
+        }
+        Relationships: []
+      }
+      public_ranking_entry_metrics: {
+        Row: {
+          calculation_note: string | null
+          captured_at: string | null
+          contribution: number | null
+          edition_slug: string | null
+          favorable_direction: string | null
+          figure_basis: Database["public"]["Enums"]["figure_basis"] | null
+          label_en: string | null
+          label_es: string | null
+          methodology_version: string | null
+          metric_key: string | null
+          normalized_value: number | null
+          position: number | null
+          raw_value: number | null
+          source_publication: string | null
+          source_title: string | null
+          source_url: string | null
+          unit: string | null
+          weight: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "metric_snapshots_metric_key_fkey"
+            columns: ["metric_key"]
+            isOneToOne: false
+            referencedRelation: "metric_definitions"
+            referencedColumns: ["metric_key"]
+          },
+        ]
+      }
+      public_rankings: {
+        Row: {
+          cutoff_date: string | null
+          methodology_description_en: string | null
+          methodology_description_es: string | null
+          methodology_name_en: string | null
+          methodology_name_es: string | null
+          methodology_slug: string | null
+          methodology_version: string | null
+          participant_kind: string | null
+          published_at: string | null
+          score_method: string | null
+          slug: string | null
+          title_en: string | null
+          title_es: string | null
+        }
+        Relationships: []
+      }
+      public_topics: {
+        Row: {
+          name_en: string | null
+          name_es: string | null
+          slug_en: string | null
+          slug_es: string | null
+        }
+        Insert: {
+          name_en?: string | null
+          name_es?: string | null
+          slug_en?: string | null
+          slug_es?: string | null
+        }
+        Update: {
+          name_en?: string | null
+          name_es?: string | null
+          slug_en?: string | null
+          slug_es?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       article_advisories: { Args: { p_article_id: string }; Returns: string[] }
@@ -2935,18 +3486,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      force_enhanced_risk: {
-        Args: { p_article_id: string; p_reason: string }
-        Returns: undefined
-      }
-      has_active_role: {
-        Args: {
-          _roles: Database["public"]["Enums"]["user_role"][]
-          _uid: string
-        }
-        Returns: boolean
-      }
-      is_admin: { Args: { _uid: string }; Returns: boolean }
       is_commercial_metric_text: { Args: { p: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
       is_link_array: { Args: { p: Json }; Returns: boolean }
