@@ -10,14 +10,14 @@ Migrations, applied in this order, work on an empty database:
 RLS is enabled on every table and there are no policies yet, so all access is denied by default.
 Public URLs use slugs only. No table uses polymorphic type/id links.
 
-## Enums (27)
+## Enums (28)
 article_language, company_status, market_status, domain_status, domain_type, person_type,
 article_format, article_nature, partner_type, article_state, source_type, source_role, user_role,
 figure_basis, source_verification_status, evidence_policy, company_fact_value_type,
 company_fact_storage, source_tier, editorial_desk, signal_priority, editorial_risk,
 response_status, watch_check_result, watch_kind, watch_cadence, watch_status, signal_status.
 
-## Tables (34)
+## Tables (31)
 profiles, profile_desks, countries, companies, company_domains, company_fact_fields,
 company_fact_values, company_fact_sources, sources, people, company_people, company_markets,
 authors, media_assets, editorial_settings, topics, articles, article_companies, article_people,
