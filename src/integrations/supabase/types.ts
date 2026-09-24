@@ -2935,18 +2935,6 @@ export type Database = {
         }
         Returns: boolean
       }
-      force_enhanced_risk: {
-        Args: { p_article_id: string; p_reason: string }
-        Returns: undefined
-      }
-      has_active_role: {
-        Args: {
-          _roles: Database["public"]["Enums"]["user_role"][]
-          _uid: string
-        }
-        Returns: boolean
-      }
-      is_admin: { Args: { _uid: string }; Returns: boolean }
       is_commercial_metric_text: { Args: { p: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
       is_link_array: { Args: { p: Json }; Returns: boolean }
