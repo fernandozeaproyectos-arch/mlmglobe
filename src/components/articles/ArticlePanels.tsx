@@ -297,7 +297,7 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
     const tbl = kind === "company" ? "article_companies" : "article_people";
     const col = kind === "company" ? "company_id" : "person_id";
     return run(async () => {
-      await must(supabase.from(tbl).update({ response_required: on }).eq("article_id", id).eq(col, subjectId));
+      await must(supabase.from(tbl).update({ response_required: on }).eq("article_id", id).eq(col as never, subjectId));
       if (on && !respFor(col, subjectId))
         await must(supabase.from("article_responses").insert({ article_id: id, [col]: subjectId, response_status: "requested", requested_at: new Date().toISOString() } as never));
     });

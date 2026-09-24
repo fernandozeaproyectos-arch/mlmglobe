@@ -70,10 +70,10 @@ export function dbMessage(e: unknown): string {
   }
   return String(e);
 }
-export async function must<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
+export async function must<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {
   const { data, error } = await p;
   if (error) throw new Error(dbMessage(error));
-  return data;
+  return data as NonNullable<T>;
 }
 
 export const BLOCKER_TEXT: Record<string, string> = {
