@@ -8,7 +8,7 @@ import { Guard, History, roleIn } from "@/components/admin/access";
 import { Loading } from "@/components/admin/states";
 import { dbMessage, must } from "@/lib/articles";
 import type { Role } from "@/lib/admin-access";
-import { factStatus } from "./admin.companies";
+import { factStatus } from "@/lib/company-facts";
 
 const E = Constants.public.Enums;
 export const Route = createFileRoute("/admin/sources")({
