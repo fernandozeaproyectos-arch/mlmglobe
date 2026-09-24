@@ -46,7 +46,7 @@ BEGIN
     SET CONSTRAINTS ALL IMMEDIATE;
     SET CONSTRAINTS ALL DEFERRED;
     IF p_expect IS NOT NULL THEN RAISE EXCEPTION '__expected_error_not_raised__'; END IF;
-  EXCEPTION WHEN OTHERS THEN
+  EXCEPTION WHEN assert_failure OR others THEN
     err := SQLERRM;
   END;
   EXECUTE 'RESET ROLE';
@@ -122,8 +122,8 @@ SELECT pg_temp.chk('fixtures', 'system', 'topics, media, people, articles, publi
   INSERT INTO public.article_people (article_id, person_id) VALUES (@@a_pub@@, @@pp1@@);
   UPDATE public.people SET is_public = true WHERE id = @@pp1@@;
   -- published partner article
-  INSERT INTO public.articles (id, article_language, title, slug, body_html, format, nature, partner_type, author_id)
-  VALUES (@@a_partner@@, 'en', 'Zsec sponsor spotlight', 'zsec-partner-article', '<p>Sponsored.</p>', 'news', 'partner', 'sponsored_article', @@au_house@@);
+  INSERT INTO public.articles (id, article_language, title, slug, body_html, format, nature, partner_type, author_id, featured_image_id)
+  VALUES (@@a_partner@@, 'en', 'Zsec sponsor spotlight', 'zsec-partner-article', '<p>Sponsored.</p>', 'news', 'partner', 'sponsored_article', @@au_house@@, @@img_pub@@);
   INSERT INTO public.article_sources (article_id, source_id, role) VALUES (@@a_partner@@, @@s_media@@, 'primary');
   UPDATE public.articles SET primary_source_id = @@s_media@@ WHERE id = @@a_partner@@;
   INSERT INTO public.article_topics (article_id, topic_id) VALUES (@@a_partner@@, @@t_pub@@);
@@ -141,9 +141,9 @@ $q$);
 
 SELECT pg_temp.chk('fixtures', 'system', 'monitoring and person ranking', $q$
   INSERT INTO public.watchlist_items (id, source_key, label, kind, source_type_on_conversion, url, normalized_url, normalized_hostname,
-    tier, source_language, cadence, desk, status, verification_status, verified_by, verified_at)
+    tier, company_id, source_language, cadence, desk, status, verification_status, verified_by, verified_at)
   VALUES (@@w1@@, 'zsec-w1', 'Zsec newsroom', 'company_newsroom', 'newsroom', 'https://zsec-pub.example/news', 'x', 'x',
-    'tier_b', 'en', 'daily', 'latam', 'active', 'verified', @@u_reviewer@@, now());
+    'tier_b', @@c_pub@@, 'en', 'daily', 'latam', 'active', 'verified', @@u_reviewer@@, now());
   INSERT INTO public.watch_checks (id, watchlist_item_id, result) VALUES (@@wc1@@, @@w1@@, 'findings');
   INSERT INTO public.watch_signals (id, watch_check_id, watchlist_item_id, headline, url, assigned_desk) VALUES
     (@@sig_latam@@, @@wc1@@, @@w1@@, 'Zsec latam lead', 'https://zsec-pub.example/news/1', 'latam'),
