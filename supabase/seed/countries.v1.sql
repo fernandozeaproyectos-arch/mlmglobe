@@ -219,7 +219,7 @@ INSERT INTO public.countries (iso_code, region, name_en, name_es, slug_en, slug_
   ('SE', 'Europe', 'Sweden', 'Suecia', 'sweden', 'suecia'),
   ('CH', 'Europe', 'Switzerland', 'Suiza', 'switzerland', 'suiza'),
   ('SY', 'Asia', 'Syria', 'Siria', 'syria', 'siria'),
-  ('TW', 'Antarctica', 'Taiwan', 'Taiwán', 'taiwan', 'taiwan'),
+  ('TW', 'Asia', 'Taiwan', 'Taiwán', 'taiwan', 'taiwan'),
   ('TJ', 'Asia', 'Tajikistan', 'Tayikistán', 'tajikistan', 'tayikistan'),
   ('TZ', 'Africa', 'Tanzania', 'Tanzania', 'tanzania', 'tanzania'),
   ('TH', 'Asia', 'Thailand', 'Tailandia', 'thailand', 'tailandia'),
