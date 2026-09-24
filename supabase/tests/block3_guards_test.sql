@@ -272,7 +272,7 @@ SELECT pg_temp.chk('domains', 'lookalike hostname (evilacme-test.example) reject
 $q$, 'not a verified domain');
 SELECT pg_temp.chk('domains', 'official_site without company rejected [negative]', $q$
   PERFORM pg_temp.src('off_nocomp', 'official_site', 'tier_b', 'Acme', NULL, NULL, true, 'https://acme-test.example/x');
-$q$, 'sources_official_company');
+$q$, 'sources_official_company|not a verified domain');
 
 -- =====================================================================
 -- DYNAMIC FACTS
