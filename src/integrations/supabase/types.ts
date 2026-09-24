@@ -14,6 +14,676 @@ export type Database = {
   }
   public: {
     Tables: {
+      article_companies: {
+        Row: {
+          article_id: string
+          company_id: string
+          created_at: string
+          created_by: string | null
+          response_required: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          response_required?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          response_required?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_companies_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_companies_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_companies_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_companies_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_corrections: {
+        Row: {
+          article_id: string
+          corrected_at: string
+          correction_text: string
+          created_at: string
+          created_by: string | null
+          id: string
+          previous_snapshot: Json
+        }
+        Insert: {
+          article_id: string
+          corrected_at?: string
+          correction_text: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          previous_snapshot: Json
+        }
+        Update: {
+          article_id?: string
+          corrected_at?: string
+          correction_text?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          previous_snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_corrections_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_corrections_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_countries: {
+        Row: {
+          article_id: string
+          country_id: string
+          created_at: string
+          created_by: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          country_id: string
+          created_at?: string
+          created_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          country_id?: string
+          created_at?: string
+          created_by?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_countries_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_countries_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_countries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_countries_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_people: {
+        Row: {
+          article_id: string
+          created_at: string
+          created_by: string | null
+          person_id: string
+          response_required: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          created_by?: string | null
+          person_id: string
+          response_required?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          created_by?: string | null
+          person_id?: string
+          response_required?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_people_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_people_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_people_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_people_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_responses: {
+        Row: {
+          article_id: string
+          company_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          internal_notes: string | null
+          person_id: string | null
+          received_at: string | null
+          requested_at: string | null
+          response_status: Database["public"]["Enums"]["response_status"]
+          response_text: string | null
+          source_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          internal_notes?: string | null
+          person_id?: string | null
+          received_at?: string | null
+          requested_at?: string | null
+          response_status: Database["public"]["Enums"]["response_status"]
+          response_text?: string | null
+          source_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          company_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          internal_notes?: string | null
+          person_id?: string | null
+          received_at?: string | null
+          requested_at?: string | null
+          response_status?: Database["public"]["Enums"]["response_status"]
+          response_text?: string | null
+          source_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_responses_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_responses_company_attached"
+            columns: ["article_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "article_companies"
+            referencedColumns: ["article_id", "company_id"]
+          },
+          {
+            foreignKeyName: "article_responses_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_responses_person_attached"
+            columns: ["article_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "article_people"
+            referencedColumns: ["article_id", "person_id"]
+          },
+          {
+            foreignKeyName: "article_responses_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_responses_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_sources: {
+        Row: {
+          article_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          role: Database["public"]["Enums"]["source_role"]
+          source_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          role: Database["public"]["Enums"]["source_role"]
+          source_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["source_role"]
+          source_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_sources_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_sources_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_sources_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_sources_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_state_history: {
+        Row: {
+          article_id: string
+          changed_at: string
+          changed_by: string | null
+          from_state: Database["public"]["Enums"]["article_state"] | null
+          id: string
+          previous_snapshot: Json | null
+          to_state: Database["public"]["Enums"]["article_state"]
+        }
+        Insert: {
+          article_id: string
+          changed_at?: string
+          changed_by?: string | null
+          from_state?: Database["public"]["Enums"]["article_state"] | null
+          id?: string
+          previous_snapshot?: Json | null
+          to_state: Database["public"]["Enums"]["article_state"]
+        }
+        Update: {
+          article_id?: string
+          changed_at?: string
+          changed_by?: string | null
+          from_state?: Database["public"]["Enums"]["article_state"] | null
+          id?: string
+          previous_snapshot?: Json | null
+          to_state?: Database["public"]["Enums"]["article_state"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_state_history_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_state_history_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_topics: {
+        Row: {
+          article_id: string
+          created_at: string
+          created_by: string | null
+          topic_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          created_at?: string
+          created_by?: string | null
+          topic_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          created_at?: string
+          created_by?: string | null
+          topic_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_topics_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_topics_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_topics_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_topics_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      articles: {
+        Row: {
+          article_language: Database["public"]["Enums"]["article_language"]
+          author_id: string
+          body_html: string
+          created_at: string
+          created_by: string | null
+          dek: string | null
+          editorial_risk: Database["public"]["Enums"]["editorial_risk"]
+          featured_image_id: string | null
+          format: Database["public"]["Enums"]["article_format"]
+          id: string
+          nature: Database["public"]["Enums"]["article_nature"]
+          partner_type: Database["public"]["Enums"]["partner_type"] | null
+          primary_source_id: string | null
+          published_at: string | null
+          risk_lowered_at: string | null
+          risk_lowered_by: string | null
+          risk_reason: string | null
+          scheduled_for: string | null
+          slug: string
+          state: Database["public"]["Enums"]["article_state"]
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_language: Database["public"]["Enums"]["article_language"]
+          author_id: string
+          body_html?: string
+          created_at?: string
+          created_by?: string | null
+          dek?: string | null
+          editorial_risk?: Database["public"]["Enums"]["editorial_risk"]
+          featured_image_id?: string | null
+          format: Database["public"]["Enums"]["article_format"]
+          id?: string
+          nature: Database["public"]["Enums"]["article_nature"]
+          partner_type?: Database["public"]["Enums"]["partner_type"] | null
+          primary_source_id?: string | null
+          published_at?: string | null
+          risk_lowered_at?: string | null
+          risk_lowered_by?: string | null
+          risk_reason?: string | null
+          scheduled_for?: string | null
+          slug: string
+          state?: Database["public"]["Enums"]["article_state"]
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_language?: Database["public"]["Enums"]["article_language"]
+          author_id?: string
+          body_html?: string
+          created_at?: string
+          created_by?: string | null
+          dek?: string | null
+          editorial_risk?: Database["public"]["Enums"]["editorial_risk"]
+          featured_image_id?: string | null
+          format?: Database["public"]["Enums"]["article_format"]
+          id?: string
+          nature?: Database["public"]["Enums"]["article_nature"]
+          partner_type?: Database["public"]["Enums"]["partner_type"] | null
+          primary_source_id?: string | null
+          published_at?: string | null
+          risk_lowered_at?: string | null
+          risk_lowered_by?: string | null
+          risk_reason?: string | null
+          scheduled_for?: string | null
+          slug?: string
+          state?: Database["public"]["Enums"]["article_state"]
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "articles_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "authors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_featured_image_id_fkey"
+            columns: ["featured_image_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_primary_source_id_fkey"
+            columns: ["primary_source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_risk_lowered_by_fkey"
+            columns: ["risk_lowered_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "articles_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      authors: {
+        Row: {
+          active: boolean
+          bio_en: string | null
+          bio_es: string | null
+          created_at: string
+          created_by: string | null
+          credentials: string | null
+          display_name: string
+          id: string
+          is_public: boolean
+          profile_id: string | null
+          public_links: Json
+          slug: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          bio_en?: string | null
+          bio_es?: string | null
+          created_at?: string
+          created_by?: string | null
+          credentials?: string | null
+          display_name: string
+          id?: string
+          is_public?: boolean
+          profile_id?: string | null
+          public_links?: Json
+          slug: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          bio_en?: string | null
+          bio_es?: string | null
+          created_at?: string
+          created_by?: string | null
+          credentials?: string | null
+          display_name?: string
+          id?: string
+          is_public?: boolean
+          profile_id?: string | null
+          public_links?: Json
+          slug?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "authors_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authors_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "authors_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       companies: {
         Row: {
           category: string | null
@@ -397,6 +1067,168 @@ export type Database = {
           },
         ]
       }
+      company_markets: {
+        Row: {
+          company_id: string
+          country_id: string
+          created_at: string
+          created_by: string | null
+          entry_date: string | null
+          exit_date: string | null
+          id: string
+          operation_type: string | null
+          source_id: string
+          status: Database["public"]["Enums"]["market_status"]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id: string
+          country_id: string
+          created_at?: string
+          created_by?: string | null
+          entry_date?: string | null
+          exit_date?: string | null
+          id?: string
+          operation_type?: string | null
+          source_id: string
+          status: Database["public"]["Enums"]["market_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          country_id?: string
+          created_at?: string
+          created_by?: string | null
+          entry_date?: string | null
+          exit_date?: string | null
+          id?: string
+          operation_type?: string | null
+          source_id?: string
+          status?: Database["public"]["Enums"]["market_status"]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_markets_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_markets_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_markets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_markets_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_markets_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_people: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          end_date: string | null
+          id: string
+          person_id: string
+          rank_title: string | null
+          role_title: string
+          source_id: string
+          start_date: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          person_id: string
+          rank_title?: string | null
+          role_title: string
+          source_id: string
+          start_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          id?: string
+          person_id?: string
+          rank_title?: string | null
+          role_title?: string
+          source_id?: string
+          start_date?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_people_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_people_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_people_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_people_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_people_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       countries: {
         Row: {
           created_at: string
@@ -432,6 +1264,350 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      editorial_activity_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          id: number
+          new_snapshot: Json | null
+          occurred_at: string
+          previous_snapshot: Json | null
+          table_name: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          id?: never
+          new_snapshot?: Json | null
+          occurred_at?: string
+          previous_snapshot?: Json | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          id?: never
+          new_snapshot?: Json | null
+          occurred_at?: string
+          previous_snapshot?: Json | null
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "editorial_activity_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      editorial_settings: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          default_article_image_id: string
+          fallback_alt_en: string
+          fallback_alt_es: string
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          default_article_image_id: string
+          fallback_alt_en: string
+          fallback_alt_es: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          default_article_image_id?: string
+          fallback_alt_en?: string
+          fallback_alt_es?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "editorial_settings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "editorial_settings_default_article_image_id_fkey"
+            columns: ["default_article_image_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "editorial_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      glossary_terms: {
+        Row: {
+          counterpart_term_id: string | null
+          created_at: string
+          created_by: string | null
+          definition_html: string
+          id: string
+          is_public: boolean
+          reviewed_at: string | null
+          reviewed_by: string | null
+          slug: string
+          source_id: string | null
+          term: string
+          term_language: Database["public"]["Enums"]["article_language"]
+          translated_by: string | null
+          translation_needed: boolean
+          updated_at: string
+          updated_by: string | null
+          workflow_state: Database["public"]["Enums"]["article_state"]
+        }
+        Insert: {
+          counterpart_term_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          definition_html?: string
+          id?: string
+          is_public?: boolean
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          slug: string
+          source_id?: string | null
+          term: string
+          term_language: Database["public"]["Enums"]["article_language"]
+          translated_by?: string | null
+          translation_needed?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          workflow_state?: Database["public"]["Enums"]["article_state"]
+        }
+        Update: {
+          counterpart_term_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          definition_html?: string
+          id?: string
+          is_public?: boolean
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          slug?: string
+          source_id?: string | null
+          term?: string
+          term_language?: Database["public"]["Enums"]["article_language"]
+          translated_by?: string | null
+          translation_needed?: boolean
+          updated_at?: string
+          updated_by?: string | null
+          workflow_state?: Database["public"]["Enums"]["article_state"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "glossary_terms_counterpart_term_id_fkey"
+            columns: ["counterpart_term_id"]
+            isOneToOne: false
+            referencedRelation: "glossary_terms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "glossary_terms_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "glossary_terms_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "glossary_terms_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "glossary_terms_translated_by_fkey"
+            columns: ["translated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "glossary_terms_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      media_assets: {
+        Row: {
+          alt_en: string | null
+          alt_es: string | null
+          caption_en: string | null
+          caption_es: string | null
+          created_at: string
+          created_by: string | null
+          credit: string | null
+          height: number | null
+          id: string
+          mime_type: string
+          original_path: string | null
+          rights_basis: string
+          rights_internal_notes: string | null
+          storage_path: string
+          updated_at: string
+          updated_by: string | null
+          variants: Json
+          width: number | null
+        }
+        Insert: {
+          alt_en?: string | null
+          alt_es?: string | null
+          caption_en?: string | null
+          caption_es?: string | null
+          created_at?: string
+          created_by?: string | null
+          credit?: string | null
+          height?: number | null
+          id?: string
+          mime_type: string
+          original_path?: string | null
+          rights_basis: string
+          rights_internal_notes?: string | null
+          storage_path: string
+          updated_at?: string
+          updated_by?: string | null
+          variants?: Json
+          width?: number | null
+        }
+        Update: {
+          alt_en?: string | null
+          alt_es?: string | null
+          caption_en?: string | null
+          caption_es?: string | null
+          created_at?: string
+          created_by?: string | null
+          credit?: string | null
+          height?: number | null
+          id?: string
+          mime_type?: string
+          original_path?: string | null
+          rights_basis?: string
+          rights_internal_notes?: string | null
+          storage_path?: string
+          updated_at?: string
+          updated_by?: string | null
+          variants?: Json
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_assets_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_assets_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      people: {
+        Row: {
+          biography_en: string | null
+          biography_es: string | null
+          country_id: string | null
+          created_at: string
+          created_by: string | null
+          full_name: string
+          id: string
+          is_public: boolean
+          person_type: Database["public"]["Enums"]["person_type"]
+          public_links: Json
+          slug: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          biography_en?: string | null
+          biography_es?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          full_name: string
+          id?: string
+          is_public?: boolean
+          person_type: Database["public"]["Enums"]["person_type"]
+          public_links?: Json
+          slug: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          biography_en?: string | null
+          biography_es?: string | null
+          country_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          full_name?: string
+          id?: string
+          is_public?: boolean
+          person_type?: Database["public"]["Enums"]["person_type"]
+          public_links?: Json
+          slug?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profile_desks: {
         Row: {
@@ -630,11 +1806,145 @@ export type Database = {
           },
         ]
       }
+      topics: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          fallback_image_id: string | null
+          id: string
+          is_public: boolean
+          name_en: string
+          name_es: string
+          slug_en: string
+          slug_es: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          fallback_image_id?: string | null
+          id?: string
+          is_public?: boolean
+          name_en: string
+          name_es: string
+          slug_en: string
+          slug_es: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          fallback_image_id?: string | null
+          id?: string
+          is_public?: boolean
+          name_en?: string
+          name_es?: string
+          slug_en?: string
+          slug_es?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topics_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "topics_fallback_image_id_fkey"
+            columns: ["fallback_image_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "topics_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      translations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          source_article_id: string
+          target_article_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          source_article_id: string
+          target_article_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          source_article_id?: string
+          target_article_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "translations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "translations_source_article_id_fkey"
+            columns: ["source_article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "translations_target_article_id_fkey"
+            columns: ["target_article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "translations_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      article_publication_blockers: {
+        Args: { p_article_id: string }
+        Returns: string[]
+      }
+      check_article_primary_source: {
+        Args: { p_article_id: string }
+        Returns: undefined
+      }
       company_fact_evidenced_value: {
         Args: { p_company_id: string; p_field_key: string }
         Returns: Json
@@ -692,11 +2002,16 @@ export type Database = {
       }
       is_admin: { Args: { _uid: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
+      is_link_array: { Args: { p: Json }; Returns: boolean }
       is_official_hostname: {
         Args: { p_company_id: string; p_hostname: string }
         Returns: boolean
       }
       is_privileged_context: { Args: never; Returns: boolean }
+      is_public_citation_role: {
+        Args: { p: Database["public"]["Enums"]["source_role"] }
+        Returns: boolean
+      }
       is_safe_html: { Args: { p: string }; Returns: boolean }
       is_valid_bcp47: { Args: { p: string }; Returns: boolean }
       is_valid_hostname: { Args: { p: string }; Returns: boolean }
