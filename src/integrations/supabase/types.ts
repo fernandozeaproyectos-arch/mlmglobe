@@ -517,6 +517,8 @@ export type Database = {
           risk_lowered_by: string | null
           risk_reason: string | null
           scheduled_for: string | null
+          seo_description: string | null
+          seo_title: string | null
           slug: string
           state: Database["public"]["Enums"]["article_state"]
           title: string
@@ -542,6 +544,8 @@ export type Database = {
           risk_lowered_by?: string | null
           risk_reason?: string | null
           scheduled_for?: string | null
+          seo_description?: string | null
+          seo_title?: string | null
           slug: string
           state?: Database["public"]["Enums"]["article_state"]
           title: string
@@ -567,6 +571,8 @@ export type Database = {
           risk_lowered_by?: string | null
           risk_reason?: string | null
           scheduled_for?: string | null
+          seo_description?: string | null
+          seo_title?: string | null
           slug?: string
           state?: Database["public"]["Enums"]["article_state"]
           title?: string
@@ -3074,6 +3080,8 @@ export type Database = {
           ingest_channel: string
           observed_at: string
           priority: Database["public"]["Enums"]["signal_priority"]
+          relevance_explanation: string | null
+          relevance_label: string | null
           relevance_score: number | null
           requires_legal_review: boolean
           source_excerpt: string | null
@@ -3106,6 +3114,8 @@ export type Database = {
           ingest_channel?: string
           observed_at?: string
           priority?: Database["public"]["Enums"]["signal_priority"]
+          relevance_explanation?: string | null
+          relevance_label?: string | null
           relevance_score?: number | null
           requires_legal_review?: boolean
           source_excerpt?: string | null
@@ -3138,6 +3148,8 @@ export type Database = {
           ingest_channel?: string
           observed_at?: string
           priority?: Database["public"]["Enums"]["signal_priority"]
+          relevance_explanation?: string | null
+          relevance_label?: string | null
           relevance_score?: number | null
           requires_legal_review?: boolean
           source_excerpt?: string | null
@@ -3251,6 +3263,7 @@ export type Database = {
           notes: string | null
           owner_profile_id: string | null
           query_template: string | null
+          requires_credentials: boolean
           requires_subscription: boolean
           source_key: string
           source_language: string
@@ -3289,6 +3302,7 @@ export type Database = {
           notes?: string | null
           owner_profile_id?: string | null
           query_template?: string | null
+          requires_credentials?: boolean
           requires_subscription?: boolean
           source_key: string
           source_language: string
@@ -3327,6 +3341,7 @@ export type Database = {
           notes?: string | null
           owner_profile_id?: string | null
           query_template?: string | null
+          requires_credentials?: boolean
           requires_subscription?: boolean
           source_key?: string
           source_language?: string
@@ -3894,10 +3909,6 @@ export type Database = {
       }
     }
     Functions: {
-      acquire_monitor_lease: {
-        Args: { p_holder: string; p_seconds?: number }
-        Returns: boolean
-      }
       article_advisories: { Args: { p_article_id: string }; Returns: string[] }
       article_fallback_image_resolves: {
         Args: { p_article_id: string }
@@ -3957,6 +3968,49 @@ export type Database = {
         }
         Returns: string
       }
+      engine_acquire_lease: {
+        Args: { p_holder: string; p_seconds?: number }
+        Returns: boolean
+      }
+      engine_create_draft: {
+        Args: {
+          p_author: string
+          p_body: string
+          p_dek: string
+          p_language: Database["public"]["Enums"]["article_language"]
+          p_seo_description: string
+          p_seo_title: string
+          p_signal: string
+          p_slug: string
+          p_title: string
+        }
+        Returns: string
+      }
+      engine_due_items: {
+        Args: { p_limit?: number; p_only?: string }
+        Returns: {
+          consecutive_failures: number
+          content_hash: string
+          feed_url: string
+          id: string
+          url: string
+        }[]
+      }
+      engine_record_failure: {
+        Args: { p_item: string; p_message: string; p_run: string }
+        Returns: number
+      }
+      engine_record_run: {
+        Args: {
+          p_content_hash?: string
+          p_item: string
+          p_items: Json
+          p_run: string
+        }
+        Returns: Json
+      }
+      engine_release_lease: { Args: { p_holder: string }; Returns: undefined }
+      engine_verify_token: { Args: { p_token: string }; Returns: boolean }
       ensure_my_profile: {
         Args: { p_full_name?: string }
         Returns: {
@@ -4039,7 +4093,6 @@ export type Database = {
         Returns: string
       }
       refresh_watch_next_due: { Args: never; Returns: number }
-      release_monitor_lease: { Args: { p_holder: string }; Returns: undefined }
       review_confirm_official_source: {
         Args: {
           p_company_id: string
