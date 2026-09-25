@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { generateDraft } from "@/lib/engine/engine.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { Constants } from "@/integrations/supabase/types";
 import { Guard, roleIn } from "@/components/admin/access";
@@ -54,6 +56,7 @@ function Inbox({ role }: { role: Role }) {
               <p className="text-xs">Origin: {w?.label} ({w?.kind}, {w?.tier}{w?.is_competitor ? ", competitor" : ""}) · check {s.watch_checks ? new Date((s.watch_checks as { checked_at: string }).checked_at).toLocaleString() : ""} · observed {new Date(s.observed_at).toLocaleString()}</p>
               {s.url && <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-xs underline">{s.url}</a>}
               {s.summary && <p className="text-sm">{s.summary}</p>}
+              {s.relevance_score != null && <p className="text-xs">Relevance {s.relevance_score}/100 · via {s.ingest_channel}{(() => { const e = s.entity_suggestions as { companies?: { name: string; why: string }[]; countries?: { name: string }[] }; const c = e?.companies?.map((x) => `${x.name} (${x.why})`).join(", "); const k = e?.countries?.map((x) => x.name).join(", "); return (c ? ` · suggested companies: ${c}` : "") + (k ? ` · suggested countries: ${k}` : ""); })()}</p>}
               {s.immediate_reason && <p className="text-sm">Immediate: {s.immediate_reason}</p>}
               <p className="mt-1 text-xs">{tierPath(w?.tier ?? "", !!w?.is_competitor)}</p>
               {s.discard_reason && <p className="text-xs">Discarded: {s.discard_reason}</p>}
@@ -98,6 +101,29 @@ function SignalActions({ s, upd, articles, onErr, tier }: {
           if (error) onErr(dbMessage(error)); qc.invalidateQueries({ queryKey: ["signals"] });
         }}>Convert</button>
       </span>
+      {tier !== "tier_e" && <DraftButton signalId={s.id} onErr={onErr} />}
     </div>
+  );
+}
+
+function DraftButton({ signalId, onErr }: { signalId: string; onErr: (e: string | null) => void }) {
+  const gen = useServerFn(generateDraft);
+  const qc = useQueryClient();
+  const authors = useQuery({ queryKey: ["draft-authors"], queryFn: () => must(supabase.from("authors").select("id,display_name").eq("active", true).order("display_name")) });
+  const [author, setAuthor] = useState(""); const [lang, setLang] = useState<"en" | "es">("en");
+  const [busy, setBusy] = useState(false); const [done, setDone] = useState<string | null>(null);
+  return (
+    <span className="flex items-end gap-1">
+      <select aria-label="Draft author" value={author} onChange={(e) => setAuthor(e.target.value)} className="rounded border"><option value="">Author…</option>{(authors.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.display_name}</option>)}</select>
+      <select aria-label="Draft language" value={lang} onChange={(e) => setLang(e.target.value as "en" | "es")} className="rounded border"><option value="en">en</option><option value="es">es</option></select>
+      <button type="button" disabled={!author || busy} className="rounded border px-2 disabled:opacity-50" onClick={async () => {
+        onErr(null); setBusy(true);
+        try { const r = await gen({ data: { signalId, authorId: author, language: lang } }); setDone(r.articleId); if (r.attachWarning) onErr(`Draft created, source not attached: ${r.attachWarning}`); }
+        catch (e) { onErr((e as Error).message); }
+        setBusy(false); qc.invalidateQueries({ queryKey: ["signals"] });
+      }}>{busy ? "Generating…" : "Generate AI draft"}</button>
+      {done && <a className="underline" href={`/admin/articles/${done}`}>Open draft for review</a>}
+      {!authors.data?.length && !authors.isLoading && <span>No active author yet.</span>}
+    </span>
   );
 }

@@ -1,0 +1,68 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { Guard, roleIn } from "@/components/admin/access";
+import { Empty, ErrorState, Loading } from "@/components/admin/states";
+import { must } from "@/lib/articles";
+import { runMonitorNow } from "@/lib/engine/engine.functions";
+import type { Role } from "@/lib/admin-access";
+
+export const Route = createFileRoute("/admin/monitoring")({
+  head: () => ({ meta: [{ title: "Monitoring — MLM Globe admin" }, { name: "robots", content: "noindex" }] }),
+  component: () => <Guard section="monitoring" title="Monitoring">{(role) => <Dashboard role={role} />}</Guard>,
+});
+
+function Dashboard({ role }: { role: Role }) {
+  const qc = useQueryClient();
+  const run = useServerFn(runMonitorNow);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const canRun = roleIn(role, ["admin", "editor"]);
+  const src = useQuery({ queryKey: ["mon-sources"], queryFn: () => must(supabase.from("watchlist_items").select("id,label,status,cadence,requires_subscription,blocks_automation,last_checked_at,last_success_at,last_error,items_detected,consecutive_failures,next_due_at").order("label")) });
+  const runs = useQuery({ queryKey: ["mon-runs"], queryFn: () => must(supabase.from("monitoring_runs").select("*, watchlist_items(label)").order("started_at", { ascending: false }).limit(50)) });
+  const go = async (id?: string) => {
+    setBusy(id ?? "batch"); setMsg(null);
+    try { const r = await run({ data: { itemId: id } }); setMsg(JSON.stringify(r)); }
+    catch (e) { setMsg((e as Error).message); }
+    setBusy(null); qc.invalidateQueries({ queryKey: ["mon-sources"] }); qc.invalidateQueries({ queryKey: ["mon-runs"] });
+  };
+  const rows = src.data ?? [];
+  const eligible = rows.filter((s) => s.status === "active" && !s.requires_subscription && !s.blocks_automation);
+  return (
+    <div className="space-y-6">
+      <p className="text-sm">{rows.length} sources · {eligible.length} eligible for automatic checks · {rows.filter((s) => s.last_error).length} with errors. Automation only creates signals; it never creates or publishes articles by itself.</p>
+      {canRun && <button type="button" className="rounded border px-3 py-1 text-sm" disabled={!!busy} onClick={() => go()}>{busy === "batch" ? "Running…" : "Run next due batch"}</button>}
+      {msg && <p role="status" className="break-all rounded border p-2 text-xs">{msg}</p>}
+      <section>
+        <h2 className="font-semibold">Source health</h2>
+        {src.isLoading ? <Loading /> : src.error ? <ErrorState error={src.error} /> : !rows.length ? <Empty>No sources.</Empty> : (
+          <div className="overflow-x-auto"><table className="mt-2 w-full text-left text-xs">
+            <thead><tr><th>Source</th><th>Status</th><th>Last run</th><th>Last success</th><th>Detected</th><th>Error</th><th /></tr></thead>
+            <tbody>{rows.map((s) => {
+              const skip = s.status !== "active" ? s.status : s.requires_subscription ? "needs subscription" : s.blocks_automation ? "manual only" : s.consecutive_failures >= 3 ? "paused after 3 failures" : null;
+              return (
+                <tr key={s.id} className="border-t align-top">
+                  <td>{s.label}</td><td>{skip ?? `active · ${s.cadence}`}</td>
+                  <td>{s.last_checked_at ? new Date(s.last_checked_at).toLocaleString() : "—"}</td>
+                  <td>{s.last_success_at ? new Date(s.last_success_at).toLocaleString() : "—"}</td>
+                  <td>{s.items_detected}</td><td className="max-w-xs text-destructive">{s.last_error}</td>
+                  <td>{canRun && !skip && <button type="button" className="rounded border px-2" disabled={!!busy} onClick={() => go(s.id)}>{busy === s.id ? "…" : "Run now"}</button>}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table></div>
+        )}
+      </section>
+      <section>
+        <h2 className="font-semibold">Recent runs</h2>
+        {runs.isLoading ? <Loading /> : runs.error ? <ErrorState error={runs.error} /> : !runs.data?.length ? <Empty>No runs yet.</Empty> : (
+          <ul className="mt-2 space-y-1 text-xs">{runs.data.map((r) => (
+            <li key={r.id} className="border-t pt-1">{new Date(r.started_at).toLocaleString()} · {(r.watchlist_items as { label: string } | null)?.label} · <strong>{r.status}</strong> · found {r.items_found}, new {r.new_items}, duplicates {r.duplicates}, irrelevant {r.irrelevant_items}, errors {r.errors}{r.error_message && <span className="text-destructive"> — {r.error_message}</span>}</li>
+          ))}</ul>
+        )}
+      </section>
+    </div>
+  );
+}
