@@ -24,6 +24,7 @@ import { Route as AdminGlossaryRouteImport } from './routes/admin.glossary'
 import { Route as AdminImportsRouteImport } from './routes/admin.imports'
 import { Route as AdminMarketsRouteImport } from './routes/admin.markets'
 import { Route as AdminMediaRouteImport } from './routes/admin.media'
+import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminPeopleRouteImport } from './routes/admin.people'
 import { Route as AdminRankingsRouteImport } from './routes/admin.rankings'
 import { Route as AdminSignalsRouteImport } from './routes/admin.signals'
@@ -37,6 +38,8 @@ import { Route as LangSectionSlugRouteImport } from './routes/$lang.$section.$sl
 import { Route as AdminArticlesIndexRouteImport } from './routes/admin.articles.index'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
+import { Route as ApiPublicIngestRouteImport } from './routes/api/public/ingest'
+import { Route as ApiPublicMonitorTickRouteImport } from './routes/api/public/monitor.tick'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -113,6 +116,11 @@ const AdminMediaRoute = AdminMediaRouteImport.update({
   path: '/media',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPeopleRoute = AdminPeopleRouteImport.update({
   id: '/people',
   path: '/people',
@@ -178,6 +186,16 @@ const AdminArticlesNewRoute = AdminArticlesNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AdminArticlesRoute,
 } as any)
+const ApiPublicIngestRoute = ApiPublicIngestRouteImport.update({
+  id: '/api/public/ingest',
+  path: '/api/public/ingest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMonitorTickRoute = ApiPublicMonitorTickRouteImport.update({
+  id: '/api/public/monitor/tick',
+  path: '/api/public/monitor/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -193,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/admin/imports': typeof AdminImportsRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/media': typeof AdminMediaRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/people': typeof AdminPeopleRoute
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -206,8 +225,10 @@ export interface FileRoutesByFullPath {
   '/$lang/$section/$slug': typeof LangSectionSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/api/public/ingest': typeof ApiPublicIngestRoute
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
+  '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -219,6 +240,7 @@ export interface FileRoutesByTo {
   '/admin/imports': typeof AdminImportsRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/media': typeof AdminMediaRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/people': typeof AdminPeopleRoute
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -232,8 +254,10 @@ export interface FileRoutesByTo {
   '/$lang/$section/$slug': typeof LangSectionSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/api/public/ingest': typeof ApiPublicIngestRoute
   '/$lang/$section': typeof LangSectionIndexRoute
   '/admin/articles': typeof AdminArticlesIndexRoute
+  '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -250,6 +274,7 @@ export interface FileRoutesById {
   '/admin/imports': typeof AdminImportsRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/media': typeof AdminMediaRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/people': typeof AdminPeopleRoute
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -263,8 +288,10 @@ export interface FileRoutesById {
   '/$lang/$section/$slug': typeof LangSectionSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/api/public/ingest': typeof ApiPublicIngestRoute
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
+  '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -282,6 +309,7 @@ export interface FileRouteTypes {
     | '/admin/imports'
     | '/admin/markets'
     | '/admin/media'
+    | '/admin/monitoring'
     | '/admin/people'
     | '/admin/rankings'
     | '/admin/signals'
@@ -295,8 +323,10 @@ export interface FileRouteTypes {
     | '/$lang/$section/$slug'
     | '/admin/articles/$id'
     | '/admin/articles/new'
+    | '/api/public/ingest'
     | '/$lang/$section/'
     | '/admin/articles/'
+    | '/api/public/monitor/tick'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -308,6 +338,7 @@ export interface FileRouteTypes {
     | '/admin/imports'
     | '/admin/markets'
     | '/admin/media'
+    | '/admin/monitoring'
     | '/admin/people'
     | '/admin/rankings'
     | '/admin/signals'
@@ -321,8 +352,10 @@ export interface FileRouteTypes {
     | '/$lang/$section/$slug'
     | '/admin/articles/$id'
     | '/admin/articles/new'
+    | '/api/public/ingest'
     | '/$lang/$section'
     | '/admin/articles'
+    | '/api/public/monitor/tick'
   id:
     | '__root__'
     | '/'
@@ -338,6 +371,7 @@ export interface FileRouteTypes {
     | '/admin/imports'
     | '/admin/markets'
     | '/admin/media'
+    | '/admin/monitoring'
     | '/admin/people'
     | '/admin/rankings'
     | '/admin/signals'
@@ -351,8 +385,10 @@ export interface FileRouteTypes {
     | '/$lang/$section/$slug'
     | '/admin/articles/$id'
     | '/admin/articles/new'
+    | '/api/public/ingest'
     | '/$lang/$section/'
     | '/admin/articles/'
+    | '/api/public/monitor/tick'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -362,6 +398,8 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   FeedsFileRoute: typeof FeedsFileRoute
+  ApiPublicIngestRoute: typeof ApiPublicIngestRoute
+  ApiPublicMonitorTickRoute: typeof ApiPublicMonitorTickRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -471,6 +509,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMediaRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/monitoring': {
+      id: '/admin/monitoring'
+      path: '/monitoring'
+      fullPath: '/admin/monitoring'
+      preLoaderRoute: typeof AdminMonitoringRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/people': {
       id: '/admin/people'
       path: '/people'
@@ -562,6 +607,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminArticlesNewRouteImport
       parentRoute: typeof AdminArticlesRoute
     }
+    '/api/public/ingest': {
+      id: '/api/public/ingest'
+      path: '/api/public/ingest'
+      fullPath: '/api/public/ingest'
+      preLoaderRoute: typeof ApiPublicIngestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/monitor/tick': {
+      id: '/api/public/monitor/tick'
+      path: '/api/public/monitor/tick'
+      fullPath: '/api/public/monitor/tick'
+      preLoaderRoute: typeof ApiPublicMonitorTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -615,6 +674,7 @@ interface AdminRouteChildren {
   AdminImportsRoute: typeof AdminImportsRoute
   AdminMarketsRoute: typeof AdminMarketsRoute
   AdminMediaRoute: typeof AdminMediaRoute
+  AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminPeopleRoute: typeof AdminPeopleRoute
   AdminRankingsRoute: typeof AdminRankingsRoute
   AdminSignalsRoute: typeof AdminSignalsRoute
@@ -633,6 +693,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminImportsRoute: AdminImportsRoute,
   AdminMarketsRoute: AdminMarketsRoute,
   AdminMediaRoute: AdminMediaRoute,
+  AdminMonitoringRoute: AdminMonitoringRoute,
   AdminPeopleRoute: AdminPeopleRoute,
   AdminRankingsRoute: AdminRankingsRoute,
   AdminSignalsRoute: AdminSignalsRoute,
@@ -652,6 +713,8 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   FeedsFileRoute: FeedsFileRoute,
+  ApiPublicIngestRoute: ApiPublicIngestRoute,
+  ApiPublicMonitorTickRoute: ApiPublicMonitorTickRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -8,7 +8,7 @@ export const ALL_ROLES: Role[] = ["admin", "editor", "author", "reviewer", "tran
 export const ALL_DESKS: Desk[] = ["direction", "global_monitoring", "latam", "asia_pacific", "legal_compliance"];
 
 export type SectionKey =
-  | "articles" | "companies" | "markets" | "people" | "sources" | "watchlist" | "signals"
+  | "articles" | "companies" | "markets" | "people" | "sources" | "watchlist" | "monitoring" | "signals"
   | "glossary" | "media" | "topics" | "rankings" | "users" | "imports" | "fact-fields";
 
 /** Mirrors the approved RLS role matrix. UI convenience only; the database enforces access. */
@@ -19,6 +19,7 @@ export const SECTIONS: { key: SectionKey; label: string; roles: Role[]; note: st
   { key: "people", label: "People", roles: ["admin", "editor", "reviewer", "author", "translator"], note: "People and company affiliations." },
   { key: "sources", label: "Sources", roles: ["admin", "editor", "reviewer", "author", "translator"], note: "Source registry and verification." },
   { key: "watchlist", label: "Watchlist", roles: ["admin", "editor", "reviewer"], note: "Monitoring registry." },
+  { key: "monitoring", label: "Monitoring", roles: ["admin", "editor", "reviewer"], note: "Automated runs, source health and errors." },
   { key: "signals", label: "Signals", roles: ["admin", "editor", "reviewer", "author"], note: "Monitoring signals and triage (authors see assigned signals)." },
   { key: "glossary", label: "Glossary", roles: ["admin", "editor", "author", "reviewer", "translator"], note: "Glossary terms (read-only for translators)." },
   { key: "media", label: "Media", roles: ["admin", "editor", "author", "commercial"], note: "Media assets." },
