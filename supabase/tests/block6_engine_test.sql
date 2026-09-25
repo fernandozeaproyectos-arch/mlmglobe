@@ -60,6 +60,7 @@ END $f$;
 
 
 -- ---------- fixtures ----------
+CREATE FUNCTION pg_temp.cty(iso text) RETURNS uuid LANGUAGE sql AS $f$ SELECT id FROM public.countries WHERE iso_code = iso $f$;
 CREATE FUNCTION pg_temp.watch(k text, extra text DEFAULT '') RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   INSERT INTO public.watchlist_items (id, source_key, label, kind, source_type_on_conversion, url, normalized_url,
@@ -79,7 +80,6 @@ CREATE FUNCTION pg_temp.det(title text, u text, score int, fp text DEFAULT NULL,
                                    'countries', jsonb_build_array(jsonb_build_object('id', pg_temp.cty('PE'), 'name', 'Peru', 'iso', 'PE'))),
     'company_id', company, 'country_id', pg_temp.cty('PE'))
 $f$;
-CREATE FUNCTION pg_temp.cty(iso text) RETURNS uuid LANGUAGE sql AS $f$ SELECT id FROM public.countries WHERE iso_code = iso $f$;
 CREATE FUNCTION pg_temp.as_role(k text, r text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN PERFORM pg_temp.as_user(k); EXECUTE format('SET LOCAL ROLE %I', r); END $f$;
 
