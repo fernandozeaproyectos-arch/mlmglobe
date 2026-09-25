@@ -18,6 +18,8 @@ import { Route as LangIndexRouteImport } from './routes/$lang.index'
 import { Route as LangSectionRouteImport } from './routes/$lang.$section'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminAuthorsRouteImport } from './routes/admin.authors'
 import { Route as AdminCompaniesRouteImport } from './routes/admin.companies'
 import { Route as AdminFactFieldsRouteImport } from './routes/admin.fact-fields'
 import { Route as AdminGlossaryRouteImport } from './routes/admin.glossary'
@@ -85,6 +87,16 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminArticlesRoute = AdminArticlesRouteImport.update({
   id: '/articles',
   path: '/articles',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuthorsRoute = AdminAuthorsRouteImport.update({
+  id: '/authors',
+  path: '/authors',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminCompaniesRoute = AdminCompaniesRouteImport.update({
@@ -211,6 +223,8 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$lang/$section': typeof LangSectionRouteWithChildren
   '/admin/articles': typeof AdminArticlesRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/authors': typeof AdminAuthorsRoute
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -241,6 +255,8 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/authors': typeof AdminAuthorsRoute
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -276,6 +292,8 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$lang/$section': typeof LangSectionRouteWithChildren
   '/admin/articles': typeof AdminArticlesRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/authors': typeof AdminAuthorsRoute
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -312,6 +330,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/$lang/$section'
     | '/admin/articles'
+    | '/admin/audit'
+    | '/admin/authors'
     | '/admin/companies'
     | '/admin/fact-fields'
     | '/admin/glossary'
@@ -342,6 +362,8 @@ export interface FileRouteTypes {
     | '/'
     | '/robots.txt'
     | '/sitemap.xml'
+    | '/admin/audit'
+    | '/admin/authors'
     | '/admin/companies'
     | '/admin/fact-fields'
     | '/admin/glossary'
@@ -376,6 +398,8 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/$lang/$section'
     | '/admin/articles'
+    | '/admin/audit'
+    | '/admin/authors'
     | '/admin/companies'
     | '/admin/fact-fields'
     | '/admin/glossary'
@@ -477,6 +501,20 @@ declare module '@tanstack/react-router' {
       path: '/articles'
       fullPath: '/admin/articles'
       preLoaderRoute: typeof AdminArticlesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/authors': {
+      id: '/admin/authors'
+      path: '/authors'
+      fullPath: '/admin/authors'
+      preLoaderRoute: typeof AdminAuthorsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/companies': {
@@ -687,6 +725,8 @@ const AdminArticlesRouteWithChildren = AdminArticlesRoute._addFileChildren(
 
 interface AdminRouteChildren {
   AdminArticlesRoute: typeof AdminArticlesRouteWithChildren
+  AdminAuditRoute: typeof AdminAuditRoute
+  AdminAuthorsRoute: typeof AdminAuthorsRoute
   AdminCompaniesRoute: typeof AdminCompaniesRoute
   AdminFactFieldsRoute: typeof AdminFactFieldsRoute
   AdminGlossaryRoute: typeof AdminGlossaryRoute
@@ -707,6 +747,8 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminArticlesRoute: AdminArticlesRouteWithChildren,
+  AdminAuditRoute: AdminAuditRoute,
+  AdminAuthorsRoute: AdminAuthorsRoute,
   AdminCompaniesRoute: AdminCompaniesRoute,
   AdminFactFieldsRoute: AdminFactFieldsRoute,
   AdminGlossaryRoute: AdminGlossaryRoute,
