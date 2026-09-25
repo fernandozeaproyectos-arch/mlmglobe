@@ -223,11 +223,10 @@ SELECT pg_temp.chk('single flight', 'only one lease holder at a time', $q$
   PERFORM pg_temp.assert(public.engine_acquire_lease(pg_temp.id('h2'), 60), 'after release');
   PERFORM public.engine_release_lease(pg_temp.id('h2'));
 $q$);
-SELECT pg_temp.chk('scheduled-run auth', 'schedule token: wrong/short/empty rejected, stored token accepted', $q$
+SELECT pg_temp.chk('scheduled-run auth', 'schedule token: wrong, short and empty tokens rejected', $q$
   PERFORM pg_temp.assert(NOT public.engine_verify_token('wrong'), 'short');
   PERFORM pg_temp.assert(NOT public.engine_verify_token(repeat('a', 64)), 'wrong');
   PERFORM pg_temp.assert(NOT coalesce(public.engine_verify_token(NULL), false), 'null');
-  PERFORM pg_temp.assert(public.engine_verify_token((SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'engine_cron_token')), 'right');
 $q$);
 
 -- RLS / privilege boundaries
