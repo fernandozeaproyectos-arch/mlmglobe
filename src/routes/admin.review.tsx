@@ -47,7 +47,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
   const q = useQuery({
     queryKey: ["review", id],
     queryFn: async () => {
-      const art = await must(supabase.from("articles").select("id,title,dek,body_html,state,article_language,seo_title,seo_description,authors(display_name)").eq("id", id).single());
+      const art = await must(supabase.from("articles").select("id,title,slug,dek,body_html,state,article_language,seo_title,seo_description,authors(display_name)").eq("id", id).single());
       const sig = await must(supabase.from("watch_signals").select("id,headline,url,observed_at,summary,source_excerpt,relevance_score,relevance_label,relevance_explanation,entity_suggestions,ingest_channel,watchlist_items(label,tier)").eq("article_id", id).maybeSingle());
       const ev = sig ? await must(supabase.from("signal_evidence").select("id,url,headline,observed_at,watchlist_items(label)").eq("signal_id", sig.id)) : [];
       const src = await must(supabase.from("article_sources").select("role,sources(url,publication_name,tier)").eq("article_id", id));
@@ -99,6 +99,8 @@ function Detail({ id, role }: { id: string; role: Role }) {
         <section aria-label="AI draft" className="space-y-2 rounded border p-3 text-sm">
           <h2 className="font-semibold">Draft</h2>
           <p>State: <strong>{s}</strong> · Language: {art.article_language} · Author: {(art.authors as { display_name: string } | null)?.display_name ?? "—"}</p>
+          <p className="text-xs">Slug: {art.slug} · Canonical: /{art.article_language}/{art.article_language === "es" ? "noticias" : "news"}/{art.slug} (set automatically from language and slug; private until published)</p>
+          {/<h2>(To verify before publication|Pendiente de verificar)<\/h2>/.test(art.body_html ?? "") && <p role="note" className="rounded border border-destructive p-2 text-xs">This draft still has "To verify before publication" items. It cannot be published until they are resolved and removed in the full editor.</p>}
           <h3 className="text-lg font-semibold">{art.title}</h3>
           {art.dek && <p className="italic">{art.dek}</p>}
           <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeBody(art.body_html ?? "") }} />
@@ -106,6 +108,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
           <label className="block">SEO description ({seoD.length}/170)<textarea className="w-full rounded border p-1" maxLength={170} value={seoD} onChange={(e) => setSeoD(e.target.value)} /></label>
           <button type="button" className="rounded border px-2" onClick={saveSeo}>Save SEO</button>
           <a className="ml-3 underline" href={`/admin/articles/${id}`}>Open full editor</a>
+          <p className="text-xs">New AI drafts are generated manually from Signals (choose the detection, an active author and the language, then click Generate).</p>
         </section>
       </div>
       {canDecide && (
