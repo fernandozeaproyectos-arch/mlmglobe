@@ -150,39 +150,50 @@
  * ------------------------------------------------------------------------- */
 @theme inline {
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-divider: var(--divider);
   --color-partner: var(--partner);
   --color-partner-foreground: var(--partner-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-burgundy: var(--burgundy);
+  --color-surface: var(--surface);
 }
 
 .site {
-  --ink: oklch(0.23 0.05 250);          /* #0B1F33 */
-  --ink-foreground: oklch(0.97 0.007 85);
-  --background: oklch(0.97 0.007 85);   /* #F7F5F0 */
-  --foreground: oklch(0.21 0.03 265);   /* #111827 */
-  --card: oklch(0.985 0.004 85);
-  --card-foreground: oklch(0.21 0.03 265);
-  --muted: oklch(0.94 0.008 85);
-  --muted-foreground: oklch(0.52 0.03 262); /* #667085, darkened slightly for AA on warm white */
-  --divider: oklch(0.90 0.012 260);     /* #D9DEE7 */
-  --border: oklch(0.90 0.012 260);
-  --input: oklch(0.86 0.012 260);
-  --primary: oklch(0.23 0.05 250);
-  --primary-foreground: oklch(0.97 0.007 85);
-  --accent: oklch(0.55 0.22 263);       /* #2563EB */
-  --accent-foreground: oklch(0.99 0 0);
-  --ring: oklch(0.55 0.22 263);
-  --partner: oklch(0.93 0.03 80);
-  --partner-foreground: oklch(0.33 0.06 60);
+  --brand: #03396A;                     /* MLM Globe Blue */
+  --brand-foreground: #FFFFFF;
+  --burgundy: #861F35;                  /* MLM Globe Burgundy */
+  --ink: #03396A;
+  --ink-foreground: #FFFFFF;
+  --background: #FFFFFF;
+  --surface: oklch(0.975 0.003 250);    /* subtle section background */
+  --foreground: oklch(0.24 0.012 255);  /* charcoal body text */
+  --card: #FFFFFF;
+  --card-foreground: oklch(0.24 0.012 255);
+  --muted: oklch(0.965 0.004 250);
+  --muted-foreground: oklch(0.48 0.015 255);
+  --divider: oklch(0.91 0.006 255);
+  --border: oklch(0.91 0.006 255);
+  --input: oklch(0.85 0.008 255);
+  --primary: #03396A;
+  --primary-foreground: #FFFFFF;
+  --accent: #03396A;
+  --accent-foreground: #FFFFFF;
+  --ring: #03396A;
+  --partner: oklch(0.955 0.018 10);
+  --partner-foreground: #861F35;
   font-family: var(--font-sans);
   background-color: var(--background);
   color: var(--foreground);
   -webkit-font-smoothing: antialiased;
 }
 .site .font-display { font-family: var(--font-serif); font-weight: 600; letter-spacing: -0.01em; }
+.site .footer-logo { mix-blend-mode: screen; }
+.site .eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--burgundy); }
+.site h1, .site h2, .site h3 { text-wrap: balance; overflow-wrap: break-word; hyphens: auto; }
 .site .wordmark { font-family: var(--font-serif); font-weight: 600; letter-spacing: 0.22em; }
 .site :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .site .prose-article { font-family: var(--font-serif); font-size: 1.125rem; line-height: 1.75; }
