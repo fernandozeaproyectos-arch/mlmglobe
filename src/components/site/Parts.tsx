@@ -4,9 +4,9 @@ import { fmtDate, path, t, type Lang } from "@/lib/public/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function PageHeader({ title, intro, kicker }: { title: string; intro?: string | null; kicker?: ReactNode }) {
   return (
-    <header className="mb-8 border-b border-divider pb-6">
-      {kicker && <div className="mb-2 text-xs uppercase tracking-[0.14em] text-muted-foreground">{kicker}</div>}
-      <h1 className="font-display text-3xl text-ink sm:text-4xl">{title}</h1>
+    <header className="mb-10 border-b border-divider pb-8">
+      {kicker && <div className="eyebrow mb-2">{kicker}</div>}
+      <h1 className="font-display text-3xl text-brand sm:text-5xl">{title}</h1>
       {intro && <p className="mt-3 max-w-2xl text-base text-muted-foreground">{intro}</p>}
     </header>
   );
@@ -14,8 +14,8 @@ export function PageHeader({ title, intro, kicker }: { title: string; intro?: st
 
 export function SectionTitle({ children, href, more }: { children: ReactNode; href?: string; more?: string }) {
   return (
-    <div className="mb-4 flex items-baseline justify-between border-b border-ink pb-2">
-      <h2 className="text-xs font-semibold uppercase tracking-[0.16em] text-ink">{children}</h2>
+    <div className="mb-4 flex items-baseline justify-between border-b-2 border-brand pb-2">
+      <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-brand">{children}</h2>
       {href && more && <a href={href} className="text-sm text-accent hover:underline">{more}</a>}
     </div>
   );
@@ -34,9 +34,9 @@ export function ArticleItem({ lang, a, size = "md" }: { lang: Lang; a: any; size
   const cls = size === "lg" ? "text-3xl sm:text-4xl" : size === "md" ? "text-xl" : "text-base";
   return (
     <article className="group">
-      <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{L.formats_map[a.format as keyof typeof L.formats_map] ?? ""}</p>
+      <p className="eyebrow">{L.formats_map[a.format as keyof typeof L.formats_map] ?? ""}</p>
       <h3 className={`font-display mt-1 text-ink ${cls}`}>
-        <a href={path(lang, "news", a.slug)} className="hover:text-accent">{a.title}</a>
+        <a href={path(lang, "news", a.slug)} className="hover:text-burgundy">{a.title}</a>
       </h3>
       {size !== "sm" && a.dek && <p className="mt-2 text-sm text-muted-foreground">{a.dek}</p>}
       <p className="mt-2 text-xs text-muted-foreground">
