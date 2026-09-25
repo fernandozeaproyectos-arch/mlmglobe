@@ -47,6 +47,7 @@ describe("relevance and entity suggestions", () => {
     expect(r.score).toBe(12 * 2 + 30); expect(r.label).toBe("relevant"); expect(r.explanation).toMatch(/companies: Amway/);
   });
   it("low relevance is labelled low, not dropped", () => { const r = relevance({ title: "Weather today", url: "https://x.com", text: "sunny" }, ["Amway"]); expect(r.score).toBe(0); expect(r.label).toBe("low"); });
+  it("ignores the source's own name as a keyword", () => { expect(relevance({ title: "FTC withdraws statement", url: "https://ftc.gov/x", text: "" }, [], "FTC").score).toBe(0); expect(relevance({ title: "FTC sues pyramid scheme", url: "https://ftc.gov/x", text: "" }, [], "FTC").score).toBe(12); });
   it("does not match substrings of other words", () => expect(relevance({ title: "Summlmit", url: "https://x", text: "" }, []).score).toBe(0));
   it("suggests companies by name and by verified domain, never by rejected domain", () => {
     const e = suggestEntities(it1, cos, doms, ctry);

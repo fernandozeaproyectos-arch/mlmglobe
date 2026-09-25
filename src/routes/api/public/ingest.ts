@@ -23,6 +23,7 @@ export const Route = createFileRoute("/api/public/ingest")({
         const { createHash, timingSafeEqual } = await import("node:crypto");
         const d = (v: string) => createHash("sha256").update(v).digest();
         if (!token || !timingSafeEqual(d(token), d(secret))) return Response.json({ error: "Unauthorized" }, { status: 401 });
+        if (Number(request.headers.get("content-length") ?? 0) > MAX_BYTES) return Response.json({ error: "Payload too large" }, { status: 413 });
         const raw = await request.text();
         if (raw.length > MAX_BYTES) return Response.json({ error: "Payload too large" }, { status: 413 });
         let body: z.infer<typeof Payload>;
