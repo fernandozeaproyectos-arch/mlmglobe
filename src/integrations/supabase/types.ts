@@ -3591,30 +3591,6 @@ export type Database = {
           updated_at: string | null
           version: string | null
         }
-        Insert: {
-          body_html?: string | null
-          page_key?:
-            | Database["public"]["Enums"]["institutional_page_key"]
-            | null
-          page_language?: Database["public"]["Enums"]["article_language"] | null
-          published_at?: string | null
-          summary?: string | null
-          title?: string | null
-          updated_at?: string | null
-          version?: string | null
-        }
-        Update: {
-          body_html?: string | null
-          page_key?:
-            | Database["public"]["Enums"]["institutional_page_key"]
-            | null
-          page_language?: Database["public"]["Enums"]["article_language"] | null
-          published_at?: string | null
-          summary?: string | null
-          title?: string | null
-          updated_at?: string | null
-          version?: string | null
-        }
         Relationships: []
       }
       public_partner_articles: {
@@ -3742,36 +3718,6 @@ export type Database = {
           social_image_url: string | null
           social_links: Json | null
           wordmark_text: string | null
-        }
-        Insert: {
-          contact_corrections?: never
-          contact_editorial?: never
-          contact_partnerships?: never
-          descriptor_en?: string | null
-          descriptor_es?: string | null
-          favicon_url?: string | null
-          forms_enabled?: never
-          logo_url?: string | null
-          privacy_consent_version?: never
-          production_origin?: string | null
-          social_image_url?: string | null
-          social_links?: Json | null
-          wordmark_text?: string | null
-        }
-        Update: {
-          contact_corrections?: never
-          contact_editorial?: never
-          contact_partnerships?: never
-          descriptor_en?: string | null
-          descriptor_es?: string | null
-          favicon_url?: string | null
-          forms_enabled?: never
-          logo_url?: string | null
-          privacy_consent_version?: never
-          production_origin?: string | null
-          social_image_url?: string | null
-          social_links?: Json | null
-          wordmark_text?: string | null
         }
         Relationships: []
       }
