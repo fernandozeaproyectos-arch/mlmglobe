@@ -1,17 +1,18 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-// No public pages in this block: the root sends visitors to the back office.
+// The public site is bilingual; the root sends visitors to the English edition.
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "MLM Globe" },
-      { name: "description", content: "MLM Globe back office." },
+      { title: "MLM Globe — Direct Selling News & Intelligence" },
+      { name: "description", content: "Independent digital publication covering the global direct selling industry." },
       { property: "og:title", content: "MLM Globe" },
-      { property: "og:description", content: "MLM Globe back office." },
-      { name: "robots", content: "noindex, nofollow" },
+      { property: "og:description", content: "Independent digital publication covering the global direct selling industry." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   beforeLoad: () => {
-    throw redirect({ to: "/admin" });
+    throw redirect({ to: "/$lang", params: { lang: "en" }, statusCode: 301 });
   },
 });
