@@ -2,7 +2,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
 import { fmtDate, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, clip, publisher, seo, stripHtml } from "@/lib/public/seo";
-import { DefList, PageHeader, PartnerLabel, SectionTitle, SourceList } from "@/components/site/Parts";
+import { DefList, Initials, PageHeader, PartnerLabel, SectionTitle, SourceList } from "@/components/site/Parts";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -99,23 +99,23 @@ function Detail() {
   if (s === "news" || s === "partner") {
     const a = d.article;
     return (
-      <article className="mx-auto max-w-3xl">
+      <article className="mx-auto max-w-3xl pt-4">
         {s === "partner" && <div className="mb-4"><PartnerLabel lang={lang} /><p className="mt-2 border border-partner bg-partner px-3 py-2 text-sm text-partner-foreground">{a.partner_disclosure || L.partner_disclosure}</p></div>}
-        <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{L.formats_map[a.format as keyof typeof L.formats_map]}</p>
-        <h1 className="font-display mt-2 text-4xl leading-tight text-brand sm:text-5xl">{a.title}</h1>
-        {a.dek && <p className="mt-4 text-xl text-muted-foreground">{a.dek}</p>}
-        <p className="mt-4 border-b border-divider pb-4 text-sm text-muted-foreground">
+        <p className="eyebrow">{L.formats_map[a.format as keyof typeof L.formats_map]}</p>
+        <h1 className="font-display mt-3 text-4xl leading-[1.1] text-brand sm:text-6xl">{a.title}</h1>
+        {a.dek && <p className="mt-5 text-xl leading-relaxed text-foreground/80 sm:text-2xl">{a.dek}</p>}
+        <p className="mt-6 border-y border-divider py-4 text-sm text-muted-foreground">
           {a.author_name && <>{L.by} {a.author_slug ? <a className="text-brand hover:text-burgundy" href={path(lang, "authors", a.author_slug)}>{a.author_name}</a> : a.author_name} · </>}
           {L.published} <time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
           {alternate && <> · <a className="text-brand underline" href={alternate} hrefLang={lang === "en" ? "es" : "en"}>{L.read_in}</a></>}
         </p>
-        <div className="prose-article mt-6" dangerouslySetInnerHTML={{ __html: a.body_html }} />
+        <div className="prose-article mt-8 " dangerouslySetInnerHTML={{ __html: a.body_html }} />
         {d.corrections.length > 0 && (
-          <section className="mt-10 border-l-2 border-brand pl-4"><h2 className="font-display text-xl text-brand">{L.corrections}</h2>
+          <section className="mt-12 rounded-md border-l-4 border-burgundy bg-surface p-5"><h2 className="font-display text-xl text-brand">{L.corrections}</h2>
             <ul className="mt-2 space-y-2 text-sm">{d.corrections.map((c: any, i: number) => <li key={i}><time className="text-muted-foreground" dateTime={c.corrected_at}>{fmtDate(c.corrected_at, lang)}</time> — {c.correction_text}</li>)}</ul></section>
         )}
-        {d.sources.length > 0 && <section className="mt-10"><h2 className="font-display mb-3 text-xl text-brand">{L.sources}</h2><SourceList items={d.sources} /></section>}
+        {d.sources.length > 0 && <section className="mt-12 border-t-2 border-brand pt-5"><h2 className="mb-4 text-sm font-bold uppercase tracking-[0.14em] text-brand">{L.sources}</h2><SourceList items={d.sources} /></section>}
         {(d.companies.length > 0 || d.people.length > 0 || d.topics.length > 0 || d.countries.length > 0) && (
           <section className="mt-8 flex flex-wrap gap-2 text-sm">
             {d.companies.map((c: any) => <a key={c.slug} className="chip" href={path(lang, "companies", c.slug)}>{cName(c)}</a>)}
@@ -134,9 +134,11 @@ function Detail() {
     const ev = (key: string) => d.evidence.filter((e: any) => e.field_key === key);
     const allEvidence = d.evidence.filter((e: any, i: number, arr: any[]) => arr.findIndex((x) => x.url === e.url) === i);
     return (
-      <div className="max-w-4xl">
-        <PageHeader title={cName(c)} intro={c.category} />
-        <DefList rows={[
+      <div>
+        <PageHeader title={cName(c)} intro={c.category} kicker={L.companies} aside={<Initials name={cName(c) ?? "?"} />} />
+        <div className="grid gap-12 lg:grid-cols-12"><div className="min-w-0 space-y-2 lg:col-span-8 lg:order-2">
+        {d.articles.length > 0 && <section><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
+        </div><aside className="lg:col-span-4 lg:order-1"><DefList rows={[
           ...(c.trade_name && c.trade_name !== c.legal_name ? [[L.legal_name, c.legal_name] as [string, any]] : []),
           [L.status, L.company_status[c.status as keyof typeof L.company_status]],
           ...(d.origin ? [[L.origin, <a key="o" className="hover:text-burgundy" href={path(lang, "markets", lang === "en" ? d.origin.slug_en : d.origin.slug_es)}>{lang === "en" ? d.origin.name_en : d.origin.name_es}</a>] as [string, any]] : []),
@@ -144,7 +146,7 @@ function Detail() {
           ...(d.parent ? [[L.parent, <a key="p" className="hover:text-burgundy" href={path(lang, "companies", d.parent.slug)}>{cName(d.parent)}</a>] as [string, any]] : []),
           ...d.facts.map((f: any) => [lang === "en" ? f.label_en : f.label_es, <span key={f.field_key}>{typeof f.value === "object" ? JSON.stringify(f.value) : String(f.value)}{ev(f.field_key).length ? <sup className="ml-1 text-xs text-muted-foreground">[{ev(f.field_key).length}]</sup> : null}</span>] as [string, any]),
           ...(d.domains.length ? [[L.website, <span key="w" className="flex flex-wrap gap-3">{d.domains.map((x: any) => <a key={x.normalized_domain} rel="noopener nofollow" className="text-brand underline" href={`https://${x.normalized_domain}`}>{x.normalized_domain}</a>)}</span>] as [string, any]] : []),
-        ]} />
+        ]} /></aside></div>
         {d.markets.length > 0 && (
           <section className="mt-10"><SectionTitle>{L.operations}</SectionTitle>
             <ul className="divide-y divide-divider border-y border-divider text-sm">{d.markets.map((m: any) => <li key={m.iso_code + m.status} className="flex justify-between gap-4 py-2"><span>{lang === "en" ? m.name_en : m.name_es}</span><span className="text-muted-foreground">{L.market_status[m.status as keyof typeof L.market_status]}{m.entry_date ? ` · ${L.entry} ${m.entry_date}` : ""}{m.exit_date ? ` · ${L.exit} ${m.exit_date}` : ""}</span></li>)}</ul></section>
@@ -153,7 +155,6 @@ function Detail() {
           <section className="mt-10"><SectionTitle>{L.current_people}</SectionTitle>
             <ul className="grid gap-3 sm:grid-cols-2">{d.people.map((p: any) => <li key={p.person_slug + p.role_title}><a className="font-medium hover:text-burgundy" href={path(lang, "people", p.person_slug)}>{p.full_name}</a><span className="block text-sm text-muted-foreground">{p.role_title}{p.end_date ? ` (–${p.end_date})` : ""}</span></li>)}</ul></section>
         )}
-        {d.articles.length > 0 && <section className="mt-10"><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
         {d.rankings.length > 0 && <section className="mt-10"><SectionTitle>{L.appearances}</SectionTitle><ul className="text-sm">{d.rankings.map((r: any) => <li key={r.edition_slug}>#{r.position} — <a className="hover:text-burgundy" href={path(lang, "data", r.edition_slug)}>{lang === "en" ? r.edition.title_en : r.edition.title_es}</a></li>)}</ul></section>}
         {allEvidence.length > 0 && <section className="mt-10"><SectionTitle>{L.evidence}</SectionTitle><SourceList items={allEvidence} /></section>}
       </div>
@@ -165,7 +166,7 @@ function Detail() {
     const bio = lang === "en" ? p.biography_en : p.biography_es;
     return (
       <div className="max-w-3xl">
-        <PageHeader title={p.full_name} intro={L.person_types[p.person_type as keyof typeof L.person_types]} />
+        <PageHeader title={p.full_name} kicker={L.person_types[p.person_type as keyof typeof L.person_types]} aside={<Initials name={p.full_name} />} />
         {bio && <p className="prose-article">{bio}</p>}
         {d.country && <p className="mt-4 text-sm">{L.country.replace(/ \(.*\)/, "")}: <a className="hover:text-burgundy" href={path(lang, "markets", lang === "en" ? d.country.slug_en : d.country.slug_es)}>{lang === "en" ? d.country.name_en : d.country.name_es}</a></p>}
         {d.roles.length > 0 && (
@@ -182,7 +183,7 @@ function Detail() {
     const c = d.country;
     return (
       <div className="max-w-4xl">
-        <PageHeader title={lang === "en" ? c.name_en : c.name_es} intro={c.region} />
+        <PageHeader title={lang === "en" ? c.name_en : c.name_es} kicker={L.markets} intro={c.region} aside={<span className="font-display text-6xl text-burgundy/80">{c.iso_code}</span>} />
         {d.operations.length > 0 && (
           <section className="mt-6"><SectionTitle>{L.operations}</SectionTitle>
             <ul className="divide-y divide-divider border-y border-divider text-sm">{d.operations.map((o: any, i: number) => <li key={i} className="flex justify-between gap-4 py-2">{o.company ? <a className="hover:text-burgundy" href={path(lang, "companies", o.company.slug)}>{cName(o.company)}</a> : <span />}<span className="text-muted-foreground">{L.market_status[o.status as keyof typeof L.market_status]}{o.entry_date ? ` · ${o.entry_date}` : ""}{o.source_url && <> · <a rel="noopener nofollow" className="text-brand underline" href={o.source_url}>{o.source_publication}</a></>}</span></li>)}</ul></section>
@@ -198,7 +199,7 @@ function Detail() {
     const bio = lang === "en" ? a.bio_en : a.bio_es;
     return (
       <div className="max-w-3xl">
-        <PageHeader title={a.display_name} intro={a.credentials} />
+        <PageHeader title={a.display_name} kicker={L.authors} intro={a.credentials} aside={<Initials name={a.display_name} />} />
         {bio && <p className="prose-article">{bio}</p>}
         {d.articles.length > 0 && <section className="mt-10"><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
       </div>
@@ -212,14 +213,14 @@ function Detail() {
     : (() => { const c = d.countries.find((c: any) => c.iso_code === x.country_iso); return { n: c ? (lang === "en" ? c.name_en : c.name_es) : x.country_iso, h: c ? path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es) : null }; })();
   return (
     <div className="max-w-5xl">
-      <PageHeader title={lang === "en" ? e.title_en : e.title_es} intro={lang === "en" ? e.methodology_description_en : e.methodology_description_es} />
-      <p className="mb-6 text-sm text-muted-foreground">{L.methodology}: {lang === "en" ? e.methodology_name_en : e.methodology_name_es} v{e.methodology_version}{e.cutoff_date ? ` · ${L.cutoff}: ${e.cutoff_date}` : ""}</p>
-      <div className="overflow-x-auto">
+      <PageHeader title={lang === "en" ? e.title_en : e.title_es} kicker={L.rankings} intro={lang === "en" ? e.methodology_description_en : e.methodology_description_es} />
+      <p className="mb-6 inline-block rounded-md bg-surface px-4 py-2 text-sm text-muted-foreground">{L.methodology}: {lang === "en" ? e.methodology_name_en : e.methodology_name_es} v{e.methodology_version}{e.cutoff_date ? ` · ${L.cutoff}: ${e.cutoff_date}` : ""}</p>
+      <div className="overflow-x-auto rounded-md border border-divider">
         <table className="data w-full border-collapse text-sm">
           <caption className="sr-only">{lang === "en" ? e.title_en : e.title_es}</caption>
           <thead><tr className="border-b border-brand text-left"><th scope="col" className="py-2 pr-4">{L.position}</th><th scope="col" className="py-2 pr-4">{L.home === "Home" ? "Participant" : "Participante"}</th><th scope="col" className="py-2 text-right">{L.score}</th></tr></thead>
           <tbody>{d.entries.map((x: any) => { const n = nameOf(x); return (
-            <tr key={x.position} className="border-b border-divider"><td className="py-2 pr-4 tabular-nums">{x.position}</td><td className="py-2 pr-4">{n.h ? <a className="hover:text-burgundy" href={n.h}>{n.n}</a> : n.n}</td><td className="py-2 text-right tabular-nums">{Number(x.score).toFixed(2)}</td></tr>
+            <tr key={x.position} className="border-b border-divider"><td className="font-display py-2 pr-4 text-lg tabular-nums text-burgundy">{x.position}</td><td className="py-2 pr-4">{n.h ? <a className="hover:text-burgundy" href={n.h}>{n.n}</a> : n.n}</td><td className="py-2 text-right tabular-nums">{Number(x.score).toFixed(2)}</td></tr>
           ); })}</tbody>
         </table>
       </div>
