@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as LangRouteImport } from './routes/$lang'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LangIndexRouteImport } from './routes/$lang.index'
+import { Route as LangSectionRouteImport } from './routes/$lang.$section'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminArticlesRouteImport } from './routes/admin.articles'
 import { Route as AdminCompaniesRouteImport } from './routes/admin.companies'
@@ -28,6 +29,7 @@ import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
+import { Route as LangSectionIndexRouteImport } from './routes/$lang.$section.index'
 import { Route as AdminArticlesIndexRouteImport } from './routes/admin.articles.index'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
@@ -50,6 +52,11 @@ const AdminRoute = AdminRouteImport.update({
 const LangIndexRoute = LangIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LangRoute,
+} as any)
+const LangSectionRoute = LangSectionRouteImport.update({
+  id: '/$section',
+  path: '/$section',
   getParentRoute: () => LangRoute,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -127,6 +134,11 @@ const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => AdminRoute,
 } as any)
+const LangSectionIndexRoute = LangSectionIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LangSectionRoute,
+} as any)
 const AdminArticlesIndexRoute = AdminArticlesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -147,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/$lang/$section': typeof LangSectionRouteWithChildren
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
@@ -165,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -186,6 +200,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/$lang/$section': typeof LangSectionIndexRoute
   '/admin/articles': typeof AdminArticlesIndexRoute
 }
 export interface FileRoutesById {
@@ -193,6 +208,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/$lang/$section': typeof LangSectionRouteWithChildren
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
@@ -211,6 +227,7 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
+  '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
 }
 export interface FileRouteTypes {
@@ -219,6 +236,7 @@ export interface FileRouteTypes {
     | '/'
     | '/$lang'
     | '/admin'
+    | '/$lang/$section'
     | '/admin/articles'
     | '/admin/companies'
     | '/admin/fact-fields'
@@ -237,6 +255,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/articles/$id'
     | '/admin/articles/new'
+    | '/$lang/$section/'
     | '/admin/articles/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -258,12 +277,14 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin/articles/$id'
     | '/admin/articles/new'
+    | '/$lang/$section'
     | '/admin/articles'
   id:
     | '__root__'
     | '/'
     | '/$lang'
     | '/admin'
+    | '/$lang/$section'
     | '/admin/articles'
     | '/admin/companies'
     | '/admin/fact-fields'
@@ -282,6 +303,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/admin/articles/$id'
     | '/admin/articles/new'
+    | '/$lang/$section/'
     | '/admin/articles/'
   fileRoutesById: FileRoutesById
 }
@@ -319,6 +341,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/$lang/'
       preLoaderRoute: typeof LangIndexRouteImport
+      parentRoute: typeof LangRoute
+    }
+    '/$lang/$section': {
+      id: '/$lang/$section'
+      path: '/$section'
+      fullPath: '/$lang/$section'
+      preLoaderRoute: typeof LangSectionRouteImport
       parentRoute: typeof LangRoute
     }
     '/admin/': {
@@ -426,6 +455,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWatchlistRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/$lang/$section/': {
+      id: '/$lang/$section/'
+      path: '/'
+      fullPath: '/$lang/$section/'
+      preLoaderRoute: typeof LangSectionIndexRouteImport
+      parentRoute: typeof LangSectionRoute
+    }
     '/admin/articles/': {
       id: '/admin/articles/'
       path: '/'
@@ -450,11 +486,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface LangSectionRouteChildren {
+  LangSectionIndexRoute: typeof LangSectionIndexRoute
+}
+
+const LangSectionRouteChildren: LangSectionRouteChildren = {
+  LangSectionIndexRoute: LangSectionIndexRoute,
+}
+
+const LangSectionRouteWithChildren = LangSectionRoute._addFileChildren(
+  LangSectionRouteChildren,
+)
+
 interface LangRouteChildren {
+  LangSectionRoute: typeof LangSectionRouteWithChildren
   LangIndexRoute: typeof LangIndexRoute
 }
 
 const LangRouteChildren: LangRouteChildren = {
+  LangSectionRoute: LangSectionRouteWithChildren,
   LangIndexRoute: LangIndexRoute,
 }
 
