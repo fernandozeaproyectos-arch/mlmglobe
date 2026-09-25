@@ -14,19 +14,62 @@ export function buildPrompt(p: { language: "en" | "es"; publication: string; url
 const norm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\u2018\u2019\u201c\u201d"']/g, "").replace(/\s+/g, " ");
 const digits = (s: string) => s.replace(/[,\s]/g, "");
 
+// Name normalisation for entity checks: case, accents, dotted abbreviations (U.S. -> us), hyphens and punctuation.
+export const nameNorm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/\b([a-z])\.(?=[a-z]\.)/g, "$1").replace(/\b([a-z])\.(?=\s|$|[^a-z])/g, "$1")
+  .replace(/['\u2019]s\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const stem = (w: string) => w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith("es") && /(ss|x|ch|sh)es$/.test(w) ? w.slice(0, -2) : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w;
+// Only clear linguistic equivalents; never a broad synonym list.
+const EQUIV: [string, string][] = [["us", "united states"], ["usa", "united states"], ["uk", "united kingdom"], ["eu", "european union"]];
+// Ordinary headline words: capitalisation of these alone is never evidence of a name.
+const COMMON = new Set(("says said say announces announced announce takes took take action actions proposed proposes propose order orders would will could may might " +
+  "must should requires require required payment payments pay pays pays paid million billion thousand percent affiliates affiliate company companies firm firms group " +
+  "settlement settles settle agrees agreed agree case cases court charges charged charge new report reports reported plan plans launch launches launched enters enter expands " +
+  "expansion market markets sales revenue business businesses record largest large historic major first final rule rules update updates against over after before amid " +
+  "operator operators marketing multilevel direct selling seller sellers distributors distributor members member consumers consumer deceptive unfair practices practice " +
+  "regulator regulators agency federal state national international global chief executive officer ceo president head leader leaders director says ftc sec " +
+  "news press release statement statements response responds responded official officials investigation probe lawsuit suit files filed filing ban bans banned " +
+  "fine fines fined penalty penalties recovery refunds refund money monetary claims claim alleged allegedly accused accuses the a an and or of for to in on at by " +
+  "with from as its their this that these those how why what who when where is are be been has have had not no".split(" ")));
+const STOPW = new Set(["of", "and", "for", "the", "de", "del", "la", "y", "on", "in", "&"]);
+
+function entityIndex(source: string) {
+  const n = nameNorm(source);
+  const toks = new Set(n.split(" ").filter(Boolean).map(stem));
+  let text = ` ${n} `;
+  for (const [a, b] of EQUIV) if (text.includes(` ${a} `) || text.includes(` ${b} `)) { text += ` ${a} ${b} `; for (const t of `${a} ${b}`.split(" ")) toks.add(stem(t)); }
+  const acronyms = new Set([...source.matchAll(/\b[A-Z]{2,6}\b/g)].map((m) => m[0].toLowerCase()));
+  return { text, toks, acronyms };
+}
+
+/** True when the proper-noun phrase is supported by the source (exact, equivalent, acronym expansion or every distinctive word present). */
+export function entitySupported(name: string, source: string, idx = entityIndex(source)) {
+  const n = nameNorm(name); if (!n) return true;
+  if (idx.text.includes(` ${n} `)) return true;
+  const words = n.split(" ");
+  const initials = words.filter((w) => !STOPW.has(w)).map((w) => w[0]).join("");
+  if (initials.length >= 2 && idx.acronyms.has(initials)) return true; // e.g. Federal Trade Commission <-> FTC
+  return words.every((w) => STOPW.has(w) || COMMON.has(w) || idx.toks.has(stem(w)));
+}
+
 /** Returns the list of claims in `text` that are not present in `source`. */
 export function unsupportedClaims(text: string, source: string) {
   const src = norm(source);
+  const idx = entityIndex(source);
   const nums = (t: string) => [...t.matchAll(/\d[\d.,]*\d|\d/g)].map((m) => digits(m[0]));
   const srcNums = new Set(nums(source));
   const out: string[] = [];
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
   const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
-  for (const m of text.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'-]+(?:\s+[A-Z\u00C0-\u00DD][\p{L}'-]+)+)/gu)) {
-    const words = m[1]!.split(/\s+/); if (STOP.test(words[0]!)) words.shift();
+  for (const m of text.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'.-]*(?:\s+[A-Z\u00C0-\u00DD][\p{L}'.-]*)+)/gu)) {
+    const words = m[1]!.replace(/[.,]+$/, "").split(/\s+/); if (STOP.test(words[0]!)) words.shift();
     if (words.length < 2) continue;
-    const name = words.join(" "); if (!src.includes(norm(name))) out.push(`name: ${name}`);
+    // Capitalisation alone is not evidence: keep only the distinctive words that the source does not support.
+    const odd = words.filter((w) => { const k = nameNorm(w); return k && !COMMON.has(k) && !STOPW.has(k) && !idx.toks.has(stem(k)); });
+    if (!odd.length) continue;
+    const name = words.join(" ");
+    if (!entitySupported(name, source, idx)) out.push(`name: ${name}`);
   }
   return [...new Set(out)];
 }

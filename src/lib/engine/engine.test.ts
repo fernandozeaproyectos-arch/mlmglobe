@@ -93,3 +93,22 @@ describe("AI grounding and hallucination safeguards", () => {
     expect(() => parseDraftJson("no json")).toThrow(); expect(() => parseDraftJson('{"x":1}')).toThrow();
   });
 });
+
+describe("entity verification precision", () => {
+  const ftc = "Proposed order will require Amway and two of its affiliates to pay $225 million, the largest monetary recovery ever collected from an MLM in an FTC action. Amway Corp., one of the largest multilevel marketing companies in the U.S., and two of its affiliates—World Wide Group, L.L.C. (WWG) and Leadership Team Development Inc. FTC";
+  it("ignores ordinary headline capitalisation", () => expect(unsupportedClaims("FTC Says Proposed Order Would Require $225 Million Payment From Amway and Affiliates", ftc)).toEqual([]));
+  it("treats U.S. and United States as the same", () => {
+    expect(unsupportedClaims("The FTC describes Amway as one of the largest multilevel marketing companies in the United States.", ftc)).toEqual([]);
+    expect(entitySupported("U.K.", "Sales in the United Kingdom")).toBe(true); expect(entitySupported("European Union", "EU rules")).toBe(true);
+  });
+  it("accepts an acronym expansion established by the source", () => expect(entitySupported("Federal Trade Commission", ftc)).toBe(true));
+  it("normalises hyphens, punctuation, case and plurals", () => {
+    expect(entitySupported("World-Wide Group LLC", ftc)).toBe(true);
+    expect(entitySupported("Leadership Team Developments", ftc)).toBe(true);
+  });
+  it("still flags invented people, organisations and places", () => {
+    const bad = unsupportedClaims("Herbalife Nutrition and CEO Jane Doe met regulators in Buenos Aires.", ftc);
+    expect(bad).toContain("name: Herbalife Nutrition"); expect(bad).toContain("name: Jane Doe"); expect(bad).toContain("name: Buenos Aires");
+  });
+  it("does not treat an unrelated acronym as support", () => expect(entitySupported("Securities Exchange Commission", ftc)).toBe(false));
+});
