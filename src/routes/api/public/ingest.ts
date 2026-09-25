@@ -17,7 +17,8 @@ export const Route = createFileRoute("/api/public/ingest")({
     handlers: {
       POST: async ({ request }) => {
         const secret = process.env["N8N_INGEST_SECRET"];
-        if (!secret) return Response.json({ error: "Ingestion is not configured" }, { status: 503 });
+        // Disabled until n8n is connected: behave as if the endpoint does not exist.
+        if (!secret) return new Response("Not found", { status: 404 });
         const token = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
         const { createHash, timingSafeEqual } = await import("node:crypto");
         const d = (v: string) => createHash("sha256").update(v).digest();
