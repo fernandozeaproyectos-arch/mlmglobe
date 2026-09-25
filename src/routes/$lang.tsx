@@ -1,4 +1,6 @@
 import { createFileRoute, notFound, Outlet, useMatches } from "@tanstack/react-router";
+import logoColor from "@/assets/mlm-logo-color.png.asset.json";
+import { PageLoading } from "@/components/site/Parts";
 import { SiteShell } from "@/components/site/Shell";
 import { getShell } from "@/lib/public/public.functions";
 import { isLang, t, type Lang } from "@/lib/public/i18n";
@@ -31,6 +33,7 @@ export const Route = createFileRoute("/$lang")({
   },
   component: LangLayout,
   notFoundComponent: SiteNotFound,
+  pendingComponent: PageLoading,
 });
 
 function LangLayout() {
@@ -56,10 +59,10 @@ export function SiteNotFound() {
   return (
     <div className="site min-h-screen px-4 py-20" lang={lang}>
       <div className="mx-auto max-w-xl text-center">
-        <p className="wordmark text-lg text-brand">MLM GLOBE</p>
+        <img src={logoColor.url} alt="MLM Globe" className="mx-auto h-12 w-auto" width={144} height={48} />
         <h1 className="font-display mt-6 text-3xl text-brand">{L.not_found}</h1>
         <p className="mt-3 text-muted-foreground">{L.not_found_text}</p>
-        <a href={`/${lang}`} className="mt-6 inline-block bg-ink px-4 py-2 text-sm text-brand-foreground hover:bg-accent">{L.go_home}</a>
+        <a href={`/${lang}`} className="btn-brand mt-6">{L.go_home}</a>
       </div>
     </div>
   );

@@ -41,7 +41,7 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
   const contacts = [s.contact_editorial, s.contact_corrections, s.contact_partnerships].filter(Boolean) as string[];
   return (
     <div className="site min-h-screen" lang={lang}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-ink focus:px-3 focus:py-2 focus:text-ink-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-brand focus:px-3 focus:py-2 focus:text-brand-foreground">
         {L.skip}
       </a>
       <header className="sticky top-0 z-40 border-b border-divider bg-background/95 backdrop-blur">
