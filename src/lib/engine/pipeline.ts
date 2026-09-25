@@ -58,9 +58,11 @@ export function pageChange(body: string, url: string, previousHash: string | nul
 const has = (hay: string, n: string) => n.length > 2 && ` ${hay} `.includes(` ${normTitle(n)} `);
 
 /** Rule-based relevance 0–100 with a human-readable explanation. No AI cost. */
-export function relevance(it: Item, companyNames: string[]) {
+export function relevance(it: Item, companyNames: string[], sourceLabel = "") {
   const hay = normTitle(`${it.title} ${it.text}`);
-  const kw = KEYWORDS.filter((k) => has(hay, k));
+  // A source's own name (e.g. "FTC" on the FTC feed) is not evidence of relevance.
+  const own = normTitle(sourceLabel);
+  const kw = KEYWORDS.filter((k) => has(hay, k) && !has(own, k));
   const cos = [...new Set(companyNames.filter((n) => has(hay, n)))];
   const score = Math.min(100, kw.length * 12 + cos.length * 30);
   const explanation = [kw.length ? `keywords: ${kw.join(", ")}` : "no topic keywords", cos.length ? `companies: ${cos.join(", ")}` : "no tracked company named"].join("; ");
@@ -84,11 +86,11 @@ export function suggestEntities(it: Item, cos: CompanyRow[], doms: DomainRow[], 
 }
 
 /** Builds the JSON row handed to public.engine_record_run. */
-export function toDetection(it: Item, cos: CompanyRow[], doms: DomainRow[], ctry: CountryRow[], channel: "monitor" | "n8n") {
+export function toDetection(it: Item, cos: CompanyRow[], doms: DomainRow[], ctry: CountryRow[], channel: "monitor" | "n8n", sourceLabel = "") {
   const url = canonicalUrl(it.url);
   if (!url) return null;
   const e = suggestEntities(it, cos, doms, ctry);
-  const r = relevance(it, e.companyNames);
+  const r = relevance(it, e.companyNames, sourceLabel);
   const t = it.published ? Date.parse(it.published) : NaN;
   return {
     title: it.title.slice(0, 500), url, text: it.text, fingerprint: fingerprint(url, it.title), channel,

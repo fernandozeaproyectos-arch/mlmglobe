@@ -26,7 +26,8 @@ const rpc = (db: Admin, fn: string, args: Record<string, unknown>) => db.rpc(fn 
 /** Records detections atomically (dedup + evidence merge in SQL). Never creates or publishes articles. */
 export async function recordDetections(db: Admin, itemId: string, runId: string, items: Item[], channel: "monitor" | "n8n", hash: string | null = null) {
   const ref = await reference(db);
-  const rows = items.map((i) => toDetection(i, ref.cos, ref.doms, ref.ctry, channel)).filter(Boolean);
+  const { data: src } = await db.from("watchlist_items").select("label").eq("id", itemId).maybeSingle();
+  const rows = items.map((i) => toDetection(i, ref.cos, ref.doms, ref.ctry, channel, src?.label ?? "")).filter(Boolean);
   const { data, error } = await rpc(db, "engine_record_run", { p_item: itemId, p_run: runId, p_items: rows, p_content_hash: hash });
   if (error) throw new Error(error.message);
   return data as { items_found: number; new_items: number; duplicates: number; irrelevant_items: number };
