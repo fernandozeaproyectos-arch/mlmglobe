@@ -14,7 +14,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     const section = (context as { section: Section }).section;
     const slug = params.slug;
     if (!/^[a-z0-9-]{1,200}$/.test(slug)) throw notFound();
-    void parentMatchPromise;
+    const origin: string = ((await parentMatchPromise) as any)?.loaderData?.origin ?? "";
     const other: Lang = lang === "en" ? "es" : "en";
     let data: any = null;
     let alternate: string | null = null;
@@ -34,13 +34,13 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
       default: throw notFound();
     }
     if (!data) throw notFound();
-    return { section, origin: "", data, alternate };
+    return { section, origin, data, alternate };
   },
   head: ({ loaderData, params, matches }) => {
     if (!loaderData) return { meta: [{ title: "Not found | MLM Globe" }, { name: "robots", content: "noindex" }] };
     const lang = params.lang as Lang;
     const L = t(lang);
-    const origin: string = ((matches as any[]).find((m) => m.routeId === "/$lang")?.loaderData as any)?.origin ?? "";
+    const origin = loaderData.origin; void matches;
     const s = loaderData.section;
     const d = loaderData.data;
     const self = path(lang, s, params.slug);

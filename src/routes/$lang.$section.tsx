@@ -10,6 +10,11 @@ export const Route = createFileRoute("/$lang/$section")({
     if (!section) throw notFound();
     return { section };
   },
+  // Re-expose the shell's resolved site origin so leaf heads can build absolute URLs.
+  loader: async ({ parentMatchPromise }) => {
+    const m = (await parentMatchPromise) as { loaderData?: { origin?: string } };
+    return { origin: m.loaderData?.origin ?? "" };
+  },
   component: () => <Outlet />,
   notFoundComponent: NotFoundBody,
 });
