@@ -2,20 +2,17 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { PRIMARY_NAV, INSTITUTIONAL, PAGE_KEY, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import type { PublicSettings } from "@/lib/public/db.server";
+import logoColor from "@/assets/mlm-logo-color.png.asset.json";
+import logoWhite from "@/assets/mlm-logo-white.jpg.asset.json";
+import isotype from "@/assets/mlm-isotype.png.asset.json";
 
 export type ShellData = { settings: PublicSettings; origin: string; publishedPages: string[]; hasAuthors: boolean };
 
 export function Wordmark({ lang, settings }: { lang: Lang; settings: PublicSettings }) {
   return (
-    <Link to="/$lang" params={{ lang }} className="group inline-flex flex-col leading-none" aria-label={`${settings.wordmark_text} — ${t(lang).home}`}>
-      {settings.logo_url ? (
-        <img src={settings.logo_url} alt={settings.wordmark_text} className="h-7 w-auto" width={160} height={28} />
-      ) : (
-        <span className="wordmark text-xl text-ink sm:text-2xl">{settings.wordmark_text}</span>
-      )}
-      <span className="mt-1 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-        {lang === "en" ? settings.descriptor_en : settings.descriptor_es}
-      </span>
+    <Link to="/$lang" params={{ lang }} className="inline-flex shrink-0 items-center" aria-label={`${settings.wordmark_text} — ${t(lang).home}`}>
+      <img src={isotype.url} alt="" className="h-9 w-9 object-contain sm:hidden" width={36} height={36} />
+      <img src={logoColor.url} alt={settings.wordmark_text} className="hidden h-10 w-auto sm:block" width={130} height={43} />
     </Link>
   );
 }
@@ -47,46 +44,63 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-ink focus:px-3 focus:py-2 focus:text-ink-foreground">
         {L.skip}
       </a>
-      <header className="border-b border-divider bg-background">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-divider bg-background/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Wordmark lang={lang} settings={s} />
-          <div className="flex items-center gap-4">
+          <nav aria-label={lang === "en" ? "Primary" : "Principal"} className="hidden lg:block">
+            <ul className="flex items-center gap-7">
+              {PRIMARY_NAV.filter((k) => k !== "home").map((k) => {
+                const href = navHref(lang, k);
+                const on = isActive(href);
+                return (
+                  <li key={k}>
+                    <a href={href} aria-current={on ? "page" : undefined}
+                      className={`relative block py-5 text-[15px] font-semibold ${on ? "text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-burgundy" : "text-foreground hover:text-brand"}`}>
+                      {L[k]}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <div className="flex items-center gap-3 sm:gap-4">
             <form action={path(lang, "search")} method="get" role="search" className="hidden md:block">
               <label htmlFor="hdr-q" className="sr-only">{L.search_label}</label>
               <input id="hdr-q" name="q" type="search" placeholder={L.search} maxLength={80}
-                className="w-44 border-b border-input bg-transparent px-1 py-1 text-sm placeholder:text-muted-foreground focus:border-accent focus:outline-none" />
+                className="w-36 rounded-md border border-input bg-surface px-3 py-1.5 text-sm placeholder:text-muted-foreground focus:border-brand focus:outline-none xl:w-48" />
             </form>
-            <LangSwitch lang={lang} alternate={alternate} />
-            <button type="button" className="text-sm md:hidden" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen((v) => !v)}>
+            <a href={path(lang, "search")} className="text-sm font-semibold text-brand md:hidden">{L.search}</a>
+            <span className="text-sm font-semibold uppercase"><LangSwitch lang={lang} alternate={alternate} /></span>
+            <a href={path(lang, "partner")} className="hidden rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-burgundy sm:inline-block">{L.partner}</a>
+            <button type="button" className="rounded-md border border-input px-3 py-1.5 text-sm font-semibold lg:hidden" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen((v) => !v)}>
               {open ? L.close : L.menu}
             </button>
           </div>
         </div>
-        <nav aria-label={lang === "en" ? "Primary" : "Principal"} className="border-t border-divider">
-          <ul id="mobile-nav" className={`mx-auto max-w-6xl flex-col px-4 sm:px-6 md:flex md:flex-row md:gap-6 ${open ? "flex" : "hidden"}`}>
-            {PRIMARY_NAV.map((k) => {
-              const href = navHref(lang, k);
-              return (
-                <li key={k}>
-                  <a href={href} aria-current={isActive(href) ? "page" : undefined}
-                    className={`block py-3 text-sm tracking-wide ${isActive(href) ? "text-ink underline decoration-accent decoration-2 underline-offset-[14px]" : "text-foreground hover:text-accent"}`}>
-                    {L[k]}
-                  </a>
-                </li>
-              );
+        <nav id="mobile-nav" aria-label={lang === "en" ? "Mobile" : "Móvil"} className={`border-t border-divider bg-background lg:hidden ${open ? "block" : "hidden"}`}
+          onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
+          <ul className="mx-auto max-w-7xl divide-y divide-divider px-4 sm:px-6">
+            {[...PRIMARY_NAV.filter((k) => k !== "home"), "partner", "about", "contact", "search"].map((k) => {
+              const href = navHref(lang, k as Section);
+              return <li key={k}><a href={href} aria-current={isActive(href) ? "page" : undefined} className="block py-3 text-base font-semibold text-foreground aria-[current=page]:text-brand">{L[k as Section]}</a></li>;
             })}
-            <li className="md:hidden"><a href={path(lang, "search")} className="block py-3 text-sm">{L.search}</a></li>
+            <li className="py-3 text-base font-semibold"><LangSwitch lang={lang} alternate={alternate} /></li>
           </ul>
         </nav>
       </header>
-      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
-      <footer className="mt-16 border-t border-divider bg-ink text-ink-foreground">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <footer className="mt-20 border-t-4 border-burgundy bg-brand text-brand-foreground">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
           <div>
-            <p className="wordmark text-lg">{s.wordmark_text}</p>
+            <img src={logoWhite.url} alt={s.wordmark_text} className="footer-logo h-12 w-auto" width={144} height={48} loading="lazy" />
             <p className="mt-1 text-xs uppercase tracking-[0.14em] opacity-80">{lang === "en" ? s.descriptor_en : s.descriptor_es}</p>
             <p className="mt-4 max-w-xs text-sm opacity-90">{L.publication}</p>
           </div>
+          <nav aria-label={lang === "en" ? "Sections" : "Secciones"}>
+            <ul className="space-y-2 text-sm">
+              {PRIMARY_NAV.filter((k) => k !== "home").map((k) => <li key={k}><a className="hover:underline" href={navHref(lang, k)}>{L[k]}</a></li>)}
+            </ul>
+          </nav>
           <nav aria-label={lang === "en" ? "Publication" : "Publicación"}>
             <ul className="space-y-2 text-sm">
               {inst.map((k) => <li key={k}><a className="hover:underline" href={path(lang, k)}>{L[k]}</a></li>)}
@@ -108,6 +122,14 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
                 {s.social_links.map((l) => <li key={l.url}><a className="hover:underline" href={l.url} rel="me noopener">{l.label}</a></li>)}
               </ul>
             )}
+          </div>
+        </div>
+        <div className="border-t border-brand-foreground/20">
+          <div className="mx-auto flex max-w-7xl flex-wrap justify-between gap-2 px-4 py-4 text-xs opacity-80 sm:px-6">
+            <span>© {new Date().getFullYear()} {s.wordmark_text}</span>
+            <span className="flex gap-4">
+              {inst.filter((k) => k === "privacy" || k === "terms").map((k) => <a key={k} className="hover:underline" href={path(lang, k)}>{L[k]}</a>)}
+            </span>
           </div>
         </div>
       </footer>
