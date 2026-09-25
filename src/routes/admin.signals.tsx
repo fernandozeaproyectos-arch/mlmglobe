@@ -122,7 +122,7 @@ function DraftButton({ signalId, onErr }: { signalId: string; onErr: (e: string 
         catch (e) { onErr((e as Error).message); }
         setBusy(false); qc.invalidateQueries({ queryKey: ["signals"] });
       }}>{busy ? "Generating…" : "Generate AI draft"}</button>
-      {done && <a className="underline" href={`/admin/articles/${done}`}>Open draft for review</a>}
+      {done && <a className="underline" href={`/admin/review?article=${done}`}>Open in editorial review</a>}
       {!authors.data?.length && !authors.isLoading && <span>No active author yet.</span>}
     </span>
   );
