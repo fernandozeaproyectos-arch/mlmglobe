@@ -34,7 +34,7 @@ export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: string
   );
 }
 
-export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: string | null; children: ReactNode }) {
+export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: string | null | undefined; children: ReactNode }) {
   const L = t(lang);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
