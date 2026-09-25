@@ -22,7 +22,12 @@ export function unsupportedClaims(text: string, source: string) {
   const out: string[] = [];
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
-  for (const m of text.matchAll(/(?<![.!?]\s|^)\b([A-Z\u00C0-\u00DD][\p{L}'-]+(?:\s+[A-Z\u00C0-\u00DD][\p{L}'-]+)+)/gu)) if (!src.includes(norm(m[1]!))) out.push(`name: ${m[1]}`);
+  const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
+  for (const m of text.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'-]+(?:\s+[A-Z\u00C0-\u00DD][\p{L}'-]+)+)/gu)) {
+    const words = m[1]!.split(/\s+/); if (STOP.test(words[0]!)) words.shift();
+    if (words.length < 2) continue;
+    const name = words.join(" "); if (!src.includes(norm(name))) out.push(`name: ${name}`);
+  }
   return [...new Set(out)];
 }
 
