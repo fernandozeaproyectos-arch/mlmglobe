@@ -225,7 +225,10 @@ $q$, 'permission denied|no rows visible');
 SELECT pg_temp.chk('P2 security', 'anonymous cannot read base tables [negative]', $q$
   PERFORM set_config('request.jwt.claims', '{"role":"anon"}', true);
   EXECUTE 'SET LOCAL ROLE anon';
-  PERFORM count(*) FROM public.companies;
+  -- RLS: anon sees no non-public company rows through the base table
+  IF (SELECT count(*) FROM public.companies) <> 0 THEN RAISE EXCEPTION 'anon saw rows'; END IF;
+  -- column privileges: private columns stay unreadable
+  PERFORM internal_notes FROM public.companies;
 $q$, 'permission denied');
 SELECT pg_temp.chk('P2 security', 'no public view exposes internal columns', $q$
   PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name LIKE 'public\_%'
@@ -384,8 +387,8 @@ $q$);
 SELECT pg_temp.chk('P5 monitoring', 'setup: temporary verified items (tier_c, competitor tier_d, tier_e)', $q$
   PERFORM pg_temp.watch('w_c', 'media_outlet', 'media', 'tier_c', 'https://daily-test.example/', NULL, true);
   PERFORM pg_temp.watch('w_d', 'media_outlet', 'media', 'tier_d', 'https://rival-test.example/', NULL, true, true);
-  PERFORM pg_temp.watch('w_e', 'social_account', 'social_account', 'tier_e', 'https://social-test.example/herbalife', NULL, true);
-  UPDATE public.watchlist_items SET company_id = pg_temp.co('herbalife') WHERE id = pg_temp.id('w_e');
+  INSERT INTO t_ids SELECT 'herb', id FROM public.companies WHERE slug = 'herbalife' ON CONFLICT DO NOTHING;
+  PERFORM pg_temp.watch('w_e', 'social_account', 'social_account', 'tier_e', 'https://social-test.example/herbalife', 'herb', true);
 $q$);
 SELECT pg_temp.chk('P5 monitoring', 'no_findings keeps actor, date and result; no signals', $q$
   INSERT INTO public.watch_checks (id, watchlist_item_id, result, checked_by) VALUES (pg_temp.id('wc_nf'), pg_temp.id('w_c'), 'no_findings', pg_temp.id('u_editor'));
@@ -445,10 +448,11 @@ $q$);
 -- PHASE 6: RANKINGS, PEOPLE, VISIBILITY
 -- =====================================================================
 SELECT pg_temp.chk('P6 people', 'distributor without published content has no effective visibility [negative]', $q$
+  INSERT INTO public.people (id, full_name, slug, person_type) VALUES (pg_temp.id('p_fresh'), 'Fresh Distributor', 'zzt-fresh', 'distributor');
   PERFORM pg_temp.article('a_p', 'Leader profile draft');
-  INSERT INTO public.article_people (article_id, person_id) VALUES (pg_temp.id('a_p'), pg_temp.id('p_ctx'));
-  UPDATE public.people SET is_public = true WHERE id = pg_temp.id('p_ctx');
-  IF NOT EXISTS (SELECT 1 FROM public.public_people WHERE slug = 'zzt-ctx') THEN RAISE EXCEPTION 'not visible'; END IF;
+  INSERT INTO public.article_people (article_id, person_id) VALUES (pg_temp.id('a_p'), pg_temp.id('p_fresh'));
+  UPDATE public.people SET is_public = true WHERE id = pg_temp.id('p_fresh');
+  IF NOT EXISTS (SELECT 1 FROM public.public_people WHERE slug = 'zzt-fresh') THEN RAISE EXCEPTION 'not visible'; END IF;
 $q$, 'not visible|eligib|public');
 SELECT pg_temp.chk('P6 people', 'published article gives effective visibility; retiring removes it', $q$
   UPDATE public.people SET is_public = true WHERE id = pg_temp.id('p_dist');
