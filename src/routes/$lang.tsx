@@ -21,9 +21,9 @@ export const Route = createFileRoute("/$lang")({
         children: JSON.stringify({
           "@context": "https://schema.org",
           "@graph": [
-            { "@type": "NewsMediaOrganization", "@id": `${loaderData.origin}/#org`, name, url: `${loaderData.origin}/en/`, description: t(lang).publication,
+            { "@type": "NewsMediaOrganization", "@id": `${loaderData.origin}/#org`, name, url: `${loaderData.origin}/en`, description: t(lang).publication,
               ...(loaderData.settings.logo_url ? { logo: loaderData.settings.logo_url } : {}) },
-            { "@type": "WebSite", "@id": `${loaderData.origin}/#website`, name, url: `${loaderData.origin}/${lang}/`, inLanguage: lang, publisher: { "@id": `${loaderData.origin}/#org` } },
+            { "@type": "WebSite", "@id": `${loaderData.origin}/#website`, name, url: `${loaderData.origin}/${lang}`, inLanguage: lang, publisher: { "@id": `${loaderData.origin}/#org` } },
           ],
         }),
       }],

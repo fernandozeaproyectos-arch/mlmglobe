@@ -23,7 +23,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           db.from("public_institutional_pages").select("page_language,page_key").limit(100),
         ]);
         for (const l of langs) {
-          add(`/${l}/`);
+          add(`/${l}`);
           for (const s of ["news", "companies", "people", "markets", "partner", "about", "newsletter"] as const) add(path(l, s));
           if ((ranks.data ?? []).length) add(path(l, "rankings"));
           for (const c of (comps.data ?? []) as any[]) add(path(l, "companies", c.slug));
