@@ -20,6 +20,7 @@ export function canonicalUrl(u: string) {
     x.hash = "";
     [...x.searchParams.keys()].filter((k) => /^utm_|^fbclid$|^gclid$/i.test(k)).forEach((k) => x.searchParams.delete(k));
     x.hostname = x.hostname.replace(/^www\./, "").toLowerCase();
+    if (x.pathname.length > 1) x.pathname = x.pathname.replace(/\/+$/, "");
     return x.toString().replace(/\/$/, "");
   } catch { return null; }
 }
