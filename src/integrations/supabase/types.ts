@@ -1530,6 +1530,59 @@ export type Database = {
           },
         ]
       }
+      institutional_pages: {
+        Row: {
+          body_html: string
+          created_at: string
+          id: string
+          page_key: Database["public"]["Enums"]["institutional_page_key"]
+          page_language: Database["public"]["Enums"]["article_language"]
+          published_at: string | null
+          state: Database["public"]["Enums"]["content_state"]
+          summary: string | null
+          title: string
+          updated_at: string
+          updated_by: string | null
+          version: string
+        }
+        Insert: {
+          body_html: string
+          created_at?: string
+          id?: string
+          page_key: Database["public"]["Enums"]["institutional_page_key"]
+          page_language: Database["public"]["Enums"]["article_language"]
+          published_at?: string | null
+          state?: Database["public"]["Enums"]["content_state"]
+          summary?: string | null
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+          version: string
+        }
+        Update: {
+          body_html?: string
+          created_at?: string
+          id?: string
+          page_key?: Database["public"]["Enums"]["institutional_page_key"]
+          page_language?: Database["public"]["Enums"]["article_language"]
+          published_at?: string | null
+          state?: Database["public"]["Enums"]["content_state"]
+          summary?: string | null
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "institutional_pages_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_assets: {
         Row: {
           alt_en: string | null
@@ -1781,6 +1834,117 @@ export type Database = {
           },
           {
             foreignKeyName: "metric_snapshots_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      newsletter_subscriptions: {
+        Row: {
+          consent_at: string
+          consent_text_version: string
+          created_at: string
+          edition_language: Database["public"]["Enums"]["article_language"]
+          email_normalized: string
+          id: string
+          source_path: string | null
+          status: Database["public"]["Enums"]["newsletter_status"]
+          unsubscribed_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          consent_at: string
+          consent_text_version: string
+          created_at?: string
+          edition_language: Database["public"]["Enums"]["article_language"]
+          email_normalized: string
+          id?: string
+          source_path?: string | null
+          status?: Database["public"]["Enums"]["newsletter_status"]
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          consent_at?: string
+          consent_text_version?: string
+          created_at?: string
+          edition_language?: Database["public"]["Enums"]["article_language"]
+          email_normalized?: string
+          id?: string
+          source_path?: string | null
+          status?: Database["public"]["Enums"]["newsletter_status"]
+          unsubscribed_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      partner_inquiries: {
+        Row: {
+          consent_at: string
+          country_id: string | null
+          created_at: string
+          full_name: string
+          id: string
+          inquiry_language: Database["public"]["Enums"]["article_language"]
+          interest: Database["public"]["Enums"]["partner_type"]
+          message: string
+          organization: string
+          privacy_version: string
+          source_path: string | null
+          status: Database["public"]["Enums"]["inquiry_status"]
+          updated_at: string
+          updated_by: string | null
+          website: string | null
+          work_email: string
+        }
+        Insert: {
+          consent_at: string
+          country_id?: string | null
+          created_at?: string
+          full_name: string
+          id?: string
+          inquiry_language: Database["public"]["Enums"]["article_language"]
+          interest: Database["public"]["Enums"]["partner_type"]
+          message: string
+          organization: string
+          privacy_version: string
+          source_path?: string | null
+          status?: Database["public"]["Enums"]["inquiry_status"]
+          updated_at?: string
+          updated_by?: string | null
+          website?: string | null
+          work_email: string
+        }
+        Update: {
+          consent_at?: string
+          country_id?: string | null
+          created_at?: string
+          full_name?: string
+          id?: string
+          inquiry_language?: Database["public"]["Enums"]["article_language"]
+          interest?: Database["public"]["Enums"]["partner_type"]
+          message?: string
+          organization?: string
+          privacy_version?: string
+          source_path?: string | null
+          status?: Database["public"]["Enums"]["inquiry_status"]
+          updated_at?: string
+          updated_by?: string | null
+          website?: string | null
+          work_email?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_inquiries_country_id_fkey"
+            columns: ["country_id"]
+            isOneToOne: false
+            referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_inquiries_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
@@ -2370,6 +2534,83 @@ export type Database = {
           },
         ]
       }
+      site_settings: {
+        Row: {
+          contact_corrections: string
+          contact_corrections_configured: boolean
+          contact_editorial: string
+          contact_editorial_configured: boolean
+          contact_partnerships: string
+          contact_partnerships_configured: boolean
+          created_at: string
+          descriptor_en: string
+          descriptor_es: string
+          favicon_url: string | null
+          id: boolean
+          logo_url: string | null
+          privacy_consent_published: boolean
+          privacy_consent_version: string | null
+          production_origin: string | null
+          social_image_url: string | null
+          social_links: Json
+          updated_at: string
+          updated_by: string | null
+          wordmark_text: string
+        }
+        Insert: {
+          contact_corrections?: string
+          contact_corrections_configured?: boolean
+          contact_editorial?: string
+          contact_editorial_configured?: boolean
+          contact_partnerships?: string
+          contact_partnerships_configured?: boolean
+          created_at?: string
+          descriptor_en?: string
+          descriptor_es?: string
+          favicon_url?: string | null
+          id?: boolean
+          logo_url?: string | null
+          privacy_consent_published?: boolean
+          privacy_consent_version?: string | null
+          production_origin?: string | null
+          social_image_url?: string | null
+          social_links?: Json
+          updated_at?: string
+          updated_by?: string | null
+          wordmark_text?: string
+        }
+        Update: {
+          contact_corrections?: string
+          contact_corrections_configured?: boolean
+          contact_editorial?: string
+          contact_editorial_configured?: boolean
+          contact_partnerships?: string
+          contact_partnerships_configured?: boolean
+          created_at?: string
+          descriptor_en?: string
+          descriptor_es?: string
+          favicon_url?: string | null
+          id?: boolean
+          logo_url?: string | null
+          privacy_consent_published?: boolean
+          privacy_consent_version?: string | null
+          production_origin?: string | null
+          social_image_url?: string | null
+          social_links?: Json
+          updated_at?: string
+          updated_by?: string | null
+          wordmark_text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_settings_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sources: {
         Row: {
           archive_url: string | null
@@ -2469,6 +2710,70 @@ export type Database = {
           {
             foreignKeyName: "sources_verified_by_fkey"
             columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sponsorship_placements: {
+        Row: {
+          active: boolean
+          article_id: string
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          id: string
+          placement: Database["public"]["Enums"]["placement_key"]
+          sponsor_name: string
+          starts_at: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          article_id: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          placement: Database["public"]["Enums"]["placement_key"]
+          sponsor_name: string
+          starts_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          article_id?: string
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          id?: string
+          placement?: Database["public"]["Enums"]["placement_key"]
+          sponsor_name?: string
+          starts_at?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsorship_placements_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsorship_placements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsorship_placements_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -3275,6 +3580,19 @@ export type Database = {
         }
         Relationships: []
       }
+      public_institutional_pages: {
+        Row: {
+          body_html: string | null
+          page_key: Database["public"]["Enums"]["institutional_page_key"] | null
+          page_language: Database["public"]["Enums"]["article_language"] | null
+          published_at: string | null
+          summary: string | null
+          title: string | null
+          updated_at: string | null
+          version: string | null
+        }
+        Relationships: []
+      }
       public_partner_articles: {
         Row: {
           article_language:
@@ -3382,6 +3700,37 @@ export type Database = {
           slug: string | null
           title_en: string | null
           title_es: string | null
+        }
+        Relationships: []
+      }
+      public_site_settings: {
+        Row: {
+          contact_corrections: string | null
+          contact_editorial: string | null
+          contact_partnerships: string | null
+          descriptor_en: string | null
+          descriptor_es: string | null
+          favicon_url: string | null
+          forms_enabled: boolean | null
+          logo_url: string | null
+          privacy_consent_version: string | null
+          production_origin: string | null
+          social_image_url: string | null
+          social_links: Json | null
+          wordmark_text: string | null
+        }
+        Relationships: []
+      }
+      public_sponsorship_placements: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          article_slug: string | null
+          dek: string | null
+          placement: Database["public"]["Enums"]["placement_key"] | null
+          sponsor_name: string | null
+          title: string | null
         }
         Relationships: []
       }
@@ -3625,6 +3974,7 @@ export type Database = {
         | "company"
         | "json"
       company_status: "active" | "suspended" | "closed" | "acquired"
+      content_state: "draft" | "published"
       domain_status: "unverified" | "verified" | "rejected"
       domain_type: "corporate" | "market" | "legacy" | "other"
       editorial_desk:
@@ -3639,7 +3989,22 @@ export type Database = {
         | "authoritative_external"
         | "official_or_authoritative"
       figure_basis: "audited" | "company_reported" | "editorially_estimated"
+      inquiry_status: "new" | "in_progress" | "closed" | "spam"
+      institutional_page_key:
+        | "about"
+        | "editorial_policy"
+        | "sources_verification"
+        | "corrections_policy"
+        | "partner_policy"
+        | "contact"
+        | "privacy"
+        | "terms"
       market_status: "operating" | "announced" | "pre_launch" | "withdrawn"
+      newsletter_status:
+        | "pending_provider_confirmation"
+        | "subscribed"
+        | "unsubscribed"
+        | "suppressed"
       partner_type:
         | "sponsored_article"
         | "sponsored_interview"
@@ -3653,6 +4018,7 @@ export type Database = {
         | "distributor"
         | "specialist"
         | "other"
+      placement_key: "home_partner" | "article_footer" | "partner_index"
       ranking_state: "draft" | "in_review" | "published" | "archived"
       response_status: "requested" | "received" | "declined" | "no_response"
       signal_priority: "routine" | "elevated" | "immediate"
@@ -3874,6 +4240,7 @@ export const Constants = {
         "json",
       ],
       company_status: ["active", "suspended", "closed", "acquired"],
+      content_state: ["draft", "published"],
       domain_status: ["unverified", "verified", "rejected"],
       domain_type: ["corporate", "market", "legacy", "other"],
       editorial_desk: [
@@ -3890,7 +4257,24 @@ export const Constants = {
         "official_or_authoritative",
       ],
       figure_basis: ["audited", "company_reported", "editorially_estimated"],
+      inquiry_status: ["new", "in_progress", "closed", "spam"],
+      institutional_page_key: [
+        "about",
+        "editorial_policy",
+        "sources_verification",
+        "corrections_policy",
+        "partner_policy",
+        "contact",
+        "privacy",
+        "terms",
+      ],
       market_status: ["operating", "announced", "pre_launch", "withdrawn"],
+      newsletter_status: [
+        "pending_provider_confirmation",
+        "subscribed",
+        "unsubscribed",
+        "suppressed",
+      ],
       partner_type: [
         "sponsored_article",
         "sponsored_interview",
@@ -3906,6 +4290,7 @@ export const Constants = {
         "specialist",
         "other",
       ],
+      placement_key: ["home_partner", "article_footer", "partner_index"],
       ranking_state: ["draft", "in_review", "published", "archived"],
       response_status: ["requested", "received", "declined", "no_response"],
       signal_priority: ["routine", "elevated", "immediate"],

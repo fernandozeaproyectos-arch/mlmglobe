@@ -142,3 +142,55 @@
     color: var(--color-foreground);
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Public site: premium financial-editorial system, scoped to .site so the
+ * back office keeps its plain styling. Ink blue, warm white, charcoal, one
+ * restrained accent blue. Status colours are reserved for real states.
+ * ------------------------------------------------------------------------- */
+@theme inline {
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-divider: var(--divider);
+  --color-partner: var(--partner);
+  --color-partner-foreground: var(--partner-foreground);
+}
+
+.site {
+  --ink: oklch(0.23 0.05 250);          /* #0B1F33 */
+  --ink-foreground: oklch(0.97 0.007 85);
+  --background: oklch(0.97 0.007 85);   /* #F7F5F0 */
+  --foreground: oklch(0.21 0.03 265);   /* #111827 */
+  --card: oklch(0.985 0.004 85);
+  --card-foreground: oklch(0.21 0.03 265);
+  --muted: oklch(0.94 0.008 85);
+  --muted-foreground: oklch(0.52 0.03 262); /* #667085, darkened slightly for AA on warm white */
+  --divider: oklch(0.90 0.012 260);     /* #D9DEE7 */
+  --border: oklch(0.90 0.012 260);
+  --input: oklch(0.86 0.012 260);
+  --primary: oklch(0.23 0.05 250);
+  --primary-foreground: oklch(0.97 0.007 85);
+  --accent: oklch(0.55 0.22 263);       /* #2563EB */
+  --accent-foreground: oklch(0.99 0 0);
+  --ring: oklch(0.55 0.22 263);
+  --partner: oklch(0.93 0.03 80);
+  --partner-foreground: oklch(0.33 0.06 60);
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+}
+.site .font-display { font-family: var(--font-serif); font-weight: 600; letter-spacing: -0.01em; }
+.site .wordmark { font-family: var(--font-serif); font-weight: 600; letter-spacing: 0.22em; }
+.site :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.site .prose-article { font-family: var(--font-serif); font-size: 1.125rem; line-height: 1.75; }
+.site .prose-article p { margin: 0 0 1.1em; }
+.site .prose-article h2 { font-size: 1.5rem; font-weight: 600; margin: 1.6em 0 0.5em; }
+.site .prose-article h3 { font-size: 1.25rem; font-weight: 600; margin: 1.4em 0 0.4em; }
+.site .prose-article a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.site .prose-article ul { list-style: disc; padding-left: 1.4em; margin-bottom: 1.1em; }
+.site .prose-article ol { list-style: decimal; padding-left: 1.4em; margin-bottom: 1.1em; }
+.site .prose-article blockquote { border-left: 2px solid var(--divider); padding-left: 1em; color: var(--muted-foreground); }
+@media (prefers-reduced-motion: reduce) { .site * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
