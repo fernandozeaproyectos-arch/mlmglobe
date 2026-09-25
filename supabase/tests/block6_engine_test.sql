@@ -334,6 +334,9 @@ SELECT pg_temp.chk('draft-only', 'no engine function ever set an article to publ
   PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM public.articles WHERE slug LIKE 'zzt6-%' AND state IN ('published','scheduled')), 'none published');
   PERFORM pg_temp.assert((SELECT count(*) FROM public.articles WHERE state = 'published') = (SELECT count(*) FROM public.articles WHERE state = 'published' AND slug NOT LIKE 'zzt6-%'), 'baseline');
 $q$);
+SELECT pg_temp.chk('publication protection', 'unresolved AI verification notes block publication', $q$
+  PERFORM pg_temp.assert('unresolved_verification_notes' = ANY(public.article_publication_blockers(pg_temp.id('art_ai'))), 'blocker');
+$q$);
 SELECT pg_temp.chk('integrity', 'counts 31 / 35 / 68 (+9 temporary sources) before rollback', $q$
   PERFORM pg_temp.assert((SELECT count(*) FROM public.companies) = 31 AND (SELECT count(*) FROM public.company_domains) = 35
     AND (SELECT count(*) FROM public.watchlist_items WHERE source_key NOT LIKE 'zzt6-%') = 68, 'counts');
