@@ -321,6 +321,7 @@ SELECT pg_temp.chk('publication protection', 'visitors cannot read the draft tab
   EXECUTE 'SET LOCAL ROLE anon';
   PERFORM 1 FROM public.articles WHERE slug = 'zzt6-borrador';
   PERFORM pg_temp.assert(NOT FOUND, 'hidden');
+  RESET ROLE;
 $q$);
 SELECT pg_temp.chk('draft-only', 'no engine function ever set an article to published', $q$
   PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM public.articles WHERE slug LIKE 'zzt6-%' AND state IN ('published','scheduled')), 'none published');
