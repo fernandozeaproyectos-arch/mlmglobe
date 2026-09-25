@@ -81,7 +81,7 @@ export const Route = createFileRoute("/$lang/$section/")({
     return seo({
       origin, lang, title, description, path: self, noindex: loaderData.noindex,
       alternates: loaderData.alternate ? (lang === "en" ? { en: self, es: path(other, s) } : { en: path(other, s), es: self }) : null,
-      jsonLd: loaderData.noindex ? [] : [breadcrumb(origin, [{ name: L.home, path: `/${lang}/` }, { name: L[s], path: self }])],
+      jsonLd: loaderData.noindex ? [] : [breadcrumb(origin, [{ name: L.home, path: `/${lang}` }, { name: L[s], path: self }])],
     });
   },
   component: SectionIndex,

@@ -46,7 +46,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     const self = path(lang, s, params.slug);
     const other = lang === "en" ? "es" : "en";
     const alternates = loaderData.alternate ? (lang === "en" ? { en: self, es: loaderData.alternate } : { en: loaderData.alternate, es: self }) : null;
-    const crumbs = [{ name: L.home, path: `/${lang}/` }, { name: L[s === "data" ? "rankings" : s], path: path(lang, s === "data" ? "rankings" : s) }];
+    const crumbs = [{ name: L.home, path: `/${lang}` }, { name: L[s === "data" ? "rankings" : s], path: path(lang, s === "data" ? "rankings" : s) }];
     void other;
     if (s === "news" || s === "partner") {
       const a = d.article;

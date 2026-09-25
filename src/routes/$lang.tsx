@@ -59,7 +59,7 @@ export function SiteNotFound() {
         <p className="wordmark text-lg text-ink">MLM GLOBE</p>
         <h1 className="font-display mt-6 text-3xl text-ink">{L.not_found}</h1>
         <p className="mt-3 text-muted-foreground">{L.not_found_text}</p>
-        <a href={`/${lang}/`} className="mt-6 inline-block bg-ink px-4 py-2 text-sm text-ink-foreground hover:bg-accent">{L.go_home}</a>
+        <a href={`/${lang}`} className="mt-6 inline-block bg-ink px-4 py-2 text-sm text-ink-foreground hover:bg-accent">{L.go_home}</a>
       </div>
     </div>
   );

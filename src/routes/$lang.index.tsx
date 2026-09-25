@@ -19,9 +19,9 @@ export const Route = createFileRoute("/$lang/")({
     const L = t(lang);
     if (!loaderData) return {};
     return seo({
-      origin: loaderData.origin, lang, path: `/${lang}/`,
+      origin: loaderData.origin, lang, path: `/${lang}`,
       title: lang === "en" ? "MLM Globe — Direct Selling News & Intelligence" : "MLM Globe — Noticias e inteligencia de venta directa",
-      description: L.publication, alternates: { en: "/en/", es: "/es/" },
+      description: L.publication, alternates: { en: "/en", es: "/es" },
     });
   },
   component: Home,
