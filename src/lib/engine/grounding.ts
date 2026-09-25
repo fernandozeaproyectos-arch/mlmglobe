@@ -68,6 +68,7 @@ export function unsupportedClaims(text: string, source: string) {
     // Capitalisation alone is not evidence: keep only the distinctive words that the source does not support.
     const odd = words.filter((w) => { const k = nameNorm(w); return k && !COMMON.has(k) && !STOPW.has(k) && !idx.toks.has(stem(k)); });
     if (!odd.length) continue;
+    while (words.length > 1 && COMMON.has(nameNorm(words[0]!))) words.shift(); // e.g. "CEO Jane Doe" -> "Jane Doe"
     const name = words.join(" ");
     if (!entitySupported(name, source, idx)) out.push(`name: ${name}`);
   }

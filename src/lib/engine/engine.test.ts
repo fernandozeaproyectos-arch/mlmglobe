@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canonicalUrl, fingerprint, isFeed, pageChange, parseFeed, relevance, suggestEntities, toDetection } from "./pipeline";
-import { SYSTEM_PROMPT, buildPrompt, draftHtml, groundDraft, parseDraftJson, unsupportedClaims } from "./grounding";
+import { SYSTEM_PROMPT, buildPrompt, draftHtml, groundDraft, parseDraftJson, unsupportedClaims, entitySupported } from "./grounding";
 
 const RSS = `<?xml version="1.0"?><rss><channel>
 <item><title>Amway launches in Peru</title><link>https://www.example.com/a?utm_source=x#top</link><pubDate>Tue, 22 Sep 2026 10:00:00 GMT</pubDate><description><![CDATA[<p>Amway said the direct selling launch in Peru starts today.</p>]]></description></item>
