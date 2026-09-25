@@ -40,7 +40,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     if (!loaderData) return { meta: [{ title: "Not found | MLM Globe" }, { name: "robots", content: "noindex" }] };
     const lang = params.lang as Lang;
     const L = t(lang);
-    const origin: string = (matches.find((m) => m.routeId === "/$lang")?.loaderData as any)?.origin ?? "";
+    const origin: string = ((matches as any[]).find((m) => m.routeId === "/$lang")?.loaderData as any)?.origin ?? "";
     const s = loaderData.section;
     const d = loaderData.data;
     const self = path(lang, s, params.slug);

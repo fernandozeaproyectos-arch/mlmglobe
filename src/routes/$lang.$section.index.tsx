@@ -69,7 +69,7 @@ export const Route = createFileRoute("/$lang/$section/")({
   },
   head: ({ loaderData, params, matches }) => {
     if (!loaderData) return { meta: [{ title: "MLM Globe" }, { name: "robots", content: "noindex" }] };
-    const origin: string = (matches.find((m) => m.routeId === "/$lang")?.loaderData as any)?.origin ?? loaderData.origin;
+    const origin: string = ((matches as any[]).find((m) => m.routeId === "/$lang")?.loaderData as any)?.origin ?? loaderData.origin;
     const lang = params.lang as Lang;
     const L = t(lang);
     const s = loaderData.section;
