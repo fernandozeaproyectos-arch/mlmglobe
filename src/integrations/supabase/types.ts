@@ -1841,6 +1841,62 @@ export type Database = {
           },
         ]
       }
+      monitoring_runs: {
+        Row: {
+          attempt: number
+          completed_at: string | null
+          created_at: string
+          duplicates: number
+          error_message: string | null
+          errors: number
+          id: string
+          irrelevant_items: number
+          items_found: number
+          new_items: number
+          started_at: string
+          status: string
+          watchlist_item_id: string
+        }
+        Insert: {
+          attempt?: number
+          completed_at?: string | null
+          created_at?: string
+          duplicates?: number
+          error_message?: string | null
+          errors?: number
+          id?: string
+          irrelevant_items?: number
+          items_found?: number
+          new_items?: number
+          started_at?: string
+          status?: string
+          watchlist_item_id: string
+        }
+        Update: {
+          attempt?: number
+          completed_at?: string | null
+          created_at?: string
+          duplicates?: number
+          error_message?: string | null
+          errors?: number
+          id?: string
+          irrelevant_items?: number
+          items_found?: number
+          new_items?: number
+          started_at?: string
+          status?: string
+          watchlist_item_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "monitoring_runs_watchlist_item_id_fkey"
+            columns: ["watchlist_item_id"]
+            isOneToOne: false
+            referencedRelation: "watchlist_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       newsletter_subscriptions: {
         Row: {
           consent_at: string
@@ -2534,6 +2590,51 @@ export type Database = {
           },
         ]
       }
+      signal_evidence: {
+        Row: {
+          created_at: string
+          headline: string | null
+          id: string
+          observed_at: string
+          signal_id: string
+          url: string
+          watchlist_item_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          headline?: string | null
+          id?: string
+          observed_at?: string
+          signal_id: string
+          url: string
+          watchlist_item_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          headline?: string | null
+          id?: string
+          observed_at?: string
+          signal_id?: string
+          url?: string
+          watchlist_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signal_evidence_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "watch_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signal_evidence_watchlist_item_id_fkey"
+            columns: ["watchlist_item_id"]
+            isOneToOne: false
+            referencedRelation: "watchlist_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
           contact_corrections: string
@@ -2963,13 +3064,19 @@ export type Database = {
           created_at: string
           created_by: string | null
           discard_reason: string | null
+          draft_generated_at: string | null
+          entity_suggestions: Json
+          fingerprint: string | null
           follow_up_at: string | null
           headline: string
           id: string
           immediate_reason: string | null
+          ingest_channel: string
           observed_at: string
           priority: Database["public"]["Enums"]["signal_priority"]
+          relevance_score: number | null
           requires_legal_review: boolean
+          source_excerpt: string | null
           source_id: string | null
           status: Database["public"]["Enums"]["signal_status"]
           summary: string | null
@@ -2989,13 +3096,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           discard_reason?: string | null
+          draft_generated_at?: string | null
+          entity_suggestions?: Json
+          fingerprint?: string | null
           follow_up_at?: string | null
           headline: string
           id?: string
           immediate_reason?: string | null
+          ingest_channel?: string
           observed_at?: string
           priority?: Database["public"]["Enums"]["signal_priority"]
+          relevance_score?: number | null
           requires_legal_review?: boolean
+          source_excerpt?: string | null
           source_id?: string | null
           status?: Database["public"]["Enums"]["signal_status"]
           summary?: string | null
@@ -3015,13 +3128,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           discard_reason?: string | null
+          draft_generated_at?: string | null
+          entity_suggestions?: Json
+          fingerprint?: string | null
           follow_up_at?: string | null
           headline?: string
           id?: string
           immediate_reason?: string | null
+          ingest_channel?: string
           observed_at?: string
           priority?: Database["public"]["Enums"]["signal_priority"]
+          relevance_score?: number | null
           requires_legal_review?: boolean
+          source_excerpt?: string | null
           source_id?: string | null
           status?: Database["public"]["Enums"]["signal_status"]
           summary?: string | null
@@ -3111,15 +3230,21 @@ export type Database = {
           blocks_automation: boolean
           cadence: Database["public"]["Enums"]["watch_cadence"]
           company_id: string | null
+          consecutive_failures: number
+          content_hash: string | null
           country_id: string | null
           created_at: string
           created_by: string | null
           desk: Database["public"]["Enums"]["editorial_desk"]
+          feed_url: string | null
           id: string
           is_competitor: boolean
+          items_detected: number
           kind: Database["public"]["Enums"]["watch_kind"]
           label: string
           last_checked_at: string | null
+          last_error: string | null
+          last_success_at: string | null
           next_due_at: string | null
           normalized_hostname: string
           normalized_url: string
@@ -3143,15 +3268,21 @@ export type Database = {
           blocks_automation?: boolean
           cadence: Database["public"]["Enums"]["watch_cadence"]
           company_id?: string | null
+          consecutive_failures?: number
+          content_hash?: string | null
           country_id?: string | null
           created_at?: string
           created_by?: string | null
           desk: Database["public"]["Enums"]["editorial_desk"]
+          feed_url?: string | null
           id?: string
           is_competitor?: boolean
+          items_detected?: number
           kind: Database["public"]["Enums"]["watch_kind"]
           label: string
           last_checked_at?: string | null
+          last_error?: string | null
+          last_success_at?: string | null
           next_due_at?: string | null
           normalized_hostname: string
           normalized_url: string
@@ -3175,15 +3306,21 @@ export type Database = {
           blocks_automation?: boolean
           cadence?: Database["public"]["Enums"]["watch_cadence"]
           company_id?: string | null
+          consecutive_failures?: number
+          content_hash?: string | null
           country_id?: string | null
           created_at?: string
           created_by?: string | null
           desk?: Database["public"]["Enums"]["editorial_desk"]
+          feed_url?: string | null
           id?: string
           is_competitor?: boolean
+          items_detected?: number
           kind?: Database["public"]["Enums"]["watch_kind"]
           label?: string
           last_checked_at?: string | null
+          last_error?: string | null
+          last_success_at?: string | null
           next_due_at?: string | null
           normalized_hostname?: string
           normalized_url?: string
@@ -3757,6 +3894,10 @@ export type Database = {
       }
     }
     Functions: {
+      acquire_monitor_lease: {
+        Args: { p_holder: string; p_seconds?: number }
+        Returns: boolean
+      }
       article_advisories: { Args: { p_article_id: string }; Returns: string[] }
       article_fallback_image_resolves: {
         Args: { p_article_id: string }
@@ -3898,6 +4039,7 @@ export type Database = {
         Returns: string
       }
       refresh_watch_next_due: { Args: never; Returns: number }
+      release_monitor_lease: { Args: { p_holder: string }; Returns: undefined }
       review_confirm_official_source: {
         Args: {
           p_company_id: string
