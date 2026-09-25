@@ -21,7 +21,6 @@ export function canonicalUrl(u: string) {
 }
 export const normTitle = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export const fingerprint = (url: string, title: string) => createHash("sha256").update(`${canonicalUrl(url) ?? url}|${normTitle(title)}`).digest("hex");
-export const titleFingerprint = (title: string) => createHash("sha256").update(`title|${normTitle(title)}`).digest("hex");
 
 export function parseFeed(xml: string): Item[] {
   const blocks = xml.match(/<item[\s>][\s\S]*?<\/item>|<entry[\s>][\s\S]*?<\/entry>/gi) ?? [];
@@ -68,7 +67,9 @@ export async function storeDetection(db: Admin, itemId: string, checkId: string,
   const url = canonicalUrl(it.url)!;
   const { data: dup } = await db.from("watch_signals").select("id").eq("fingerprint", fp).maybeSingle();
   if (dup) return "duplicate" as const;
-  const { data: same } = await db.from("watch_signals").select("id").eq("fingerprint", titleFingerprint(it.title)).maybeSingle();
+  const since = new Date(Date.now() - 14 * 864e5).toISOString();
+  const { data: near } = await db.from("watch_signals").select("id,headline").gte("observed_at", since).limit(500);
+  const same = (near ?? []).find((n) => normTitle(n.headline) === normTitle(it.title));
   if (same) { await db.from("signal_evidence").upsert({ signal_id: same.id, watchlist_item_id: itemId, url, headline: it.title }, { onConflict: "signal_id,url", ignoreDuplicates: true }); return "duplicate" as const; }
   const ents = await matchEntities(db, it);
   const score = relevance(it, ents.companyNames);
@@ -83,9 +84,7 @@ export async function storeDetection(db: Admin, itemId: string, checkId: string,
   };
   const { data: ins, error } = await db.from("watch_signals").insert(row as never).select("id").single();
   if (error) { if (error.code === "23505") return "duplicate" as const; throw new Error(error.message); }
-  // title fingerprint row as evidence anchor (stored on evidence table, not a second signal)
   await db.from("signal_evidence").insert({ signal_id: ins.id, watchlist_item_id: itemId, url, headline: it.title });
-  await db.from("watch_signals").update({ fingerprint: fp } as never).eq("id", ins.id);
   return score < 12 ? ("irrelevant" as const) : ("new" as const);
 }
 
