@@ -82,6 +82,9 @@ CREATE FUNCTION pg_temp.det(title text, u text, score int, fp text DEFAULT NULL,
 $f$;
 CREATE FUNCTION pg_temp.as_role(k text, r text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN PERFORM pg_temp.as_user(k); EXECUTE format('SET LOCAL ROLE %I', r); END $f$;
+-- helpers must be callable after SET ROLE (default EXECUTE is revoked from PUBLIC in this project)
+GRANT EXECUTE ON FUNCTION pg_temp.id(text), pg_temp.assert(boolean, text), pg_temp.cty(text) TO anon, authenticated;
+GRANT SELECT, INSERT ON t_ids TO anon, authenticated;
 
 SELECT pg_temp.chk('fixtures', 'temporary users, author and sources', $q$
   INSERT INTO auth.users (id, instance_id, aud, role, email)
@@ -128,7 +131,7 @@ $q$, 'duplicate key|monitoring_runs_one_running');
 SELECT pg_temp.chk('feed ingestion', 'two feed items create two signals, a findings check, evidence and a completed run', $q$
   DECLARE r uuid := pg_temp.run('w_ok'); res jsonb; BEGIN
   res := public.engine_record_run(pg_temp.id('w_ok'), r, jsonb_build_array(pg_temp.det('ZZT6 Amway direct selling launch', 'https://a.b6-test.example/1', 54), pg_temp.det('ZZT6 Second story', 'https://a.b6-test.example/2', 24)));
-  PERFORM pg_temp.assert((res->>'new_items')::int = 2 AND (res->>'duplicates')::int = 0, 'stats ' || res);
+  PERFORM pg_temp.assert((res->>'new_items')::int = 2 AND (res->>'duplicates')::int = 0, 'stats ' || res::text);
   PERFORM pg_temp.assert((SELECT count(*) FROM public.watch_signals WHERE watchlist_item_id = pg_temp.id('w_ok') AND ingest_channel = 'monitor' AND status = 'new') = 2, 'signals');
   PERFORM pg_temp.assert((SELECT result = 'findings' FROM public.watch_checks WHERE id = (res->>'check_id')::uuid), 'check');
   PERFORM pg_temp.assert((SELECT count(*) FROM public.signal_evidence e JOIN public.watch_signals s ON s.id = e.signal_id WHERE s.watchlist_item_id = pg_temp.id('w_ok')) = 2, 'evidence');
@@ -156,7 +159,7 @@ SELECT pg_temp.chk('duplicates', 'same fingerprint again is counted as duplicate
   res := public.engine_record_run(pg_temp.id('w_ok'), r, jsonb_build_array(
     pg_temp.det('ZZT6 Amway direct selling launch', 'https://a.b6-test.example/1', 54),
     pg_temp.det('ZZT6 Third', 'https://a.b6-test.example/3', 24), pg_temp.det('ZZT6 Third', 'https://a.b6-test.example/3', 24)));
-  PERFORM pg_temp.assert((res->>'new_items')::int = 1 AND (res->>'duplicates')::int = 2, 'stats ' || res);
+  PERFORM pg_temp.assert((res->>'new_items')::int = 1 AND (res->>'duplicates')::int = 2, 'stats ' || res::text);
   PERFORM pg_temp.assert((SELECT count(*) FROM public.watch_signals WHERE fingerprint = md5('https://a.b6-test.example/3ZZT6 Third')) = 1, 'one');
   END;
 $q$);
@@ -166,7 +169,7 @@ SELECT pg_temp.chk('evidence merge', 'same story from another source becomes evi
   r := pg_temp.run('w_ok2');
   SELECT id INTO sid FROM public.watch_signals WHERE headline = 'ZZT6 Amway direct selling launch';
   res := public.engine_record_run(pg_temp.id('w_ok2'), r, jsonb_build_array(pg_temp.det('ZZT6 Amway Direct-Selling Launch!', 'https://other.b6-test.example/x', 54)));
-  PERFORM pg_temp.assert((res->>'duplicates')::int = 1 AND (res->>'new_items')::int = 0, 'stats ' || res);
+  PERFORM pg_temp.assert((res->>'duplicates')::int = 1 AND (res->>'new_items')::int = 0, 'stats ' || res::text);
   PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM public.signal_evidence WHERE signal_id = sid AND watchlist_item_id = pg_temp.id('w_ok2') AND url = 'https://other.b6-test.example/x'), 'evidence');
   PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM public.watch_signals WHERE watchlist_item_id = pg_temp.id('w_ok2')), 'no new story');
   END;
@@ -174,7 +177,7 @@ $q$);
 SELECT pg_temp.chk('low relevance', 'low scores are stored as low relevance (never deleted) and counted as irrelevant', $q$
   DECLARE r uuid := pg_temp.run('w_ok'); res jsonb; BEGIN
   res := public.engine_record_run(pg_temp.id('w_ok'), r, jsonb_build_array(pg_temp.det('ZZT6 Weather', 'https://a.b6-test.example/w', 0)));
-  PERFORM pg_temp.assert((res->>'irrelevant_items')::int = 1 AND (res->>'new_items')::int = 0, 'stats ' || res);
+  PERFORM pg_temp.assert((res->>'irrelevant_items')::int = 1 AND (res->>'new_items')::int = 0, 'stats ' || res::text);
   PERFORM pg_temp.assert((SELECT relevance_label = 'low' AND status = 'new' AND relevance_score = 0 FROM public.watch_signals WHERE headline = 'ZZT6 Weather'), 'kept low');
   END;
 $q$);
