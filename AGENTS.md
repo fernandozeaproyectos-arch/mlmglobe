@@ -8,3 +8,4 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+- Editorial engine: monitoring/ingest write only signals via service role in `src/lib/engine/monitor.server.ts` (single-flight lease, bounded batches, 3-failure pause); AI drafts only create `draft` articles through the user's RLS client — why: automation must never publish.
