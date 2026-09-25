@@ -24,6 +24,7 @@ import { Route as AdminGlossaryRouteImport } from './routes/admin.glossary'
 import { Route as AdminImportsRouteImport } from './routes/admin.imports'
 import { Route as AdminMarketsRouteImport } from './routes/admin.markets'
 import { Route as AdminMediaRouteImport } from './routes/admin.media'
+import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminPeopleRouteImport } from './routes/admin.people'
 import { Route as AdminRankingsRouteImport } from './routes/admin.rankings'
 import { Route as AdminSignalsRouteImport } from './routes/admin.signals'
@@ -113,6 +114,11 @@ const AdminMarketsRoute = AdminMarketsRouteImport.update({
 const AdminMediaRoute = AdminMediaRouteImport.update({
   id: '/media',
   path: '/media',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPeopleRoute = AdminPeopleRouteImport.update({
@@ -205,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/admin/imports': typeof AdminImportsRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/media': typeof AdminMediaRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/people': typeof AdminPeopleRoute
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -233,6 +240,7 @@ export interface FileRoutesByTo {
   '/admin/imports': typeof AdminImportsRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/media': typeof AdminMediaRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/people': typeof AdminPeopleRoute
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/admin/imports': typeof AdminImportsRoute
   '/admin/markets': typeof AdminMarketsRoute
   '/admin/media': typeof AdminMediaRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/people': typeof AdminPeopleRoute
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/signals': typeof AdminSignalsRoute
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/admin/imports'
     | '/admin/markets'
     | '/admin/media'
+    | '/admin/monitoring'
     | '/admin/people'
     | '/admin/rankings'
     | '/admin/signals'
@@ -328,6 +338,7 @@ export interface FileRouteTypes {
     | '/admin/imports'
     | '/admin/markets'
     | '/admin/media'
+    | '/admin/monitoring'
     | '/admin/people'
     | '/admin/rankings'
     | '/admin/signals'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/admin/imports'
     | '/admin/markets'
     | '/admin/media'
+    | '/admin/monitoring'
     | '/admin/people'
     | '/admin/rankings'
     | '/admin/signals'
@@ -495,6 +507,13 @@ declare module '@tanstack/react-router' {
       path: '/media'
       fullPath: '/admin/media'
       preLoaderRoute: typeof AdminMediaRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/monitoring': {
+      id: '/admin/monitoring'
+      path: '/monitoring'
+      fullPath: '/admin/monitoring'
+      preLoaderRoute: typeof AdminMonitoringRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/people': {
@@ -655,6 +674,7 @@ interface AdminRouteChildren {
   AdminImportsRoute: typeof AdminImportsRoute
   AdminMarketsRoute: typeof AdminMarketsRoute
   AdminMediaRoute: typeof AdminMediaRoute
+  AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminPeopleRoute: typeof AdminPeopleRoute
   AdminRankingsRoute: typeof AdminRankingsRoute
   AdminSignalsRoute: typeof AdminSignalsRoute
@@ -673,6 +693,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminImportsRoute: AdminImportsRoute,
   AdminMarketsRoute: AdminMarketsRoute,
   AdminMediaRoute: AdminMediaRoute,
+  AdminMonitoringRoute: AdminMonitoringRoute,
   AdminPeopleRoute: AdminPeopleRoute,
   AdminRankingsRoute: AdminRankingsRoute,
   AdminSignalsRoute: AdminSignalsRoute,

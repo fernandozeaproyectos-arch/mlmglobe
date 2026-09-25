@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
-export type Item = { title: string; url: string; published?: string; text: string };
+export type Item = { title: string; url: string; published?: string | undefined; text: string };
 
 const BATCH = 5; // sources per tick
 const MAX_ITEMS = 20; // items per source per run
@@ -78,7 +78,7 @@ export async function storeDetection(db: Admin, itemId: string, checkId: string,
     watch_check_id: checkId, watchlist_item_id: itemId, headline: it.title.slice(0, 500), url, summary: it.text.slice(0, 600) || null,
     source_excerpt: it.text || null, fingerprint: fp, relevance_score: score, ingest_channel: channel, observed_at: observed,
     entity_suggestions: { companies: ents.companies, countries: ents.countries },
-    company_id: ents.companies.length === 1 ? ents.companies[0].id : null,
+    company_id: ents.companies.length === 1 ? ents.companies[0]!.id : null,
     status: score < 12 ? ("discarded" as const) : ("new" as const),
     discard_reason: score < 12 ? "Automatic: below relevance threshold (kept for audit, restorable)" : null,
   };
