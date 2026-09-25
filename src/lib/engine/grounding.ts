@@ -27,10 +27,10 @@ const COMMON = new Set(("says said say announces announced announce takes took t
   "settlement settles settle agrees agreed agree case cases court charges charged charge new report reports reported plan plans launch launches launched enters enter expands " +
   "expansion market markets sales revenue business businesses record largest large historic major first final rule rules update updates against over after before amid " +
   "operator operators marketing multilevel direct selling seller sellers distributors distributor members member consumers consumer deceptive unfair practices practice " +
-  "regulator regulators agency federal state national international global chief executive officer ceo president head leader leaders director says ftc sec " +
+  "regulator regulators agency federal state national international global chief executive officer ceo president head leader leaders director " +
   "news press release statement statements response responds responded official officials investigation probe lawsuit suit files filed filing ban bans banned " +
   "fine fines fined penalty penalties recovery refunds refund money monetary claims claim alleged allegedly accused accuses the a an and or of for to in on at by " +
-  "with from as its their this that these those how why what who when where is are be been has have had not no".split(" ")));
+  "with from as its their this that these those how why what who when where is are be been has have had not no").split(" "));
 const STOPW = new Set(["of", "and", "for", "the", "de", "del", "la", "y", "on", "in", "&"]);
 
 function entityIndex(source: string) {
