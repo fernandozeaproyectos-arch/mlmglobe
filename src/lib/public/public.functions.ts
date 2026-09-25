@@ -3,7 +3,8 @@ import { z } from "zod";
 import { publicDb, loadSettings, siteOrigin, cleanQuery } from "./db.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Row = Record<string, any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = any;
 const LangZ = z.enum(["en", "es"]);
 const SlugZ = z.string().min(1).max(200).regex(/^[a-z0-9-]+$/);
 const PAGE_SIZE = 20;
