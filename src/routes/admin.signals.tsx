@@ -118,7 +118,7 @@ function DraftButton({ signalId, onErr }: { signalId: string; onErr: (e: string 
       <select aria-label="Draft language" value={lang} onChange={(e) => setLang(e.target.value as "en" | "es")} className="rounded border"><option value="en">en</option><option value="es">es</option></select>
       <button type="button" disabled={!author || busy} className="rounded border px-2 disabled:opacity-50" onClick={async () => {
         onErr(null); setBusy(true);
-        try { const r = await gen({ data: { signalId, authorId: author, language: lang } }); setDone(r.articleId); if (r.attachWarning) onErr(`Draft created, source not attached: ${r.attachWarning}`); }
+        try { const r = await gen({ data: { signalId, authorId: author, language: lang } }); setDone(r.articleId); if (r.removedParagraphs) onErr(`Draft created. ${r.removedParagraphs} paragraph(s) moved to "To verify" because they were not supported by the source.`); }
         catch (e) { onErr((e as Error).message); }
         setBusy(false); qc.invalidateQueries({ queryKey: ["signals"] });
       }}>{busy ? "Generating…" : "Generate AI draft"}</button>
