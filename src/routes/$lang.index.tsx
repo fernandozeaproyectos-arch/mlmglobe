@@ -51,7 +51,7 @@ function Home() {
         </section>
       ) : (
         <section className="border-y border-divider py-12">
-          <p className="font-display text-2xl text-ink">{L.publication}</p>
+          <p className="font-display text-2xl text-brand">{L.publication}</p>
         </section>
       )}
 
@@ -68,7 +68,7 @@ function Home() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {d.companies.map((c) => (
               <li key={c.slug} className="border-t border-divider pt-3">
-                <a href={path(lang, "companies", c.slug)} className="font-display text-lg text-ink hover:text-accent">{c.trade_name ?? c.legal_name}</a>
+                <a href={path(lang, "companies", c.slug)} className="font-display text-lg text-brand hover:text-burgundy">{c.trade_name ?? c.legal_name}</a>
                 {c.category && <p className="text-sm text-muted-foreground">{c.category}</p>}
               </li>
             ))}
@@ -82,7 +82,7 @@ function Home() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {d.people.map((p) => (
               <li key={p.slug} className="border-t border-divider pt-3">
-                <a href={path(lang, "people", p.slug)} className="font-display text-lg text-ink hover:text-accent">{p.full_name}</a>
+                <a href={path(lang, "people", p.slug)} className="font-display text-lg text-brand hover:text-burgundy">{p.full_name}</a>
                 <p className="text-sm text-muted-foreground">{L.person_types[p.person_type as keyof typeof L.person_types]}</p>
               </li>
             ))}
@@ -94,7 +94,7 @@ function Home() {
         <section>
           <SectionTitle href={path(lang, "markets")} more={`${L.markets} →`}>{L.markets}</SectionTitle>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
-            {d.markets.map((m) => <li key={m.iso_code}><a className="text-sm hover:text-accent" href={path(lang, "markets", lang === "en" ? m.slug_en : m.slug_es)}>{lang === "en" ? m.name_en : m.name_es}</a></li>)}
+            {d.markets.map((m) => <li key={m.iso_code}><a className="text-sm hover:text-burgundy" href={path(lang, "markets", lang === "en" ? m.slug_en : m.slug_es)}>{lang === "en" ? m.name_en : m.name_es}</a></li>)}
           </ul>
         </section>
       )}
@@ -103,10 +103,10 @@ function Home() {
         <SectionTitle href={path(lang, "rankings")} more={`${L.rankings} →`}>{L.rankings_data}</SectionTitle>
         {d.rankings.length > 0 ? (
           <ul className="grid gap-4 sm:grid-cols-3">
-            {d.rankings.map((r) => <li key={r.slug}><a className="font-display text-lg text-ink hover:text-accent" href={path(lang, "data", r.slug)}>{lang === "en" ? r.title_en : r.title_es}</a></li>)}
+            {d.rankings.map((r) => <li key={r.slug}><a className="font-display text-lg text-brand hover:text-burgundy" href={path(lang, "data", r.slug)}>{lang === "en" ? r.title_en : r.title_es}</a></li>)}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground"><span className="mr-2 uppercase tracking-[0.12em] text-ink">{L.coming_soon}</span>{L.rankings_soon_text}</p>
+          <p className="text-sm text-muted-foreground"><span className="mr-2 uppercase tracking-[0.12em] text-brand">{L.coming_soon}</span>{L.rankings_soon_text}</p>
         )}
       </section>
 
@@ -117,15 +117,15 @@ function Home() {
             {(d.placements.length ? d.placements.map((p) => ({ slug: p.article_slug, title: p.title, sponsor: p.sponsor_name })) : d.partner.map((p) => ({ slug: p.slug, title: p.title, sponsor: null as string | null }))).map((p) => (
               <li key={p.slug}>
                 {p.sponsor && <p className="text-xs text-muted-foreground">{L.sponsored} · {p.sponsor}</p>}
-                <a href={path(lang, "partner", p.slug)} className="text-base text-foreground hover:text-accent">{p.title}</a>
+                <a href={path(lang, "partner", p.slug)} className="text-base text-foreground hover:text-burgundy">{p.title}</a>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <section className="border-t border-ink pt-6">
-        <h2 className="font-display text-2xl text-ink">{L.newsletter_title}</h2>
+      <section className="border-t border-brand pt-6">
+        <h2 className="font-display text-2xl text-brand">{L.newsletter_title}</h2>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">{L.newsletter_text}</p>
         <NewsletterForm lang={lang} enabled={shell.settings.forms_enabled} compact />
       </section>

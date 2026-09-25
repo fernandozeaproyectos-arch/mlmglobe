@@ -128,10 +128,10 @@ function SectionIndex() {
         <PageHeader title={L.news} intro={descFor(lang, s, d)} />
         {(r.topics.length > 0 || r.formats.length > 1 || r.countries.length > 0) && (
           <form method="get" action={base} className="mb-8 flex flex-wrap items-end gap-4 text-sm">
-            {r.topics.length > 0 && <label className="flex flex-col">{L.topic}<select name="topic" defaultValue={search.topic ?? ""} className="mt-1 border border-input bg-card px-2 py-1.5"><option value="">{L.all}</option>{r.topics.map((x: any) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></label>}
-            {r.formats.length > 1 && <label className="flex flex-col">{L.format}<select name="format" defaultValue={search.format ?? ""} className="mt-1 border border-input bg-card px-2 py-1.5"><option value="">{L.all}</option>{r.formats.map((x: string) => <option key={x} value={x}>{L.formats_map[x as keyof typeof L.formats_map]}</option>)}</select></label>}
-            {r.countries.length > 0 && <label className="flex flex-col">{L.markets}<select name="country" defaultValue={search.country ?? ""} className="mt-1 border border-input bg-card px-2 py-1.5"><option value="">{L.all}</option>{r.countries.map((x: any) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></label>}
-            <button className="bg-ink px-3 py-1.5 text-ink-foreground hover:bg-accent">{L.filter}</button>
+            {r.topics.length > 0 && <label className="flex flex-col">{L.topic}<select name="topic" defaultValue={search.topic ?? ""} className="field py-2"><option value="">{L.all}</option>{r.topics.map((x: any) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></label>}
+            {r.formats.length > 1 && <label className="flex flex-col">{L.format}<select name="format" defaultValue={search.format ?? ""} className="field py-2"><option value="">{L.all}</option>{r.formats.map((x: string) => <option key={x} value={x}>{L.formats_map[x as keyof typeof L.formats_map]}</option>)}</select></label>}
+            {r.countries.length > 0 && <label className="flex flex-col">{L.markets}<select name="country" defaultValue={search.country ?? ""} className="field py-2"><option value="">{L.all}</option>{r.countries.map((x: any) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></label>}
+            <button className="btn-brand">{L.filter}</button>
           </form>
         )}
         {r.items.length ? <div className="grid gap-8 divide-y divide-divider">{r.items.map((a: any) => <div key={a.slug} className="pt-8 first:pt-0"><ArticleItem lang={lang} a={a} /></div>)}</div> : <Empty lang={lang} />}
@@ -147,15 +147,15 @@ function SectionIndex() {
         <PageHeader title={L.companies} intro={descFor(lang, s, d)} />
         {r.items.length > 0 || search.letter ? (
           <nav aria-label="A–Z" className="mb-6 flex flex-wrap gap-2 text-sm">
-            <a href={base} className={!search.letter ? "font-semibold text-ink" : "text-accent"}>{L.all}</a>
-            {"abcdefghijklmnopqrstuvwxyz".split("").map((c) => <a key={c} href={qs({ letter: c })} aria-current={search.letter === c ? "page" : undefined} className={search.letter === c ? "font-semibold text-ink" : "text-accent"}>{c.toUpperCase()}</a>)}
+            <a href={base} className={!search.letter ? "font-semibold text-brand" : "text-brand"}>{L.all}</a>
+            {"abcdefghijklmnopqrstuvwxyz".split("").map((c) => <a key={c} href={qs({ letter: c })} aria-current={search.letter === c ? "page" : undefined} className={search.letter === c ? "font-semibold text-brand" : "text-brand"}>{c.toUpperCase()}</a>)}
           </nav>
         ) : null}
         {r.items.length ? (
           <ul className="divide-y divide-divider border-y border-divider">
             {r.items.map((c: any) => (
               <li key={c.slug} className="flex items-baseline justify-between gap-4 py-3">
-                <a href={path(lang, "companies", c.slug)} className="font-display text-lg text-ink hover:text-accent">{c.trade_name ?? c.legal_name}</a>
+                <a href={path(lang, "companies", c.slug)} className="font-display text-lg text-brand hover:text-burgundy">{c.trade_name ?? c.legal_name}</a>
                 <span className="text-sm text-muted-foreground">{[c.category, c.origin_country_iso].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
@@ -175,7 +175,7 @@ function SectionIndex() {
           <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {r.items.map((p: any) => (
               <li key={p.slug} className="border-t border-divider pt-3">
-                <a href={path(lang, "people", p.slug)} className="font-display text-lg text-ink hover:text-accent">{p.full_name}</a>
+                <a href={path(lang, "people", p.slug)} className="font-display text-lg text-brand hover:text-burgundy">{p.full_name}</a>
                 <p className="text-sm text-muted-foreground">{L.person_types[p.person_type as keyof typeof L.person_types]}</p>
               </li>
             ))}
@@ -193,7 +193,7 @@ function SectionIndex() {
         <PageHeader title={L.markets} intro={descFor(lang, s, d)} />
         {items.length ? (
           <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {items.map((c) => <li key={c.iso_code}><a className="text-base hover:text-accent" href={path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es)}>{lang === "en" ? c.name_en : c.name_es}</a></li>)}
+            {items.map((c) => <li key={c.iso_code}><a className="text-base hover:text-burgundy" href={path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es)}>{lang === "en" ? c.name_en : c.name_es}</a></li>)}
           </ul>
         ) : <Empty lang={lang} />}
       </>
@@ -206,7 +206,7 @@ function SectionIndex() {
       return (
         <section className="max-w-2xl py-6">
           <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{L.coming_soon}</p>
-          <h1 className="font-display mt-2 text-4xl text-ink">{L.rankings}</h1>
+          <h1 className="font-display mt-2 text-4xl text-brand">{L.rankings}</h1>
           <p className="mt-4 text-lg text-muted-foreground">{L.rankings_soon_text}</p>
         </section>
       );
@@ -217,7 +217,7 @@ function SectionIndex() {
         <ul className="divide-y divide-divider border-y border-divider">
           {items.map((r) => (
             <li key={r.slug} className="py-4">
-              <a href={path(lang, "data", r.slug)} className="font-display text-xl text-ink hover:text-accent">{lang === "en" ? r.title_en : r.title_es}</a>
+              <a href={path(lang, "data", r.slug)} className="font-display text-xl text-brand hover:text-burgundy">{lang === "en" ? r.title_en : r.title_es}</a>
               <p className="text-sm text-muted-foreground">{lang === "en" ? r.methodology_name_en : r.methodology_name_es}{r.cutoff_date ? ` · ${L.cutoff}: ${r.cutoff_date}` : ""}</p>
             </li>
           ))}
@@ -231,24 +231,24 @@ function SectionIndex() {
     return (
       <>
         <PageHeader title={L.partner} intro={L.partner_intro} kicker={<PartnerLabel lang={lang} />} />
-        <p className="mb-8 max-w-2xl border-l-2 border-ink pl-4 text-sm">{L.partner_rules}</p>
-        <h2 className="font-display mb-3 text-2xl text-ink">{L.formats}</h2>
+        <p className="mb-8 max-w-2xl border-l-2 border-brand pl-4 text-sm">{L.partner_rules}</p>
+        <h2 className="font-display mb-3 text-2xl text-brand">{L.formats}</h2>
         <ul className="mb-10 grid gap-2 text-sm sm:grid-cols-2">{Object.values(L.partner_types).map((v) => <li key={v}>· {v}</li>)}</ul>
         {r.items.length > 0 && (
           <>
-            <h2 className="font-display mb-3 text-2xl text-ink">{L.partner_archive}</h2>
+            <h2 className="font-display mb-3 text-2xl text-brand">{L.partner_archive}</h2>
             <ul className="mb-10 divide-y divide-divider border-y border-divider">
               {r.items.map((a: any) => (
                 <li key={a.slug} className="py-3">
                   <p className="text-xs uppercase tracking-[0.12em] text-partner-foreground">{L.partner_content} · {L.partner_types[a.partner_type as keyof typeof L.partner_types]}</p>
-                  <a href={path(lang, "partner", a.slug)} className="text-lg hover:text-accent">{a.title}</a>
+                  <a href={path(lang, "partner", a.slug)} className="text-lg hover:text-burgundy">{a.title}</a>
                 </li>
               ))}
             </ul>
           </>
         )}
-        <h2 className="font-display mb-3 text-2xl text-ink">{L.inquiry_title}</h2>
-        {shell.settings.contact_partnerships && <p className="mb-4 text-sm">{L.footer_contact}: <a className="text-accent underline" href={`mailto:${shell.settings.contact_partnerships}`}>{shell.settings.contact_partnerships}</a></p>}
+        <h2 className="font-display mb-3 text-2xl text-brand">{L.inquiry_title}</h2>
+        {shell.settings.contact_partnerships && <p className="mb-4 text-sm">{L.footer_contact}: <a className="text-brand underline" href={`mailto:${shell.settings.contact_partnerships}`}>{shell.settings.contact_partnerships}</a></p>}
         <InquiryForm lang={lang} enabled={shell.settings.forms_enabled} countries={r.countries} />
       </>
     );
@@ -264,18 +264,18 @@ function SectionIndex() {
       <>
         <PageHeader title={L.search} />
         <form method="get" action={base} role="search" className="mb-8 flex flex-wrap items-end gap-3">
-          <label className="flex flex-1 flex-col text-sm">{L.search_label}<input name="q" type="search" defaultValue={search.q ?? ""} maxLength={80} minLength={2} className="mt-1 border border-input bg-card px-3 py-2" /></label>
-          <label className="flex flex-col text-sm">{L.all_types}<select name="type" defaultValue={r.type} className="mt-1 border border-input bg-card px-2 py-2"><option value="all">{L.all_types}</option>{Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <button className="bg-ink px-4 py-2 text-sm text-ink-foreground hover:bg-accent">{L.search_btn}</button>
+          <label className="flex flex-1 flex-col text-sm">{L.search_label}<input name="q" type="search" defaultValue={search.q ?? ""} maxLength={80} minLength={2} className="field" /></label>
+          <label className="flex flex-col text-sm">{L.all_types}<select name="type" defaultValue={r.type} className="field"><option value="all">{L.all_types}</option>{Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <button className="btn-brand">{L.search_btn}</button>
         </form>
         <div aria-live="polite">
           {search.q !== undefined && r.groups === null && <p className="text-muted-foreground">{L.query_short}</p>}
           {r.groups && !groups.length && <p className="text-muted-foreground">{L.no_results}</p>}
           {groups.map(([k, v]) => (
             <section key={k} className="mb-8">
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-ink">{typeLabel[k]}</h2>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-brand">{typeLabel[k]}</h2>
               <ul className="divide-y divide-divider border-y border-divider">
-                {v.map((x) => <li key={x.slug ?? x.iso_code} className="py-2"><span className="mr-2 text-xs uppercase text-muted-foreground">{typeLabel[k]}</span><a className="hover:text-accent" href={hrefFor(k, x)}>{nameFor(k, x)}</a></li>)}
+                {v.map((x) => <li key={x.slug ?? x.iso_code} className="py-2"><span className="mr-2 text-xs uppercase text-muted-foreground">{typeLabel[k]}</span><a className="hover:text-burgundy" href={hrefFor(k, x)}>{nameFor(k, x)}</a></li>)}
               </ul>
             </section>
           ))}
@@ -288,7 +288,7 @@ function SectionIndex() {
     return (
       <>
         <PageHeader title={L.authors} intro={descFor(lang, s, d)} />
-        <ul className="grid gap-4 sm:grid-cols-2">{d.data.items.map((a: any) => <li key={a.slug}><a className="font-display text-lg text-ink hover:text-accent" href={path(lang, "authors", a.slug)}>{a.display_name}</a>{a.credentials && <p className="text-sm text-muted-foreground">{a.credentials}</p>}</li>)}</ul>
+        <ul className="grid gap-4 sm:grid-cols-2">{d.data.items.map((a: any) => <li key={a.slug}><a className="font-display text-lg text-brand hover:text-burgundy" href={path(lang, "authors", a.slug)}>{a.display_name}</a>{a.credentials && <p className="text-sm text-muted-foreground">{a.credentials}</p>}</li>)}</ul>
       </>
     );
   }
@@ -316,7 +316,7 @@ function SectionIndex() {
       {page ? <div className="prose-article" dangerouslySetInnerHTML={{ __html: page.body_html }} /> : s !== "about" && <p className="text-muted-foreground">{L.policy_pending}</p>}
       {contacts.length > 0 && (
         <dl className="mt-8 divide-y divide-divider border-y border-divider text-sm">
-          {contacts.map(([k, v]) => <div key={k} className="grid grid-cols-3 py-2"><dt className="text-muted-foreground">{k}</dt><dd className="col-span-2"><a className="text-accent underline" href={`mailto:${v}`}>{v}</a></dd></div>)}
+          {contacts.map(([k, v]) => <div key={k} className="grid grid-cols-3 py-2"><dt className="text-muted-foreground">{k}</dt><dd className="col-span-2"><a className="text-brand underline" href={`mailto:${v}`}>{v}</a></dd></div>)}
         </dl>
       )}
       {page?.version && <p className="mt-8 text-xs text-muted-foreground">v{page.version}</p>}

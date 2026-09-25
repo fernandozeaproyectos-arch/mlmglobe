@@ -86,7 +86,7 @@ function ArticleList({ lang, items }: { lang: Lang; items: any[] }) {
   if (!items.length) return null;
   return (
     <ul className="divide-y divide-divider border-y border-divider">
-      {items.map((a) => <li key={a.slug} className="flex items-baseline justify-between gap-4 py-2"><a className="hover:text-accent" href={path(lang, "news", a.slug)}>{a.title}</a><time className="shrink-0 text-xs text-muted-foreground" dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time></li>)}
+      {items.map((a) => <li key={a.slug} className="flex items-baseline justify-between gap-4 py-2"><a className="hover:text-burgundy" href={path(lang, "news", a.slug)}>{a.title}</a><time className="shrink-0 text-xs text-muted-foreground" dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time></li>)}
     </ul>
   );
 }
@@ -102,26 +102,26 @@ function Detail() {
       <article className="mx-auto max-w-3xl">
         {s === "partner" && <div className="mb-4"><PartnerLabel lang={lang} /><p className="mt-2 border border-partner bg-partner px-3 py-2 text-sm text-partner-foreground">{a.partner_disclosure || L.partner_disclosure}</p></div>}
         <p className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{L.formats_map[a.format as keyof typeof L.formats_map]}</p>
-        <h1 className="font-display mt-2 text-4xl leading-tight text-ink sm:text-5xl">{a.title}</h1>
+        <h1 className="font-display mt-2 text-4xl leading-tight text-brand sm:text-5xl">{a.title}</h1>
         {a.dek && <p className="mt-4 text-xl text-muted-foreground">{a.dek}</p>}
         <p className="mt-4 border-b border-divider pb-4 text-sm text-muted-foreground">
-          {a.author_name && <>{L.by} {a.author_slug ? <a className="text-ink hover:text-accent" href={path(lang, "authors", a.author_slug)}>{a.author_name}</a> : a.author_name} · </>}
+          {a.author_name && <>{L.by} {a.author_slug ? <a className="text-brand hover:text-burgundy" href={path(lang, "authors", a.author_slug)}>{a.author_name}</a> : a.author_name} · </>}
           {L.published} <time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
-          {alternate && <> · <a className="text-accent underline" href={alternate} hrefLang={lang === "en" ? "es" : "en"}>{L.read_in}</a></>}
+          {alternate && <> · <a className="text-brand underline" href={alternate} hrefLang={lang === "en" ? "es" : "en"}>{L.read_in}</a></>}
         </p>
         <div className="prose-article mt-6" dangerouslySetInnerHTML={{ __html: a.body_html }} />
         {d.corrections.length > 0 && (
-          <section className="mt-10 border-l-2 border-ink pl-4"><h2 className="font-display text-xl text-ink">{L.corrections}</h2>
+          <section className="mt-10 border-l-2 border-brand pl-4"><h2 className="font-display text-xl text-brand">{L.corrections}</h2>
             <ul className="mt-2 space-y-2 text-sm">{d.corrections.map((c: any, i: number) => <li key={i}><time className="text-muted-foreground" dateTime={c.corrected_at}>{fmtDate(c.corrected_at, lang)}</time> — {c.correction_text}</li>)}</ul></section>
         )}
-        {d.sources.length > 0 && <section className="mt-10"><h2 className="font-display mb-3 text-xl text-ink">{L.sources}</h2><SourceList items={d.sources} /></section>}
+        {d.sources.length > 0 && <section className="mt-10"><h2 className="font-display mb-3 text-xl text-brand">{L.sources}</h2><SourceList items={d.sources} /></section>}
         {(d.companies.length > 0 || d.people.length > 0 || d.topics.length > 0 || d.countries.length > 0) && (
           <section className="mt-8 flex flex-wrap gap-2 text-sm">
-            {d.companies.map((c: any) => <a key={c.slug} className="border border-divider px-2 py-1 hover:text-accent" href={path(lang, "companies", c.slug)}>{cName(c)}</a>)}
-            {d.people.map((p: any) => <a key={p.person_slug} className="border border-divider px-2 py-1 hover:text-accent" href={path(lang, "people", p.person_slug)}>{p.full_name}</a>)}
-            {d.countries.map((c: any) => <a key={c.iso_code} className="border border-divider px-2 py-1 hover:text-accent" href={path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es)}>{lang === "en" ? c.name_en : c.name_es}</a>)}
-            {d.topics.map((x: any) => <a key={x.slug_en} className="border border-divider px-2 py-1 hover:text-accent" href={`${path(lang, "news")}?topic=${lang === "en" ? x.slug_en : x.slug_es}`}>{lang === "en" ? x.name_en : x.name_es}</a>)}
+            {d.companies.map((c: any) => <a key={c.slug} className="chip" href={path(lang, "companies", c.slug)}>{cName(c)}</a>)}
+            {d.people.map((p: any) => <a key={p.person_slug} className="chip" href={path(lang, "people", p.person_slug)}>{p.full_name}</a>)}
+            {d.countries.map((c: any) => <a key={c.iso_code} className="chip" href={path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es)}>{lang === "en" ? c.name_en : c.name_es}</a>)}
+            {d.topics.map((x: any) => <a key={x.slug_en} className="chip" href={`${path(lang, "news")}?topic=${lang === "en" ? x.slug_en : x.slug_es}`}>{lang === "en" ? x.name_en : x.name_es}</a>)}
           </section>
         )}
         {d.related?.length > 0 && <section className="mt-12"><SectionTitle>{L.related}</SectionTitle><ArticleList lang={lang} items={d.related} /></section>}
@@ -139,11 +139,11 @@ function Detail() {
         <DefList rows={[
           ...(c.trade_name && c.trade_name !== c.legal_name ? [[L.legal_name, c.legal_name] as [string, any]] : []),
           [L.status, L.company_status[c.status as keyof typeof L.company_status]],
-          ...(d.origin ? [[L.origin, <a key="o" className="hover:text-accent" href={path(lang, "markets", lang === "en" ? d.origin.slug_en : d.origin.slug_es)}>{lang === "en" ? d.origin.name_en : d.origin.name_es}</a>] as [string, any]] : []),
+          ...(d.origin ? [[L.origin, <a key="o" className="hover:text-burgundy" href={path(lang, "markets", lang === "en" ? d.origin.slug_en : d.origin.slug_es)}>{lang === "en" ? d.origin.name_en : d.origin.name_es}</a>] as [string, any]] : []),
           ...(c.founded_year ? [[L.founded, String(c.founded_year)] as [string, any]] : []),
-          ...(d.parent ? [[L.parent, <a key="p" className="hover:text-accent" href={path(lang, "companies", d.parent.slug)}>{cName(d.parent)}</a>] as [string, any]] : []),
+          ...(d.parent ? [[L.parent, <a key="p" className="hover:text-burgundy" href={path(lang, "companies", d.parent.slug)}>{cName(d.parent)}</a>] as [string, any]] : []),
           ...d.facts.map((f: any) => [lang === "en" ? f.label_en : f.label_es, <span key={f.field_key}>{typeof f.value === "object" ? JSON.stringify(f.value) : String(f.value)}{ev(f.field_key).length ? <sup className="ml-1 text-xs text-muted-foreground">[{ev(f.field_key).length}]</sup> : null}</span>] as [string, any]),
-          ...(d.domains.length ? [[L.website, <span key="w" className="flex flex-wrap gap-3">{d.domains.map((x: any) => <a key={x.normalized_domain} rel="noopener nofollow" className="text-accent underline" href={`https://${x.normalized_domain}`}>{x.normalized_domain}</a>)}</span>] as [string, any]] : []),
+          ...(d.domains.length ? [[L.website, <span key="w" className="flex flex-wrap gap-3">{d.domains.map((x: any) => <a key={x.normalized_domain} rel="noopener nofollow" className="text-brand underline" href={`https://${x.normalized_domain}`}>{x.normalized_domain}</a>)}</span>] as [string, any]] : []),
         ]} />
         {d.markets.length > 0 && (
           <section className="mt-10"><SectionTitle>{L.operations}</SectionTitle>
@@ -151,10 +151,10 @@ function Detail() {
         )}
         {d.people.length > 0 && (
           <section className="mt-10"><SectionTitle>{L.current_people}</SectionTitle>
-            <ul className="grid gap-3 sm:grid-cols-2">{d.people.map((p: any) => <li key={p.person_slug + p.role_title}><a className="font-medium hover:text-accent" href={path(lang, "people", p.person_slug)}>{p.full_name}</a><span className="block text-sm text-muted-foreground">{p.role_title}{p.end_date ? ` (–${p.end_date})` : ""}</span></li>)}</ul></section>
+            <ul className="grid gap-3 sm:grid-cols-2">{d.people.map((p: any) => <li key={p.person_slug + p.role_title}><a className="font-medium hover:text-burgundy" href={path(lang, "people", p.person_slug)}>{p.full_name}</a><span className="block text-sm text-muted-foreground">{p.role_title}{p.end_date ? ` (–${p.end_date})` : ""}</span></li>)}</ul></section>
         )}
         {d.articles.length > 0 && <section className="mt-10"><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
-        {d.rankings.length > 0 && <section className="mt-10"><SectionTitle>{L.appearances}</SectionTitle><ul className="text-sm">{d.rankings.map((r: any) => <li key={r.edition_slug}>#{r.position} — <a className="hover:text-accent" href={path(lang, "data", r.edition_slug)}>{lang === "en" ? r.edition.title_en : r.edition.title_es}</a></li>)}</ul></section>}
+        {d.rankings.length > 0 && <section className="mt-10"><SectionTitle>{L.appearances}</SectionTitle><ul className="text-sm">{d.rankings.map((r: any) => <li key={r.edition_slug}>#{r.position} — <a className="hover:text-burgundy" href={path(lang, "data", r.edition_slug)}>{lang === "en" ? r.edition.title_en : r.edition.title_es}</a></li>)}</ul></section>}
         {allEvidence.length > 0 && <section className="mt-10"><SectionTitle>{L.evidence}</SectionTitle><SourceList items={allEvidence} /></section>}
       </div>
     );
@@ -167,13 +167,13 @@ function Detail() {
       <div className="max-w-3xl">
         <PageHeader title={p.full_name} intro={L.person_types[p.person_type as keyof typeof L.person_types]} />
         {bio && <p className="prose-article">{bio}</p>}
-        {d.country && <p className="mt-4 text-sm">{L.country.replace(/ \(.*\)/, "")}: <a className="hover:text-accent" href={path(lang, "markets", lang === "en" ? d.country.slug_en : d.country.slug_es)}>{lang === "en" ? d.country.name_en : d.country.name_es}</a></p>}
+        {d.country && <p className="mt-4 text-sm">{L.country.replace(/ \(.*\)/, "")}: <a className="hover:text-burgundy" href={path(lang, "markets", lang === "en" ? d.country.slug_en : d.country.slug_es)}>{lang === "en" ? d.country.name_en : d.country.name_es}</a></p>}
         {d.roles.length > 0 && (
           <section className="mt-10"><SectionTitle>{L.roles}</SectionTitle>
-            <ul className="divide-y divide-divider border-y border-divider text-sm">{d.roles.map((r: any, i: number) => <li key={i} className="py-2"><span className="font-medium">{r.role_title}</span>{r.company && <> · <a className="hover:text-accent" href={path(lang, "companies", r.company.slug)}>{cName(r.company)}</a></>}<span className="text-muted-foreground">{r.start_date ? ` · ${r.start_date}` : ""}{r.end_date ? `–${r.end_date}` : ""}</span>{r.source_url && <> · <a rel="noopener nofollow" className="text-accent underline" href={r.source_url}>{r.source_publication}</a></>}</li>)}</ul></section>
+            <ul className="divide-y divide-divider border-y border-divider text-sm">{d.roles.map((r: any, i: number) => <li key={i} className="py-2"><span className="font-medium">{r.role_title}</span>{r.company && <> · <a className="hover:text-burgundy" href={path(lang, "companies", r.company.slug)}>{cName(r.company)}</a></>}<span className="text-muted-foreground">{r.start_date ? ` · ${r.start_date}` : ""}{r.end_date ? `–${r.end_date}` : ""}</span>{r.source_url && <> · <a rel="noopener nofollow" className="text-brand underline" href={r.source_url}>{r.source_publication}</a></>}</li>)}</ul></section>
         )}
         {d.articles.length > 0 && <section className="mt-10"><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
-        {d.rankings.length > 0 && <section className="mt-10"><SectionTitle>{L.appearances}</SectionTitle><ul className="text-sm">{d.rankings.map((r: any) => <li key={r.edition_slug}>#{r.position} — <a className="hover:text-accent" href={path(lang, "data", r.edition_slug)}>{lang === "en" ? r.edition.title_en : r.edition.title_es}</a></li>)}</ul></section>}
+        {d.rankings.length > 0 && <section className="mt-10"><SectionTitle>{L.appearances}</SectionTitle><ul className="text-sm">{d.rankings.map((r: any) => <li key={r.edition_slug}>#{r.position} — <a className="hover:text-burgundy" href={path(lang, "data", r.edition_slug)}>{lang === "en" ? r.edition.title_en : r.edition.title_es}</a></li>)}</ul></section>}
       </div>
     );
   }
@@ -185,9 +185,9 @@ function Detail() {
         <PageHeader title={lang === "en" ? c.name_en : c.name_es} intro={c.region} />
         {d.operations.length > 0 && (
           <section className="mt-6"><SectionTitle>{L.operations}</SectionTitle>
-            <ul className="divide-y divide-divider border-y border-divider text-sm">{d.operations.map((o: any, i: number) => <li key={i} className="flex justify-between gap-4 py-2">{o.company ? <a className="hover:text-accent" href={path(lang, "companies", o.company.slug)}>{cName(o.company)}</a> : <span />}<span className="text-muted-foreground">{L.market_status[o.status as keyof typeof L.market_status]}{o.entry_date ? ` · ${o.entry_date}` : ""}{o.source_url && <> · <a rel="noopener nofollow" className="text-accent underline" href={o.source_url}>{o.source_publication}</a></>}</span></li>)}</ul></section>
+            <ul className="divide-y divide-divider border-y border-divider text-sm">{d.operations.map((o: any, i: number) => <li key={i} className="flex justify-between gap-4 py-2">{o.company ? <a className="hover:text-burgundy" href={path(lang, "companies", o.company.slug)}>{cName(o.company)}</a> : <span />}<span className="text-muted-foreground">{L.market_status[o.status as keyof typeof L.market_status]}{o.entry_date ? ` · ${o.entry_date}` : ""}{o.source_url && <> · <a rel="noopener nofollow" className="text-brand underline" href={o.source_url}>{o.source_publication}</a></>}</span></li>)}</ul></section>
         )}
-        {d.people.length > 0 && <section className="mt-10"><SectionTitle>{L.people}</SectionTitle><ul className="grid gap-2 sm:grid-cols-3">{d.people.map((p: any) => <li key={p.slug}><a className="hover:text-accent" href={path(lang, "people", p.slug)}>{p.full_name}</a></li>)}</ul></section>}
+        {d.people.length > 0 && <section className="mt-10"><SectionTitle>{L.people}</SectionTitle><ul className="grid gap-2 sm:grid-cols-3">{d.people.map((p: any) => <li key={p.slug}><a className="hover:text-burgundy" href={path(lang, "people", p.slug)}>{p.full_name}</a></li>)}</ul></section>}
         {d.articles.length > 0 && <section className="mt-10"><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
       </div>
     );
@@ -215,22 +215,22 @@ function Detail() {
       <PageHeader title={lang === "en" ? e.title_en : e.title_es} intro={lang === "en" ? e.methodology_description_en : e.methodology_description_es} />
       <p className="mb-6 text-sm text-muted-foreground">{L.methodology}: {lang === "en" ? e.methodology_name_en : e.methodology_name_es} v{e.methodology_version}{e.cutoff_date ? ` · ${L.cutoff}: ${e.cutoff_date}` : ""}</p>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
+        <table className="data w-full border-collapse text-sm">
           <caption className="sr-only">{lang === "en" ? e.title_en : e.title_es}</caption>
-          <thead><tr className="border-b border-ink text-left"><th scope="col" className="py-2 pr-4">{L.position}</th><th scope="col" className="py-2 pr-4">{L.home === "Home" ? "Participant" : "Participante"}</th><th scope="col" className="py-2 text-right">{L.score}</th></tr></thead>
+          <thead><tr className="border-b border-brand text-left"><th scope="col" className="py-2 pr-4">{L.position}</th><th scope="col" className="py-2 pr-4">{L.home === "Home" ? "Participant" : "Participante"}</th><th scope="col" className="py-2 text-right">{L.score}</th></tr></thead>
           <tbody>{d.entries.map((x: any) => { const n = nameOf(x); return (
-            <tr key={x.position} className="border-b border-divider"><td className="py-2 pr-4 tabular-nums">{x.position}</td><td className="py-2 pr-4">{n.h ? <a className="hover:text-accent" href={n.h}>{n.n}</a> : n.n}</td><td className="py-2 text-right tabular-nums">{Number(x.score).toFixed(2)}</td></tr>
+            <tr key={x.position} className="border-b border-divider"><td className="py-2 pr-4 tabular-nums">{x.position}</td><td className="py-2 pr-4">{n.h ? <a className="hover:text-burgundy" href={n.h}>{n.n}</a> : n.n}</td><td className="py-2 text-right tabular-nums">{Number(x.score).toFixed(2)}</td></tr>
           ); })}</tbody>
         </table>
       </div>
       {d.metrics.length > 0 && (
         <section className="mt-10"><SectionTitle>{L.breakdown}</SectionTitle>
-          <div className="overflow-x-auto"><table className="w-full border-collapse text-xs">
-            <thead><tr className="border-b border-ink text-left"><th scope="col" className="py-1 pr-3">#</th><th scope="col" className="py-1 pr-3">Metric</th><th scope="col" className="py-1 pr-3 text-right">{L.value}</th><th scope="col" className="py-1 pr-3 text-right">{L.weight}</th><th scope="col" className="py-1 pr-3 text-right">{L.contribution}</th><th scope="col" className="py-1">{L.sources}</th></tr></thead>
-            <tbody>{d.metrics.map((m: any, i: number) => <tr key={i} className="border-b border-divider"><td className="py-1 pr-3">{m.position}</td><td className="py-1 pr-3">{lang === "en" ? m.label_en : m.label_es}</td><td className="py-1 pr-3 text-right tabular-nums">{m.raw_value} {m.unit}</td><td className="py-1 pr-3 text-right tabular-nums">{m.weight}</td><td className="py-1 pr-3 text-right tabular-nums">{Number(m.contribution).toFixed(2)}</td><td className="py-1">{m.source_url ? <a rel="noopener nofollow" className="text-accent underline" href={m.source_url}>{m.source_publication}</a> : m.source_publication}</td></tr>)}</tbody>
+          <div className="overflow-x-auto"><table className="data w-full border-collapse text-xs">
+            <thead><tr className="border-b border-brand text-left"><th scope="col" className="py-1 pr-3">#</th><th scope="col" className="py-1 pr-3">Metric</th><th scope="col" className="py-1 pr-3 text-right">{L.value}</th><th scope="col" className="py-1 pr-3 text-right">{L.weight}</th><th scope="col" className="py-1 pr-3 text-right">{L.contribution}</th><th scope="col" className="py-1">{L.sources}</th></tr></thead>
+            <tbody>{d.metrics.map((m: any, i: number) => <tr key={i} className="border-b border-divider"><td className="py-1 pr-3">{m.position}</td><td className="py-1 pr-3">{lang === "en" ? m.label_en : m.label_es}</td><td className="py-1 pr-3 text-right tabular-nums">{m.raw_value} {m.unit}</td><td className="py-1 pr-3 text-right tabular-nums">{m.weight}</td><td className="py-1 pr-3 text-right tabular-nums">{Number(m.contribution).toFixed(2)}</td><td className="py-1">{m.source_url ? <a rel="noopener nofollow" className="text-brand underline" href={m.source_url}>{m.source_publication}</a> : m.source_publication}</td></tr>)}</tbody>
           </table></div></section>
       )}
-      {d.corrections.length > 0 && <section className="mt-10 border-l-2 border-ink pl-4"><h2 className="font-display text-xl text-ink">{L.corrections}</h2><ul className="mt-2 space-y-1 text-sm">{d.corrections.filter((c: any) => c.public_note).map((c: any, i: number) => <li key={i}>{fmtDate(c.created_at, lang)} — {c.public_note}</li>)}</ul></section>}
+      {d.corrections.length > 0 && <section className="mt-10 border-l-2 border-brand pl-4"><h2 className="font-display text-xl text-brand">{L.corrections}</h2><ul className="mt-2 space-y-1 text-sm">{d.corrections.filter((c: any) => c.public_note).map((c: any, i: number) => <li key={i}>{fmtDate(c.created_at, lang)} — {c.public_note}</li>)}</ul></section>}
     </div>
   );
 }
