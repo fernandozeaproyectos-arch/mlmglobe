@@ -54,7 +54,7 @@ export function breadcrumb(origin: string, items: { name: string; path: string }
 }
 
 export function publisher(origin: string, name: string) {
-  return { "@type": "Organization", name, url: `${origin}/en/` };
+  return { "@type": "Organization", name, url: `${origin}/en` };
 }
 
 export const stripHtml = (s: string | null | undefined) => (s ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();

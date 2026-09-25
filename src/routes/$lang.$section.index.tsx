@@ -30,12 +30,7 @@ export const Route = createFileRoute("/$lang/$section/")({
     const lang = params.lang as Lang;
     const section = (context as { section: Section }).section;
     const other: Lang = lang === "en" ? "es" : "en";
-    const shell = await parentMatchPromise.then(async (m) => {
-      // $lang/$section has no loader; climb to /$lang for the shell.
-      const p = await (m as any).parentMatchPromise?.catch?.(() => null);
-      return p?.loaderData ?? null;
-    }).catch(() => null);
-    const origin: string = shell?.origin ?? "";
+    const origin = ((await parentMatchPromise) as any)?.loaderData?.origin ?? "";
     const page = deps.page ?? 1;
     const filtered = !!(deps.topic || deps.format || deps.country || deps.letter || (deps.type && deps.type !== "all") || page > 1);
     const alt = path(other, section);
@@ -72,8 +67,9 @@ export const Route = createFileRoute("/$lang/$section/")({
       }
     }
   },
-  head: ({ loaderData, params }) => {
-    if (!loaderData) return {};
+  head: ({ loaderData, params, matches }) => {
+    if (!loaderData) return { meta: [{ title: "MLM Globe" }, { name: "robots", content: "noindex" }] };
+    const origin = loaderData.origin; void matches;
     const lang = params.lang as Lang;
     const L = t(lang);
     const s = loaderData.section;
@@ -83,9 +79,9 @@ export const Route = createFileRoute("/$lang/$section/")({
     const description = descFor(lang, s, loaderData);
     const self = path(lang, s);
     return seo({
-      origin: loaderData.origin, lang, title, description, path: self, noindex: loaderData.noindex,
+      origin, lang, title, description, path: self, noindex: loaderData.noindex,
       alternates: loaderData.alternate ? (lang === "en" ? { en: self, es: path(other, s) } : { en: path(other, s), es: self }) : null,
-      jsonLd: loaderData.noindex ? [] : [breadcrumb(loaderData.origin, [{ name: L.home, path: `/${lang}/` }, { name: L[s], path: self }])],
+      jsonLd: loaderData.noindex ? [] : [breadcrumb(origin, [{ name: L.home, path: `/${lang}` }, { name: L[s], path: self }])],
     });
   },
   component: SectionIndex,

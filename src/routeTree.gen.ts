@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LangRouteImport } from './routes/$lang'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as LangIndexRouteImport } from './routes/$lang.index'
 import { Route as LangSectionRouteImport } from './routes/$lang.$section'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -29,7 +31,9 @@ import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
+import { Route as FeedsFileRouteImport } from './routes/feeds.$file'
 import { Route as LangSectionIndexRouteImport } from './routes/$lang.$section.index'
+import { Route as LangSectionSlugRouteImport } from './routes/$lang.$section.$slug'
 import { Route as AdminArticlesIndexRouteImport } from './routes/admin.articles.index'
 import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id'
 import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
@@ -47,6 +51,16 @@ const LangRoute = LangRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LangIndexRoute = LangIndexRouteImport.update({
@@ -134,9 +148,19 @@ const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => AdminRoute,
 } as any)
+const FeedsFileRoute = FeedsFileRouteImport.update({
+  id: '/feeds/$file',
+  path: '/feeds/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LangSectionIndexRoute = LangSectionIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => LangSectionRoute,
+} as any)
+const LangSectionSlugRoute = LangSectionSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => LangSectionRoute,
 } as any)
 const AdminArticlesIndexRoute = AdminArticlesIndexRouteImport.update({
@@ -159,6 +183,8 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$lang/$section': typeof LangSectionRouteWithChildren
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/companies': typeof AdminCompaniesRoute
@@ -174,8 +200,10 @@ export interface FileRoutesByFullPath {
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
+  '/feeds/$file': typeof FeedsFileRoute
   '/$lang/': typeof LangIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/$lang/$section/$slug': typeof LangSectionSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
   '/$lang/$section/': typeof LangSectionIndexRoute
@@ -183,6 +211,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/companies': typeof AdminCompaniesRoute
   '/admin/fact-fields': typeof AdminFactFieldsRoute
   '/admin/glossary': typeof AdminGlossaryRoute
@@ -196,8 +226,10 @@ export interface FileRoutesByTo {
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
+  '/feeds/$file': typeof FeedsFileRoute
   '/$lang': typeof LangIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/$lang/$section/$slug': typeof LangSectionSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
   '/$lang/$section': typeof LangSectionIndexRoute
@@ -208,6 +240,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteWithChildren
   '/admin': typeof AdminRouteWithChildren
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$lang/$section': typeof LangSectionRouteWithChildren
   '/admin/articles': typeof AdminArticlesRouteWithChildren
   '/admin/companies': typeof AdminCompaniesRoute
@@ -223,8 +257,10 @@ export interface FileRoutesById {
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
+  '/feeds/$file': typeof FeedsFileRoute
   '/$lang/': typeof LangIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/$lang/$section/$slug': typeof LangSectionSlugRoute
   '/admin/articles/$id': typeof AdminArticlesIdRoute
   '/admin/articles/new': typeof AdminArticlesNewRoute
   '/$lang/$section/': typeof LangSectionIndexRoute
@@ -236,6 +272,8 @@ export interface FileRouteTypes {
     | '/'
     | '/$lang'
     | '/admin'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/$lang/$section'
     | '/admin/articles'
     | '/admin/companies'
@@ -251,8 +289,10 @@ export interface FileRouteTypes {
     | '/admin/topics'
     | '/admin/users'
     | '/admin/watchlist'
+    | '/feeds/$file'
     | '/$lang/'
     | '/admin/'
+    | '/$lang/$section/$slug'
     | '/admin/articles/$id'
     | '/admin/articles/new'
     | '/$lang/$section/'
@@ -260,6 +300,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/admin/companies'
     | '/admin/fact-fields'
     | '/admin/glossary'
@@ -273,8 +315,10 @@ export interface FileRouteTypes {
     | '/admin/topics'
     | '/admin/users'
     | '/admin/watchlist'
+    | '/feeds/$file'
     | '/$lang'
     | '/admin'
+    | '/$lang/$section/$slug'
     | '/admin/articles/$id'
     | '/admin/articles/new'
     | '/$lang/$section'
@@ -284,6 +328,8 @@ export interface FileRouteTypes {
     | '/'
     | '/$lang'
     | '/admin'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/$lang/$section'
     | '/admin/articles'
     | '/admin/companies'
@@ -299,8 +345,10 @@ export interface FileRouteTypes {
     | '/admin/topics'
     | '/admin/users'
     | '/admin/watchlist'
+    | '/feeds/$file'
     | '/$lang/'
     | '/admin/'
+    | '/$lang/$section/$slug'
     | '/admin/articles/$id'
     | '/admin/articles/new'
     | '/$lang/$section/'
@@ -311,6 +359,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LangRoute: typeof LangRouteWithChildren
   AdminRoute: typeof AdminRouteWithChildren
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  FeedsFileRoute: typeof FeedsFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -334,6 +385,20 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$lang/': {
@@ -455,11 +520,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWatchlistRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/feeds/$file': {
+      id: '/feeds/$file'
+      path: '/feeds/$file'
+      fullPath: '/feeds/$file'
+      preLoaderRoute: typeof FeedsFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/$lang/$section/': {
       id: '/$lang/$section/'
       path: '/'
       fullPath: '/$lang/$section/'
       preLoaderRoute: typeof LangSectionIndexRouteImport
+      parentRoute: typeof LangSectionRoute
+    }
+    '/$lang/$section/$slug': {
+      id: '/$lang/$section/$slug'
+      path: '/$slug'
+      fullPath: '/$lang/$section/$slug'
+      preLoaderRoute: typeof LangSectionSlugRouteImport
       parentRoute: typeof LangSectionRoute
     }
     '/admin/articles/': {
@@ -487,10 +566,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface LangSectionRouteChildren {
+  LangSectionSlugRoute: typeof LangSectionSlugRoute
   LangSectionIndexRoute: typeof LangSectionIndexRoute
 }
 
 const LangSectionRouteChildren: LangSectionRouteChildren = {
+  LangSectionSlugRoute: LangSectionSlugRoute,
   LangSectionIndexRoute: LangSectionIndexRoute,
 }
 
@@ -568,6 +649,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LangRoute: LangRouteWithChildren,
   AdminRoute: AdminRouteWithChildren,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
+  FeedsFileRoute: FeedsFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

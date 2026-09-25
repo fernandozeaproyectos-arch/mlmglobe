@@ -38,7 +38,7 @@ export function sectionFromSegment(lang: Lang, seg: string): Section | null {
 }
 
 export function path(lang: Lang, section?: Section, slug?: string) {
-  if (!section) return `/${lang}/`;
+  if (!section) return `/${lang}`;
   return `/${lang}/${SEGMENTS[section][lang]}${slug ? `/${slug}` : ""}`;
 }
 

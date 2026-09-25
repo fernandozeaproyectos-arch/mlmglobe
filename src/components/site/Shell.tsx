@@ -25,7 +25,7 @@ function navHref(lang: Lang, s: Section | "home") {
 }
 
 /** Language switch targets the equivalent page only when it is known to exist; otherwise the other edition's home. */
-export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: string | null }) {
+export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: string | null | undefined }) {
   const other: Lang = lang === "en" ? "es" : "en";
   return (
     <a href={alternate ?? path(other)} hrefLang={other} lang={other} className="text-sm text-foreground underline-offset-4 hover:underline">
@@ -34,7 +34,7 @@ export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: string
   );
 }
 
-export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: string | null; children: ReactNode }) {
+export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: string | null | undefined; children: ReactNode }) {
   const L = t(lang);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
