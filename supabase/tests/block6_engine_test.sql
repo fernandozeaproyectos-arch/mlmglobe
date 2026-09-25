@@ -306,8 +306,12 @@ SELECT pg_temp.chk('human approval', 'approve moves to in_review and is logged i
   PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM public.article_state_history WHERE article_id = pg_temp.id('art_ai')), 'history');
   PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM public.editorial_activity_log WHERE table_name = 'articles' AND new_snapshot->>'id' = pg_temp.id('art_ai')::text), 'activity');
 $q$);
-SELECT pg_temp.chk('human approval', 'send back returns to draft; reviewer cannot publish', $q$
+SELECT pg_temp.chk('human approval', 'editor sends back to draft; a reviewer cannot change workflow state', $q$
   PERFORM pg_temp.as_role('u_reviewer', 'authenticated');
+  UPDATE public.articles SET state = 'draft' WHERE id = pg_temp.id('art_ai');
+  RESET ROLE; PERFORM pg_temp.as_system();
+  PERFORM pg_temp.assert((SELECT state = 'in_review' FROM public.articles WHERE id = pg_temp.id('art_ai')), 'reviewer blocked');
+  PERFORM pg_temp.as_role('u_editor', 'authenticated');
   UPDATE public.articles SET state = 'draft' WHERE id = pg_temp.id('art_ai');
   RESET ROLE; PERFORM pg_temp.as_system();
   PERFORM pg_temp.assert((SELECT state = 'draft' FROM public.articles WHERE id = pg_temp.id('art_ai')), 'draft');

@@ -61,7 +61,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
   const { art, sig, ev, src } = q.data;
   const ent = (sig?.entity_suggestions ?? {}) as Ent;
   const w = sig?.watchlist_items as unknown as { label: string; tier: string } | null;
-  const canDecide = roleIn(role, ["admin", "editor", "reviewer"]);
+  const canDecide = roleIn(role, ["admin", "editor"]);
   const move = async (to: ArticleState, label: string) => {
     setMsg(null);
     const { error } = await supabase.from("articles").update({ state: to }).eq("id", id);
