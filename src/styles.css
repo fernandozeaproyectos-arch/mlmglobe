@@ -205,3 +205,19 @@
 .site .prose-article ol { list-style: decimal; padding-left: 1.4em; margin-bottom: 1.1em; }
 .site .prose-article blockquote { border-left: 2px solid var(--divider); padding-left: 1em; color: var(--muted-foreground); }
 @media (prefers-reduced-motion: reduce) { .site * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+
+@utility btn-brand { display: inline-flex; align-items: center; gap: .5rem; border-radius: .375rem; background: var(--brand); color: var(--brand-foreground); padding: .6rem 1.1rem; font-size: .875rem; font-weight: 600; transition: background-color .15s;
+  &:hover { background: var(--burgundy); } &:disabled { opacity: .6; } }
+@utility btn-outline { display: inline-flex; align-items: center; gap: .5rem; border-radius: .375rem; border: 1px solid var(--brand); color: var(--brand); padding: .55rem 1.05rem; font-size: .875rem; font-weight: 600; transition: background-color .15s, color .15s;
+  &:hover { background: var(--brand); color: var(--brand-foreground); } }
+@utility btn-light { display: inline-flex; align-items: center; border-radius: .375rem; background: #FFFFFF; color: var(--brand); padding: .6rem 1.1rem; font-size: .875rem; font-weight: 700;
+  &:hover { background: var(--burgundy); color: #FFFFFF; } }
+@utility field { margin-top: .25rem; width: 100%; border-radius: .375rem; border: 1px solid var(--input); background: #FFFFFF; padding: .6rem .75rem; font-size: .9rem;
+  &:focus { border-color: var(--brand); outline: 2px solid color-mix(in oklab, var(--brand) 20%, transparent); outline-offset: 0; } }
+@utility chip { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--divider); background: #FFFFFF; padding: .3rem .8rem; font-size: .8rem; font-weight: 600; color: var(--brand);
+  &:hover { border-color: var(--brand); } }
+@utility card-link { display: block; border-radius: .375rem; border: 1px solid var(--divider); background: #FFFFFF; padding: 1.25rem; transition: border-color .15s, box-shadow .15s;
+  &:hover { border-color: var(--brand); box-shadow: 0 8px 24px -16px color-mix(in oklab, var(--brand) 50%, transparent); } }
+.site table.data th { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--brand-foreground); background: var(--brand); padding: .6rem .75rem; }
+.site table.data td { padding: .6rem .75rem; }
+.site table.data tbody tr:nth-child(even) { background: var(--surface); }

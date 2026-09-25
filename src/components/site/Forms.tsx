@@ -4,7 +4,7 @@ import { submitInquiry, submitNewsletter } from "@/lib/public/forms.functions";
 import { path, t, type Lang } from "@/lib/public/i18n";
 
 type State = "idle" | "sending" | "done" | "error";
-const input = "mt-1 w-full border border-input bg-card px-3 py-2 text-sm focus:border-accent focus:outline-none";
+const input = "field";
 
 function useStarted() {
   const [startedAt, set] = useState(0);
@@ -51,9 +51,9 @@ export function NewsletterForm({ lang, enabled, compact }: { lang: Lang; enabled
       <input id={`nl-email-${compact ? "c" : "f"}`} name="email" type="email" required maxLength={254} autoComplete="email" className={input} />
       <label className="mt-3 flex items-start gap-2 text-sm">
         <input type="checkbox" name="consent" required className="mt-1" />
-        <span>{L.consent} <a className="text-accent underline" href={path(lang, "privacy")}>{L.privacy}</a></span>
+        <span>{L.consent} <a className="text-brand underline" href={path(lang, "privacy")}>{L.privacy}</a></span>
       </label>
-      <button type="submit" disabled={state === "sending"} className="mt-4 bg-ink px-4 py-2 text-sm text-ink-foreground hover:bg-accent disabled:opacity-60">{L.subscribe}</button>
+      <button type="submit" disabled={state === "sending"} className="mt-4 btn-brand">{L.subscribe}</button>
       <Status lang={lang} state={state} />
     </form>
   );
@@ -101,10 +101,10 @@ export function InquiryForm({ lang, enabled, countries }: { lang: Lang; enabled:
       <div className="sm:col-span-2">{f("pi-msg", L.message, <textarea id="pi-msg" name="message" required minLength={10} maxLength={4000} rows={5} className={input} />)}</div>
       <label className="flex items-start gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="consent" required className="mt-1" />
-        <span>{lang === "en" ? "I agree that MLM Globe may use these details to answer my inquiry, as described in the" : "Acepto que MLM Globe use estos datos para responder a mi consulta, según el aviso de"} <a className="text-accent underline" href={path(lang, "privacy")}>{L.privacy}</a>.</span>
+        <span>{lang === "en" ? "I agree that MLM Globe may use these details to answer my inquiry, as described in the" : "Acepto que MLM Globe use estos datos para responder a mi consulta, según el aviso de"} <a className="text-brand underline" href={path(lang, "privacy")}>{L.privacy}</a>.</span>
       </label>
       <div className="sm:col-span-2">
-        <button type="submit" disabled={state === "sending"} className="bg-ink px-4 py-2 text-sm text-ink-foreground hover:bg-accent disabled:opacity-60">{L.send}</button>
+        <button type="submit" disabled={state === "sending"} className="btn-brand">{L.send}</button>
         <Status lang={lang} state={state} />
       </div>
     </form>

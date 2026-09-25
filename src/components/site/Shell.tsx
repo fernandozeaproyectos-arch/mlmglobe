@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { PRIMARY_NAV, INSTITUTIONAL, PAGE_KEY, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import type { PublicSettings } from "@/lib/public/db.server";
 import logoColor from "@/assets/mlm-logo-color.png.asset.json";
-import logoWhite from "@/assets/mlm-logo-white.jpg.asset.json";
+import logoWhite from "@/assets/mlm-logo-white.png.asset.json";
 import isotype from "@/assets/mlm-isotype.png.asset.json";
 
 export type ShellData = { settings: PublicSettings; origin: string; publishedPages: string[]; hasAuthors: boolean };
@@ -41,7 +41,7 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
   const contacts = [s.contact_editorial, s.contact_corrections, s.contact_partnerships].filter(Boolean) as string[];
   return (
     <div className="site min-h-screen" lang={lang}>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-ink focus:px-3 focus:py-2 focus:text-ink-foreground">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-brand focus:px-3 focus:py-2 focus:text-brand-foreground">
         {L.skip}
       </a>
       <header className="sticky top-0 z-40 border-b border-divider bg-background/95 backdrop-blur">
@@ -92,7 +92,7 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
       <footer className="mt-20 border-t-4 border-burgundy bg-brand text-brand-foreground">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
           <div>
-            <img src={logoWhite.url} alt={s.wordmark_text} className="footer-logo h-12 w-auto" width={144} height={48} loading="lazy" />
+            <img src={logoWhite.url} alt={s.wordmark_text} className="h-12 w-auto" width={144} height={48} loading="lazy" />
             <p className="mt-1 text-xs uppercase tracking-[0.14em] opacity-80">{lang === "en" ? s.descriptor_en : s.descriptor_es}</p>
             <p className="mt-4 max-w-xs text-sm opacity-90">{L.publication}</p>
           </div>
