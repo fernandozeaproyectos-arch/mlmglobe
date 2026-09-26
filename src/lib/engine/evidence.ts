@@ -16,7 +16,7 @@ export type EvidenceRecord = {
   published_at?: string | null; retrieved_at?: string; publisher?: string | null;
 };
 
-export const LIMITS = { MAX_RELATED: 3, MAX_BYTES: 6_000_000, MAX_TEXT: 300_000, MAX_PDF_PAGES: 150, TIMEOUT_MS: 20_000, COOLDOWN_HOURS: 6, PACKAGE_CHARS: 40_000 } as const;
+export const LIMITS = { MAX_RELATED: 3, MAX_BYTES: 6_000_000, MAX_TEXT: 300_000, MAX_PDF_PAGES: 150, TIMEOUT_MS: 20_000, COOLDOWN_HOURS: 6, PACKAGE_CHARS: 40_000, DEEP_PACKAGE_CHARS: 160_000 } as const;
 
 /** Source types whose own pages/documents are first-party primary evidence. */
 const PRIMARY_TYPES = new Set(["official_site", "newsroom", "regulator", "court", "financial_report", "securities_filing", "business_registry", "trademark_registry", "self_regulatory", "company_statement"]);
@@ -189,18 +189,21 @@ export function evidenceReadiness(records: EvidenceRecord[], sensitive: boolean)
   return { level, primaryChars, excerptChars, supportingDocs: docs.length, records: records.length, substantiveFacts: facts, fullSourceStatus: full?.extraction_status ?? "missing", warnings, generateAllowed: level !== "insufficient" && !(sensitive && onlyExcerpt) };
 }
 
-/** Labelled, traceable evidence text for a future manual generation. Primary first; discovery excerpt only as fallback context. */
+/** Labelled, traceable evidence text for a manual generation. Primary first; discovery excerpt only as fallback context.
+ *  The budget is shared fairly: full sources first, then related documents shortest-first with an equal share each,
+ *  so one long document (e.g. an 80-page complaint) can never crowd out another official document. */
 export function evidencePackage(records: EvidenceRecord[], max: number = LIMITS.PACKAGE_CHARS) {
-  const order: EvidenceKind[] = ["full_source", "related_document", "discovery_excerpt"];
-  const rows = records.filter(usable).sort((a, b) => order.indexOf(a.evidence_kind) - order.indexOf(b.evidence_kind));
+  const rank = (r: EvidenceRecord) => (r.evidence_kind === "full_source" ? 0 : r.evidence_kind === "related_document" ? 1 : 2);
+  const rows = records.filter(usable).sort((a, b) => rank(a) - rank(b) || (rank(a) === 1 ? (a.body_text?.length ?? 0) - (b.body_text?.length ?? 0) : 0));
   const hasFull = rows.some((r) => r.evidence_kind !== "discovery_excerpt");
+  const picked = rows.filter((r) => !(hasFull && r.evidence_kind === "discovery_excerpt"));
   let out = ""; const used: string[] = [];
-  for (const r of rows) {
-    if (hasFull && r.evidence_kind === "discovery_excerpt") continue;
+  picked.forEach((r, i) => {
     const head = `\n[EVIDENCE ${used.length + 1} | ${r.evidence_kind} | ${r.authority} | ${r.title ?? ""} | ${r.canonical_url}${r.published_at ? ` | published ${r.published_at}` : ""}]\n`;
-    const room = max - out.length - head.length; if (room < 200) break;
-    out += head + (r.body_text ?? "").slice(0, room); used.push(r.canonical_url);
-  }
+    const left = max - out.length - head.length; if (left < 200) return;
+    const share = rank(r) === 1 ? Math.floor(left / picked.slice(i).filter((x) => rank(x) === 1).length) : left;
+    out += head + (r.body_text ?? "").slice(0, share); used.push(r.canonical_url);
+  });
   return { text: out.trim(), used };
 }
 

@@ -69,6 +69,11 @@ describe("evidence readiness and package", () => {
     expect(p.text).toMatch(/^\[EVIDENCE 1 \| full_source \| primary/); expect(p.text).not.toContain("Short feed excerpt"); expect(p.used).toEqual([U]);
     expect(evidencePackage([excerpt]).text).toContain("discovery_excerpt");
   });
+  it("a long document cannot crowd out a shorter official document", () => {
+    const long = rec("related_document", "L".repeat(50_000), "ok", "https://ftc.gov/complaint.pdf"); const short = rec("related_document", "S".repeat(9_000) + "ORDER-END", "ok", "https://ftc.gov/order.pdf");
+    const p = evidencePackage([long, rec("full_source", "Full text ".repeat(50)), short], 20_000);
+    expect(p.used).toEqual([U, "https://ftc.gov/order.pdf", "https://ftc.gov/complaint.pdf"]); expect(p.text).toContain("ORDER-END"); expect(p.text.length).toBeLessThanOrEqual(20_000);
+  });
   it("discovery snippet is never primary", () => { expect(authorityFor("discovery_excerpt", "regulator")).toBe("discovery_only"); expect(authorityFor("full_source", "media")).toBe("secondary"); });
 });
 
