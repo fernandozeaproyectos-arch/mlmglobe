@@ -65,10 +65,10 @@ async function insertEvidence(sb: Sb, row: Record<string, unknown>) {
 
 /** Retrieves full primary source + up to LIMITS.MAX_RELATED directly linked first-party documents for one detection. */
 export async function retrieveEvidence(sb: Sb, signalId: string) {
-  const { data: s, error } = await sb.from("watch_signals").select("id,url,headline,summary,source_excerpt,observed_at,watchlist_item_id,watchlist_items(kind,source_type,tier,label,url)").eq("id", signalId).maybeSingle();
+  const { data: s, error } = await sb.from("watch_signals").select("id,url,headline,summary,source_excerpt,observed_at,watchlist_item_id,watchlist_items(kind,source_type_on_conversion,tier,label,url)").eq("id", signalId).maybeSingle();
   if (error || !s) throw new Error(error?.message ?? "Detection not found.");
   if (!s.url) throw new Error("This detection has no source URL.");
-  const w = s.watchlist_items as unknown as { kind: string; source_type: string | null; tier: string | null; label: string; url: string } | null;
+  const w = s.watchlist_items as unknown as { kind: string; source_type_on_conversion: string | null; tier: string | null; label: string; url: string } | null;
   if (w?.tier === "tier_e") throw new Error("Tier E sources are leads only; full-source evidence is not retrieved for them.");
 
   const { data: existing } = await sb.from("source_evidence" as never).select("id,evidence_kind,extraction_status,retrieved_at,canonical_url").eq("signal_id", signalId);
@@ -77,7 +77,7 @@ export async function retrieveEvidence(sb: Sb, signalId: string) {
   if (prevFull && Date.now() - Date.parse(prevFull.retrieved_at) < LIMITS.COOLDOWN_HOURS * 3600_000)
     return { skipped: `Full-source retrieval already ran at ${prevFull.retrieved_at}; retry allowed after ${LIMITS.COOLDOWN_HOURS} hours.`, created: 0, duplicates: 0, results: [] as { url: string; kind: string; status: string }[] };
 
-  const base = { signal_id: s.id, watchlist_item_id: s.watchlist_item_id, source_type: w?.source_type ?? null, tier: w?.tier ?? null };
+  const base = { signal_id: s.id, watchlist_item_id: s.watchlist_item_id, source_type: w?.source_type_on_conversion ?? null, tier: w?.tier ?? null };
   const results: { url: string; kind: string; status: string; error?: string }[] = []; let created = 0; let duplicates = 0;
   const canon = (u: string) => canonicalUrl(u) ?? u;
 
@@ -94,7 +94,7 @@ export async function retrieveEvidence(sb: Sb, signalId: string) {
   const usable = p.status === "ok" || p.status === "partial";
   const text = usable ? p.ex.text ?? "" : null;
   const fullRow = {
-    ...base, evidence_kind: "full_source", authority: authorityFor("full_source", w?.source_type), url: s.url, canonical_url: canon(p.ex.canonical),
+    ...base, evidence_kind: "full_source", authority: authorityFor("full_source", w?.source_type_on_conversion), url: s.url, canonical_url: canon(p.ex.canonical),
     title: p.ex.title ?? s.headline, publisher: p.ex.publisher ?? w?.label ?? null, published_at: p.ex.published ?? null, source_updated_at: p.ex.modified ?? null,
     content_format: p.format, body_text: text, content_hash: text ? hash(text) : null, headings: p.ex.headings ?? [], quotes: p.ex.quotes ?? [],
     links: (p.ex.links ?? []).slice(0, 100), extraction_status: p.status, extraction_error: p.error ?? null,
@@ -117,7 +117,7 @@ export async function retrieveEvidence(sb: Sb, signalId: string) {
       const dp: Parsed = df.ok ? await parse(df, d.text || d.url) : { status: df.status, error: df.error, format: /\.pdf/i.test(d.url) ? "pdf" : "html", ex: { canonical: d.url } };
       const dt = dp.status === "ok" || dp.status === "partial" ? dp.ex.text ?? "" : null;
       const r = await insertEvidence(sb, {
-        ...base, parent_evidence_id: parentId, evidence_kind: "related_document", authority: authorityFor("related_document", w?.source_type),
+        ...base, parent_evidence_id: parentId, evidence_kind: "related_document", authority: authorityFor("related_document", w?.source_type_on_conversion),
         url: d.url, canonical_url: canon(dp.ex.canonical), title: dp.ex.title && dp.format === "html" ? dp.ex.title : d.text || null, publisher: dp.ex.publisher ?? w?.label ?? null,
         published_at: dp.ex.published ?? null, source_updated_at: dp.ex.modified ?? null, content_format: dp.format, body_text: dt, content_hash: dt ? hash(dt) : null,
         headings: dp.ex.headings ?? [], quotes: dp.ex.quotes ?? [], links: [], extraction_status: dp.status, extraction_error: dp.error ?? null,
