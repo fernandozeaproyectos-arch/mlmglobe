@@ -34,14 +34,14 @@ BEGIN
   BEGIN UPDATE public.article_responses SET response_status='received', received_at=now() WHERE article_id=art; fail := fail || ' received_without_text';
   EXCEPTION WHEN check_violation THEN pass := pass + 1; END;
   UPDATE public.article_responses SET response_status='received', received_at=now(), response_text='TEST ONLY' WHERE article_id=art;
-  UPDATE public.article_responses SET response_status='declined' WHERE article_id=art;
-  UPDATE public.article_responses SET response_status='no_response', response_text=NULL, received_at=NULL WHERE article_id=art;
-  pass := pass + 1;
+  -- 0023: a received response is final; it cannot be downgraded to declined/no_response
+  BEGIN UPDATE public.article_responses SET response_status='declined' WHERE article_id=art; fail := fail || ' received_downgraded';
+  EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
   -- no-response before any request
   DELETE FROM public.article_responses WHERE article_id = art;
   BEGIN
     INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (art, amway, 'no_response');
-    find := find || ' no_response_without_request_ALLOWED';
+    find := find || ' no_response_without_request_ALLOWED'; fail := fail || ' no_response_without_request';
     b := public.article_publication_blockers(art);
     IF NOT ('missing_response_record' = ANY(b)) THEN find := find || ' +satisfies_response_blocker'; END IF;
     DELETE FROM public.article_responses WHERE article_id = art;
