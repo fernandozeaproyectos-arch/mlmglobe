@@ -88,10 +88,12 @@ export function extractHtml(html: string, fetchedUrl: string): Extracted {
 
   // Region: the <article> describing this very page (Drupal "about"), its body field, articleBody, first <article>, <main>, <body>.
   let region: string | null = null;
+  // Several <article about=path> blocks may exist (teaser header + full node): keep the longest body field.
   for (const m of html.matchAll(/<article\b[^>]*>/gi)) {
     if (path && attr(m[0], "about") === path && m.index !== undefined) {
       const art = outerAt(html, m.index);
-      if (art) { region = firstMatch(art, /<div\b[^>]*class="[^"]*field--name-body[^"]*"[^>]*>/i) ?? art; break; }
+      const bodyField = art ? firstMatch(art, /<div\b[^>]*class="[^"]*field--name-body[^"]*"[^>]*>/i) : null;
+      if (bodyField && bodyField.length > (region?.length ?? 0)) region = bodyField;
     }
   }
   region ??= firstMatch(html, /<[a-z]+\b[^>]*itemprop="articleBody"[^>]*>/i) ?? firstMatch(html, /<article\b[^>]*>/i) ?? firstMatch(html, /<main\b[^>]*>/i) ?? html.match(/<body\b[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? "";
@@ -163,7 +165,7 @@ export type Readiness = {
 };
 const usable = (r: EvidenceRecord) => (r.extraction_status === "ok" || r.extraction_status === "partial") && !!r.body_text;
 /** Sentences carrying a figure, date, percentage, amount or quoted statement — a deterministic proxy for substantive facts. */
-export const substantiveFacts = (text: string) => text.split(/(?<=[.!?])\s+|\n/).filter((s) => s.length > 40 && /(\d|[\u201c"][^\u201d"]{15,}[\u201d"])/.test(s)).length;
+export const substantiveFacts = (text: string) => text.split(/(?<=[.!?])\s+|\n/).filter((s) => s.length > 40 && /(\$\s?\d[\d,.]*|\d+(\.\d+)?\s?%|\b(19|20)\d{2}\b|\b\d{1,3}(,\d{3})+\b|[\u201c"][^\u201d"]{15,}[\u201d"])/.test(s)).length;
 
 /** Deterministic evidence-readiness classification before any manual AI generation. Never a word-count target. */
 export function evidenceReadiness(records: EvidenceRecord[], sensitive: boolean): Readiness {
@@ -206,12 +208,12 @@ export function evidencePackage(records: EvidenceRecord[], max: number = LIMITS.
 export type Coverage = { question: string; topic: string; status: "evidence_found" | "partial" | "not_in_evidence" | "needs_company_response" | "not_a_question"; note: string; snippets: { url: string; text: string }[] };
 const TOPICS: { topic: string; q: RegExp; e: RegExp[]; partialNote?: string; needsResponse?: boolean }[] = [
   { topic: "responses", q: /\b(respons|comment|statement)/i, e: [], needsResponse: true },
-  { topic: "payment_made", q: /\b(paid|collected)\b/i, e: [/\bwill pay\b[^.]{0,200}/i, /\bjudgment\b[^.]{0,200}\b(paid|pay|transfer|within)\b[^.]{0,200}/i],
+  { topic: "payment_made", q: /\b(paid|collected)\b/i, e: [/\bwill pay \$[^.]{0,200}/i, /\bordered to pay\b[^.]{0,250}/i, /\bjudgment\b[^.]{0,120}\bis entered\b[^.]{0,200}/i],
     partialNote: "Evidence states the payment obligation and terms; it does not confirm that any money has been paid." },
   { topic: "allocation_distribution", q: /\b(allocat|distribut|split|among)\b/i, e: [/\bredress\b[^.]{0,250}/i, /\bjointly and severally\b[^.]{0,200}/i, /\bnearly all of which\b[^.]{0,200}/i] },
-  { topic: "procedural_status", q: /\b(approved|entered|final|court|status)\b/i, e: [/\bproposed (final )?order\b[^.]{0,200}/i, /\bforce of law when approved and signed\b[^.]{0,120}/i, /\bfiled the complaint\b[^.]{0,200}/i],
+  { topic: "procedural_status", q: /\b(approved|entered|final|court|status)\b/i, e: [/\bproposed (final )?order\b[^.]{0,200}/i, /\bforce of law when approved and signed\b[^.]{0,120}/i, /\bfiled the complaint\b[^.]{0,200}/i, /\bDocument [\d-]+ Filed \d{2}\/\d{2}\/\d{2}/],
     partialNote: "Evidence shows the complaint and proposed order were filed and that the order takes effect only when a judge signs it; it does not show the court has entered it." },
-  { topic: "order_requirements", q: /\b(requirement|require|provisions?|terms)\b/i, e: [/\bproposed order requires\b[^.]{0,300}/i, /\bwill be required to\b[^.]{0,200}/i, /\bmust (terminate|require)\b[^.]{0,200}/i] },
+  { topic: "order_requirements", q: /\b(requirements?|requires?|provisions?|terms)\b/i, e: [/\bproposed order requires\b[^.]{0,300}/i, /\bwill be required to\b[^.]{0,200}/i, /\bmust (terminate|require)\b[^.]{0,200}/i] },
   { topic: "conduct_allegations", q: /\b(conduct|alleg|practices|why)\b/i, e: [/\bcomplaint (also )?alleges?\b[^.]{0,300}/i, /\ballege that\b[^.]{0,300}/i, /\bFalsely telling\b[^.]{0,200}/i] },
   { topic: "entity_identity", q: /\b(identif|compan(y|ies)|entities|affiliates?|name)\b/i, e: [/\bWorld Wide Group[^.]{0,200}/i, /\bLeadership Team Development[^.]{0,200}/i, /\bAmway Corp\.?[^.]{0,200}/i] },
 ];
