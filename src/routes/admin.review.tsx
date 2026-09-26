@@ -9,7 +9,7 @@ import { dbMessage, must, sanitizeBody, type ArticleState } from "@/lib/articles
 import type { Role } from "@/lib/admin-access";
 import { unsupportedClaims } from "@/lib/engine/grounding";
 import { useServerFn } from "@tanstack/react-start";
-import { retrieveSourceEvidence } from "@/lib/engine/engine.functions";
+import { regenerateDraft, retrieveSourceEvidence } from "@/lib/engine/engine.functions";
 import { SENSITIVE_KINDS, evidenceReadiness, verificationCoverage, verifyItems, type EvidenceRecord } from "@/lib/engine/evidence";
 
 const BLOCKER_TEXT: Record<string, string> = {
@@ -140,7 +140,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
           <p className="text-xs">New AI drafts are generated manually from Signals (choose the detection, an active author and the language, then click Generate).</p>
         </section>
       </div>
-      {sig && <EvidencePanel signalId={sig.id} pkg={pkg} role={role} sensitive={SENSITIVE_KINDS.has(w?.kind ?? "") || !!sig.requires_legal_review} draftAt={sig.draft_generated_at ?? art.created_at} body={art.body_html ?? ""} excerpt={sig.source_excerpt ?? sig.summary ?? ""} url={sig.url ?? ""} />}
+      {sig && <EvidencePanel articleId={art.id} articleState={art.state} signalId={sig.id} pkg={pkg} role={role} sensitive={SENSITIVE_KINDS.has(w?.kind ?? "") || !!sig.requires_legal_review} draftAt={sig.draft_generated_at ?? art.created_at} body={art.body_html ?? ""} excerpt={sig.source_excerpt ?? sig.summary ?? ""} url={sig.url ?? ""} />}
       <section aria-label="Publication readiness" className="space-y-2 rounded border p-3 text-sm">
         <h2 className="font-semibold">Publication readiness</h2>
         <p>Linked companies: {cos.length ? cos.map((c) => { const co = c.companies as unknown as { legal_name: string; trade_name: string | null }; return `${co.trade_name ?? co.legal_name}${c.response_required ? " (response required)" : ""}`; }).join(", ") : "none"}{ent.companies?.length ? ` · detection match: ${ent.companies.map((c) => `${c.name} by ${c.why}`).join(", ")}` : ""}</p>
@@ -166,9 +166,17 @@ type Evidence = EvidenceRecord & { id: string; publisher: string | null; publish
 const KIND_LABEL: Record<string, string> = { discovery_excerpt: "DISCOVERY EXCERPT", full_source: "FULL SOURCE EVIDENCE", related_document: "RELATED OFFICIAL DOCUMENT" };
 const COVER_LABEL: Record<string, string> = { evidence_found: "Supporting evidence found", partial: "Partly answered", not_in_evidence: "Not in stored evidence", needs_company_response: "Needs company response", not_a_question: "Grounding note" };
 
-function EvidencePanel({ signalId, pkg, role, sensitive, draftAt, body, excerpt, url }: { signalId: string; pkg: Evidence[]; role: Role; sensitive: boolean; draftAt: string; body: string; excerpt: string; url: string }) {
+function EvidencePanel({ articleId, articleState, signalId, pkg, role, sensitive, draftAt, body, excerpt, url }: { articleId: string; articleState: string; signalId: string; pkg: Evidence[]; role: Role; sensitive: boolean; draftAt: string; body: string; excerpt: string; url: string }) {
   const qc = useQueryClient();
   const retrieve = useServerFn(retrieveSourceEvidence);
+  const regen = useServerFn(regenerateDraft);
+  const regenerate = async () => {
+    if (!window.confirm("Regenerate this draft from the stored evidence? This uses ONE AI generation (credits), saves the current version to revision history first, and never publishes. It will not retry automatically.")) return;
+    setBusy(true); setNote(null);
+    try { const r = await regen({ data: { articleId, confirm: true } }); setNote(`Draft regenerated with 1 AI call (no retry) from ${r.evidenceUsed.length} evidence record(s). Previous version saved. ${r.toVerify} item(s) to verify; ${r.removedParagraphs} paragraph(s) moved out by the grounding check. Still a draft.`); }
+    catch (e) { setNote(`Regeneration failed and was not retried: ${(e as Error).message}`); }
+    finally { setBusy(false); qc.invalidateQueries({ queryKey: ["review"] }); }
+  };
   const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   const records: EvidenceRecord[] = pkg.some((r) => r.evidence_kind === "discovery_excerpt") || !excerpt ? pkg : [...pkg, { evidence_kind: "discovery_excerpt", authority: "discovery_only", url, canonical_url: url, title: null, extraction_status: "ok", body_text: excerpt, content_format: "feed" }];
   const ready = evidenceReadiness(records, sensitive);
@@ -188,9 +196,10 @@ function EvidencePanel({ signalId, pkg, role, sensitive, draftAt, body, excerpt,
         <p><strong>Evidence readiness:</strong> {ready.level === "deep" ? "sufficient for a deep/complex regulatory story" : ready.level === "standard" ? "sufficient for a standard news article" : ready.level === "brief" ? "sufficient for a brief only" : "insufficient"} · primary text {ready.primaryChars.toLocaleString()} characters · supporting official documents {ready.supportingDocs} · fact-bearing sentences {ready.substantiveFacts} · full source: {ready.fullSourceStatus.replace(/_/g, " ")}{sensitive ? " · sensitive story" : ""}</p>
         {ready.warnings.map((x) => <p key={x} className="text-destructive">{x}</p>)}
         <p>Generation is always manual. New evidence never starts an AI generation by itself. {ready.generateAllowed ? "A future draft may be generated from this package." : "Generate is blocked until the evidence is sufficient."}</p>
-        <p>Regenerate using updated evidence: not available from this screen. Any regeneration will require an explicit editor confirmation and uses one AI generation (credits).</p>
+        <p>Regenerate using updated evidence: editors/admins only, requires confirmation, uses one AI generation (credits), keeps the draft state and web address, and saves the previous version first.</p>
       </div>
-      {roleIn(role, ["admin", "editor"]) && <button type="button" className="rounded border px-3 py-1" disabled={busy} onClick={run}>{busy ? "Retrieving official source…" : "Retrieve full source evidence (no AI)"}</button>}
+      {roleIn(role, ["admin", "editor"]) && <button type="button" className="rounded border px-3 py-1" disabled={busy} onClick={run}>{busy ? "Working…" : "Retrieve full source evidence (no AI)"}</button>}
+      {roleIn(role, ["admin", "editor"]) && articleState === "draft" && ready.generateAllowed && <button type="button" className="ml-2 rounded border border-primary px-3 py-1" disabled={busy} onClick={regenerate}>Regenerate draft from evidence (1 AI call)</button>}
       {note && <p role="status" className="text-xs">{note}</p>}
       <ul className="space-y-2">{pkg.map((r) => (
         <li key={r.id} className="rounded border p-2 text-xs">

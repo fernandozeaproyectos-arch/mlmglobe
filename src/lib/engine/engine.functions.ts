@@ -135,7 +135,7 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     if (!ready.generateAllowed) throw new Error(ready.warnings.join(" ") || "Evidence is not sufficient for a grounded draft.");
     const pkg = evidencePackage(records, ready.level === "deep" ? LIMITS.DEEP_PACKAGE_CHARS : LIMITS.PACKAGE_CHARS);
     const { data: resp } = await sb.from("article_responses").select("response_status").eq("article_id", a.id);
-    const responseRecorded = (resp ?? []).some((r: { response_status: string }) => r.response_status !== "not_requested");
+    const responseRecorded = (resp ?? []).length > 0;
     const { error: re } = await sb.from("article_revisions" as never).insert({ article_id: a.id, title: a.title, dek: a.dek, body_html: a.body_html ?? "", seo_title: a.seo_title, seo_description: a.seo_description, slug: a.slug, reason: "Before regeneration from stored evidence package", created_by: context.userId } as never);
     if (re) throw new Error(`Could not save the previous version, so nothing was regenerated: ${re.message}`);
     const lang = a.article_language as "en" | "es";
