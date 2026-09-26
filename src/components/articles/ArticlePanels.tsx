@@ -144,7 +144,7 @@ export function VerificationPanel({ id, role, state }: { id: string; role: Role 
   const v = useQuery({
     queryKey: ["verification", id],
     queryFn: async () => ({
-      state: must(await supabase.rpc("article_verification_state" as never, { p_article: id } as never)) as unknown as string,
+      state: (await must(supabase.rpc("article_verification_state" as never, { p_article: id } as never))) as unknown as string,
       last: (await supabase.from("article_verifications" as never).select("outcome,notes,verified_at,verified_by,profiles:verified_by(full_name)").eq("article_id", id).order("verified_at", { ascending: false }).limit(1)).data?.[0] as
         { outcome: string; notes: string; verified_at: string; profiles: { full_name: string | null } | null } | undefined,
     }),
