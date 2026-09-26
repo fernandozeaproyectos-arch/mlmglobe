@@ -74,11 +74,22 @@ export const retrieveSourceEvidence = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await roleOf(context.supabase as never, context.userId);
     if (role !== "admin" && role !== "editor") throw new Error("Only editors and admins can retrieve source evidence.");
-    const { data: vis } = await context.supabase.from("watch_signals").select("id").eq("id", data.signalId).maybeSingle();
+    const { data: vis } = await context.supabase.from("watch_signals").select("id,article_id").eq("id", data.signalId).maybeSingle();
     if (!vis) throw new Error("Detection not found or not visible to you.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { retrieveEvidence } = await import("./evidence.server");
-    return JSON.parse(JSON.stringify(await retrieveEvidence(supabaseAdmin as never, data.signalId)));
+    // Dedicated audit event for every retrieval attempt (success, skip or failure).
+    const log = (details: Record<string, unknown>) => supabaseAdmin.from("editorial_events" as never).insert({
+      event_type: "EVIDENCE_RETRIEVAL", actor_id: context.userId, signal_id: vis.id, article_id: (vis as { article_id: string | null }).article_id, details,
+    } as never);
+    try {
+      const r = await retrieveEvidence(supabaseAdmin as never, data.signalId);
+      await log({ outcome: r.skipped ? "skipped" : "completed", skipped_reason: r.skipped, new_evidence_stored: r.created > 0, created: r.created, duplicates: r.duplicates, results: r.results });
+      return JSON.parse(JSON.stringify(r));
+    } catch (e) {
+      await log({ outcome: "failed", new_evidence_stored: false, failure_reason: (e as Error).message.slice(0, 300) });
+      throw e;
+    }
   });
 
 /** Manual "Generate draft". Creates a DRAFT only (atomic with source attachment); publication stays behind the human workflow. */
@@ -136,8 +147,8 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     const pkg = evidencePackage(records, ready.level === "deep" ? LIMITS.DEEP_PACKAGE_CHARS : LIMITS.PACKAGE_CHARS);
     const { data: resp } = await sb.from("article_responses").select("response_status").eq("article_id", a.id);
     const responseRecorded = (resp ?? []).length > 0;
-    const { error: re } = await sb.from("article_revisions" as never).insert({ article_id: a.id, title: a.title, dek: a.dek, body_html: a.body_html ?? "", seo_title: a.seo_title, seo_description: a.seo_description, slug: a.slug, reason: "Before regeneration from stored evidence package", created_by: context.userId } as never);
-    if (re) throw new Error(`Could not save the previous version, so nothing was regenerated: ${re.message}`);
+    const { data: rev, error: re } = await sb.from("article_revisions" as never).insert({ article_id: a.id, title: a.title, dek: a.dek, body_html: a.body_html ?? "", seo_title: a.seo_title, seo_description: a.seo_description, slug: a.slug, reason: "Before regeneration from stored evidence package", created_by: context.userId } as never).select("id").single();
+    if (re || !rev) throw new Error(`Could not save the previous version, so nothing was regenerated: ${re?.message ?? "no revision id"}`);
     const lang = a.article_language as "en" | "es";
     const prompt = buildPrompt({ language: lang, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: pkg.text, maxChars: pkg.text.length, guidance: ready.level === "deep" ? deepGuidance(responseRecorded) : undefined });
     const g = groundDraft(await streamDraft(prompt), `${s.headline} ${pkg.text} ${w?.label ?? ""} MLM Globe`); // single call, no retry
@@ -145,5 +156,8 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     if (ue) throw new Error(`AI draft was produced but could not be saved: ${ue.message}`);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("watch_signals").update({ draft_generated_at: new Date().toISOString() } as never).eq("id", s.id);
+    // Dedicated regeneration event (not a generic edit), written through the user's client so the actor is the editor.
+    await sb.rpc("record_article_regeneration" as never, { p_article: a.id, p_previous_revision: (rev as { id: string }).id,
+      p_details: { signal_id: s.id, evidence_used: pkg.used, package_chars: pkg.text.length, ai_calls: 1, retries: 0 } } as never);
     return { aiCalls: 1, retries: 0, packageChars: pkg.text.length, evidenceUsed: pkg.used, removedParagraphs: g.removed, toVerify: g.open_questions.length };
   });
