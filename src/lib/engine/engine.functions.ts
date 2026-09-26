@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SYSTEM_PROMPT, buildPrompt, draftHtml, groundDraft, parseDraftJson } from "./grounding";
+import { SYSTEM_PROMPT, buildPrompt, deepGuidance, draftHtml, groundDraft, parseDraftJson } from "./grounding";
 import { LIMITS, SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 async function roleOf(sb: { from: (t: "profiles") => any }, uid: string) {
@@ -112,4 +112,38 @@ export const generateDraft = createServerFn({ method: "POST" })
     } as never);
     if (e || !id) throw new Error((e as { message?: string } | null)?.message ?? "Could not create the draft.");
     return { articleId: id as unknown as string, removedParagraphs: g.removed, toVerify: g.open_questions.length };
+  });
+
+/** Editor/admin: regenerate an EXISTING draft once from its stored evidence package.
+ *  Exactly one AI call, no retry. The previous version is saved to article_revisions first. Stays a draft; slug preserved. */
+export const regenerateDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ articleId: z.string().uuid(), confirm: z.literal(true) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const sb = context.supabase;
+    const role = await roleOf(sb as never, context.userId);
+    if (role !== "admin" && role !== "editor") throw new Error("Only editors and admins can regenerate drafts.");
+    const { data: a, error } = await sb.from("articles").select("id,state,article_language,title,dek,body_html,seo_title,seo_description,slug").eq("id", data.articleId).maybeSingle();
+    if (error || !a) throw new Error(error?.message ?? "Article not found or not visible to you.");
+    if (a.state !== "draft") throw new Error("Only articles in the draft state can be regenerated.");
+    const { data: s } = await sb.from("watch_signals").select("id,headline,url,summary,source_excerpt,requires_legal_review,watchlist_items(label,tier,kind)").eq("article_id", a.id).maybeSingle();
+    if (!s) throw new Error("This draft has no linked detection, so it has no evidence package.");
+    const w = s.watchlist_items as unknown as { label: string; tier: string; kind: string } | null;
+    const { data: evRows } = await sb.from("source_evidence" as never).select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
+    const records = [...((evRows ?? []) as EvidenceRecord[])];
+    const ready = evidenceReadiness(records, SENSITIVE_KINDS.has(w?.kind ?? "") || !!s.requires_legal_review);
+    if (!ready.generateAllowed) throw new Error(ready.warnings.join(" ") || "Evidence is not sufficient for a grounded draft.");
+    const pkg = evidencePackage(records, ready.level === "deep" ? LIMITS.DEEP_PACKAGE_CHARS : LIMITS.PACKAGE_CHARS);
+    const { data: resp } = await sb.from("article_responses").select("response_status").eq("article_id", a.id);
+    const responseRecorded = (resp ?? []).some((r: { response_status: string }) => r.response_status !== "not_requested");
+    const { error: re } = await sb.from("article_revisions" as never).insert({ article_id: a.id, title: a.title, dek: a.dek, body_html: a.body_html ?? "", seo_title: a.seo_title, seo_description: a.seo_description, slug: a.slug, reason: "Before regeneration from stored evidence package", created_by: context.userId } as never);
+    if (re) throw new Error(`Could not save the previous version, so nothing was regenerated: ${re.message}`);
+    const lang = a.article_language as "en" | "es";
+    const prompt = buildPrompt({ language: lang, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: pkg.text, maxChars: pkg.text.length, guidance: ready.level === "deep" ? deepGuidance(responseRecorded) : undefined });
+    const g = groundDraft(await streamDraft(prompt), `${s.headline} ${pkg.text} ${w?.label ?? ""} MLM Globe`); // single call, no retry
+    const { error: ue } = await sb.from("articles").update({ title: g.title.slice(0, 200), dek: g.dek.slice(0, 400) || null, body_html: draftHtml(g, lang), seo_title: g.seo_title.slice(0, 70) || null, seo_description: g.seo_description.slice(0, 170) || null } as never).eq("id", a.id);
+    if (ue) throw new Error(`AI draft was produced but could not be saved: ${ue.message}`);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("watch_signals").update({ draft_generated_at: new Date().toISOString() } as never).eq("id", s.id);
+    return { aiCalls: 1, retries: 0, packageChars: pkg.text.length, evidenceUsed: pkg.used, removedParagraphs: g.removed, toVerify: g.open_questions.length };
   });
