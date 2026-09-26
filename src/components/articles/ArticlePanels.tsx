@@ -364,7 +364,7 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
                 <button type="button" className="ml-3 text-xs underline disabled:opacity-50" disabled={busy || c.response_required || !!r}
                   title={c.response_required || r ? "Clear the response workflow first" : undefined}
                   onClick={() => run(() => must(supabase.from("article_companies").delete().eq("article_id", id).eq("company_id", c.company_id)))}>Remove</button>
-                {r ? <ResponseRow id={id} r={r} run={run} busy={busy} role={role} enhanced={enhanced} /> : p.response_required && canMark && <RequestForm id={id} col="person_id" subjectId={p.person_id} run={run} busy={busy} />}
+                {r ? <ResponseRow id={id} r={r} run={run} busy={busy} role={role} enhanced={enhanced} /> : c.response_required && canMark && <RequestForm id={id} col="company_id" subjectId={c.company_id} run={run} busy={busy} />}
               </li>
             );
           })}</ul>
@@ -386,7 +386,7 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
                 {!p.people?.is_public && eligible.data && !eligible.data[p.person_id] && (
                   <p className="text-xs">Hint: this person is not yet public. Publishing this article will make them eligible for a public profile.</p>
                 )}
-                {r && <ResponseRow id={id} r={r} run={run} busy={busy} />}
+                {r ? <ResponseRow id={id} r={r} run={run} busy={busy} role={role} enhanced={enhanced} /> : p.response_required && canMark && <RequestForm id={id} col="person_id" subjectId={p.person_id} run={run} busy={busy} />}
               </li>
             );
           })}</ul>
