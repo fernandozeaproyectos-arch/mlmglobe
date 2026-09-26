@@ -8,9 +8,9 @@ export const Route = createFileRoute("/sitemap.xml")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { publicDb } = await import("@/lib/public/db.server");
+        const { publicDb, siteOrigin } = await import("@/lib/public/db.server");
         const db = publicDb();
-        const origin = new URL(request.url).origin;
+        const origin = await siteOrigin();
         const urls: { loc: string; lastmod?: string }[] = [];
         const add = (p: string, lastmod?: string | null) => urls.push({ loc: `${origin}${p}`, ...(lastmod ? { lastmod } : {}) });
         const langs: Lang[] = ["en", "es"];
