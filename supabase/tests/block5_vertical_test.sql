@@ -370,6 +370,7 @@ SELECT pg_temp.chk('P4 reply', '4-6. distributor response + contextual person (n
   INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.co('herbalife'), 'requested', now());
   INSERT INTO public.article_responses (article_id, person_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.id('p_dist'), 'requested', now() - interval '49 hours');
   UPDATE public.article_responses SET response_status = 'no_response' WHERE article_id = pg_temp.id('a_enh') AND person_id = pg_temp.id('p_dist');
+  UPDATE public.article_responses SET response_status = 'declined' WHERE article_id = pg_temp.id('a_enh') AND company_id = pg_temp.co('herbalife');
   PERFORM pg_temp.state('a_enh', 'published');
   PERFORM pg_temp.assert((SELECT state = 'published' AND featured_image_id IS NULL FROM public.articles WHERE id = pg_temp.id('a_enh')), 'published');
 $q$);

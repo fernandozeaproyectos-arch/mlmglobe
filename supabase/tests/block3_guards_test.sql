@@ -696,6 +696,7 @@ $q$, 'enhanced_requires_response_subject');
 SELECT pg_temp.chk('enhanced', 'one marked subject with a response row publishes (fallback image, tier_d attribution)', $q$
   UPDATE public.article_companies SET response_required = true WHERE article_id = pg_temp.id('a_enh');
   INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.id('acme'), 'requested', now());
+  UPDATE public.article_responses SET response_status = 'declined' WHERE article_id = pg_temp.id('a_enh') AND company_id = pg_temp.id('acme');
   PERFORM pg_temp.attach('a_enh', 's_trade', 'attribution');
   PERFORM pg_temp.state('a_enh', 'published');
   PERFORM pg_temp.assert((SELECT featured_image_id IS NULL AND state = 'published' FROM public.articles WHERE id = pg_temp.id('a_enh')), 'published on fallback');
@@ -758,8 +759,8 @@ SELECT pg_temp.chk('enhanced', 'setup: enhanced story on a company release', $q$
   PERFORM pg_temp.attach('a_indep', 's_news_acme', 'primary');
   PERFORM pg_temp.attach('a_indep', 's_stmt_acme', 'statement');
   INSERT INTO public.article_companies (article_id, company_id, response_required) VALUES (pg_temp.id('a_indep'), pg_temp.id('acme'), true);
-  INSERT INTO public.article_responses (article_id, company_id, response_status, response_text, received_at)
-    VALUES (pg_temp.id('a_indep'), pg_temp.id('acme'), 'received', 'Acme rejects the claims.', now());
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_indep'), pg_temp.id('acme'), 'requested', now() - interval '1 hour');
+  UPDATE public.article_responses SET response_status = 'received', response_text = 'Acme rejects the claims.', received_at = now() WHERE article_id = pg_temp.id('a_indep');
   PERFORM pg_temp.state('a_indep', 'pending_verification');
   PERFORM pg_temp.state('a_indep', 'in_review');
 $q$);
