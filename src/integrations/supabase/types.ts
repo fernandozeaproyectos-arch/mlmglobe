@@ -334,6 +334,56 @@ export type Database = {
           },
         ]
       }
+      article_revisions: {
+        Row: {
+          article_id: string
+          body_html: string
+          created_at: string
+          created_by: string | null
+          dek: string | null
+          id: string
+          reason: string
+          seo_description: string | null
+          seo_title: string | null
+          slug: string
+          title: string
+        }
+        Insert: {
+          article_id: string
+          body_html: string
+          created_at?: string
+          created_by?: string | null
+          dek?: string | null
+          id?: string
+          reason: string
+          seo_description?: string | null
+          seo_title?: string | null
+          slug: string
+          title: string
+        }
+        Update: {
+          article_id?: string
+          body_html?: string
+          created_at?: string
+          created_by?: string | null
+          dek?: string | null
+          id?: string
+          reason?: string
+          seo_description?: string | null
+          seo_title?: string | null
+          slug?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_revisions_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       article_sources: {
         Row: {
           article_id: string
