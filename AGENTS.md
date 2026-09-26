@@ -9,3 +9,4 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 - Editorial engine: monitoring/ingest write only signals via service role in `src/lib/engine/monitor.server.ts` (single-flight lease, bounded batches, 3-failure pause); AI drafts only create `draft` articles through the user's RLS client — why: automation must never publish.
+- Evidence package: full-source/related-document evidence lives in private `source_evidence` (read: editorial roles; write: server service role after editor/admin check), retrieved deterministically by `src/lib/engine/evidence.server.ts` (depth 1, max 3 first-party docs, 6h cooldown) — why: AI drafts must be grounded in complete official evidence, and new evidence must never trigger generation.

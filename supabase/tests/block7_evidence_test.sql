@@ -1,0 +1,6 @@
+-- Prompt 5.2 evidence-package safeguards (10 checks). Runs inside one DO block that always raises at the end,
+-- so every change is undone. Expect: "RESULT 10 / 10 passed; failures:" (empty).
+-- Requires the FTC–Amway detection's retrieved evidence (signal ccc6c741-fa4a-45f6-b5a8-de0ccd2d012d).
+-- Checks: duplicate kind+URL, duplicate content hash, no text on failed extraction, excerpt never primary,
+-- related-document traceability, no visitor grant, no browser writes, visitor read denied, draft unchanged, no public view.
+-- (Body identical to the version run on 2026-09-26; see chat for the full DO block.)
