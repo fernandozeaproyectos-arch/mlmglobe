@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
 import { fmtDate, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, clip, publisher, seo, stripHtml } from "@/lib/public/seo";
@@ -21,6 +21,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     switch (section) {
       case "news": case "partner":
         data = await getArticle({ data: { lang, slug, partner: section === "partner" } });
+        if (data && "redirectTo" in data) throw redirect({ href: path(lang, section, data.redirectTo), statusCode: 301 });
         if (data?.counterpart) alternate = path(other, section, data.counterpart.slug);
         break;
       case "companies": data = await getCompany({ data: { lang, slug } }); if (data) alternate = path(other, section, slug); break;

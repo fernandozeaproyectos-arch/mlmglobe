@@ -27,10 +27,12 @@ async function makeVariant(img: ImageBitmap, w: number, h: number): Promise<{ bl
   return { blob, w: tw, h: th };
 }
 
+const RIGHTS = [["rights_not_confirmed", "Rights NOT confirmed"], ["owned", "Owned"], ["licensed", "Licensed"], ["official_press_confirmed", "Official press/media asset — rights confirmed"]] as const;
+
 function Upload() {
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
-  const [m, setM] = useState({ rights_basis: "", credit: "", alt_en: "", alt_es: "", caption_en: "", caption_es: "", rights_internal_notes: "" });
+  const [m, setM] = useState({ rights_status: "rights_not_confirmed", image_source: "", rights_basis: "", credit: "", alt_en: "", alt_es: "", caption_en: "", caption_es: "", rights_internal_notes: "" });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   async function go() {
@@ -57,7 +59,7 @@ function Upload() {
       }
       await must(supabase.from("media_assets").insert({
         storage_path: variants["article"]!.path, original_path: orig, mime_type: file.type, width: bmp.width, height: bmp.height, variants,
-        rights_basis: m.rights_basis.trim(), credit: m.credit.trim() || null, rights_internal_notes: m.rights_internal_notes || null,
+        rights_status: m.rights_status as never, image_source: m.image_source.trim() || null, rights_basis: m.rights_basis.trim(), credit: m.credit.trim() || null, rights_internal_notes: m.rights_internal_notes || null,
         alt_en: m.alt_en || null, alt_es: m.alt_es || null, caption_en: m.caption_en || null, caption_es: m.caption_es || null,
       }));
       setFile(null); qc.invalidateQueries({ queryKey: ["crud", "media_assets"] });
@@ -68,9 +70,9 @@ function Upload() {
   return (
     <div className="mb-6 rounded border p-3">
       <h2 className="font-semibold">Upload</h2>
-      <p className="text-xs text-muted-foreground">Originals are stored privately. Article (1200w), card (600×400) and social (1200×630) WebP variants are created automatically.</p>
+      <p className="text-xs text-muted-foreground">Only Owned, Licensed or Official press asset — rights confirmed count as a publishable cover (with source, alt text, and credit for licensed/press images). The free-text rights basis alone never qualifies an image. Originals are stored privately. Article (1200w), card (600×400) and social (1200×630) WebP variants are created automatically.</p>
       <input type="file" accept={MIME.join(",")} aria-label="Image file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-      <div className="grid gap-2 md:grid-cols-2">{t("rights_basis", "Rights basis *")}{t("credit", "Credit")}{t("alt_en", "Alt text (EN)")}{t("alt_es", "Alt text (ES)")}{t("caption_en", "Caption (EN)")}{t("caption_es", "Caption (ES)")}{t("rights_internal_notes", "Internal rights notes")}</div>
+      <div className="grid gap-2 md:grid-cols-2"><label className="block text-sm">Rights status *<select value={m.rights_status} onChange={(e) => setM({ ...m, rights_status: e.target.value })} className="block w-full rounded border px-1">{RIGHTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>{t("image_source", "Image source (where it came from) *")}{t("rights_basis", "Rights basis *")}{t("credit", "Credit")}{t("alt_en", "Alt text (EN)")}{t("alt_es", "Alt text (ES)")}{t("caption_en", "Caption (EN)")}{t("caption_es", "Caption (ES)")}{t("rights_internal_notes", "Internal rights notes")}</div>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       <button type="button" disabled={busy} onClick={go} className="mt-2 rounded border bg-primary px-3 py-1 text-primary-foreground">{busy ? "Uploading…" : "Upload"}</button>
     </div>
@@ -87,7 +89,7 @@ function SiteFallback() {
   return (
     <div className="mb-6 rounded border p-3">
       <h2 className="font-semibold">Site-wide fallback image (admin)</h2>
-      <p className="text-xs text-muted-foreground">Resolution: custom image → topic fallback → site-wide fallback. Fallback alt text is managed here and never implies a photo credit.</p>
+      <p className="text-xs text-muted-foreground">Resolution: custom image → topic fallback → site-wide fallback. Fallback alt text is managed here and never implies a photo credit. A fallback only counts if its image has confirmed rights and a recorded source.</p>
       <select aria-label="Fallback image" value={cur.img} onChange={(e) => setV({ ...cur, img: e.target.value })} className="rounded border"><option value="">—</option>{media.data?.map((x) => <option key={x.id} value={x.id}>{x.alt_en || x.storage_path}</option>)}</select>
       <label className="block text-sm">Fallback alt (EN)<input value={cur.en} onChange={(e) => setV({ ...cur, en: e.target.value })} className="block w-full rounded border px-1" /></label>
       <label className="block text-sm">Fallback alt (ES)<input value={cur.es} onChange={(e) => setV({ ...cur, es: e.target.value })} className="block w-full rounded border px-1" /></label>
@@ -108,7 +110,7 @@ function Media({ admin, canEdit }: { admin: boolean; canEdit: boolean }) {
       {admin && <SiteFallback />}
       <Crud table="media_assets" title="Media library" orderBy="created_at" ascending={false} searchKey="alt_en" canWrite={canEdit} canDelete={admin}
         fields={[
-          { key: "storage_path", type: "text", readOnly: true }, { key: "alt_en", type: "text" }, { key: "alt_es", type: "text" }, { key: "credit", type: "text" }, { key: "rights_basis", type: "text", required: true },
+          { key: "storage_path", type: "text", readOnly: true }, { key: "alt_en", type: "text" }, { key: "alt_es", type: "text" }, { key: "credit", type: "text" }, { key: "rights_status", type: "enum", options: RIGHTS.map(([v]) => v), required: true }, { key: "image_source", type: "text" }, { key: "rights_basis", type: "text", required: true },
           { key: "caption_en", type: "text", list: false }, { key: "caption_es", type: "text", list: false }, { key: "rights_internal_notes", type: "textarea", list: false },
           { key: "variants", type: "json", readOnly: true, list: false }, { key: "width", type: "number", readOnly: true, list: false }, { key: "height", type: "number", readOnly: true, list: false },
         ]} />

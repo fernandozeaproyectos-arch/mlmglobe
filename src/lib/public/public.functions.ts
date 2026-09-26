@@ -117,7 +117,12 @@ export const getArticle = createServerFn({ method: "GET" })
     const db = publicDb();
     const view = partner ? "public_partner_articles" : "public_editorial_articles";
     const a = one(await db.from(view).select("*").eq("article_language", lang).eq("slug", slug).maybeSingle());
-    if (!a) return null;
+    if (!a) {
+      // Previous address of a published article: permanent redirect to the current canonical slug.
+      const r = one(await db.from("public_article_redirects" as never).select("current_slug,nature").eq("article_language", lang).eq("old_slug", slug).maybeSingle()) as { current_slug: string; nature: string } | null;
+      if (r && r.current_slug !== slug && (r.nature === "partner") === partner) return { redirectTo: r.current_slug } as const;
+      return null;
+    }
     const extras = await articleExtras(db, lang, slug);
     let related: Row[] = [];
     if (!partner) {

@@ -98,7 +98,14 @@ export const BLOCKER_TEXT: Record<string, string> = {
   enhanced_requires_pending_verification: "Enhanced articles must pass through pending verification first.",
   enhanced_primary_must_be_tier_a_or_b: "Enhanced articles need an original tier A or B primary source.",
   enhanced_requires_response_subject: "Enhanced: mark at least one attached company or person as response required.",
-  missing_response_record: "Every subject marked response required needs exactly one response record.",
+  missing_response_record: "Every subject marked response required needs a recorded response request.",
+  response_pending: "A response request is still open: record the reply, a refusal, or no response (after 48 hours or with an editor override).",
+  verification_not_completed: "Sensitive stories need an explicit VERIFICATION COMPLETED sign-off by an editor or admin.",
+  verification_invalidated: "The verification sign-off was invalidated by a later change to the headline, summary, body or main source. Verify again.",
+  featured_image_rights_not_confirmed: "The featured image's rights are not confirmed (must be owned, licensed, or a confirmed official press asset).",
+  featured_image_source_missing: "The featured image needs its source recorded.",
+  featured_image_credit_missing: "The featured image needs a credit/photographer.",
+  featured_image_missing: "The featured image record no longer exists.",
   enhanced_requires_independent_source_or_tier_a_primary: "Enhanced: add an independent verified tier A–C source, or use a tier A primary.",
 };
 export const ADVISORY_TEXT: Record<string, string> = {

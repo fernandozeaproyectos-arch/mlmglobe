@@ -98,9 +98,18 @@ CREATE FUNCTION pg_temp.topic(ka text, kt text) RETURNS void LANGUAGE sql AS $f$
   INSERT INTO public.article_topics (article_id, topic_id) VALUES (pg_temp.id(ka), pg_temp.id(kt))
 $f$;
 
-CREATE FUNCTION pg_temp.state(ka text, s public.article_state) RETURNS void LANGUAGE sql AS $f$
-  UPDATE public.articles SET state = s WHERE id = pg_temp.id(ka)
-$f$;
+-- 0023: an enhanced article leaving pending verification for review gets the editor's explicit
+-- VERIFICATION COMPLETED sign-off (passing through the stage alone no longer counts).
+CREATE FUNCTION pg_temp.state(ka text, s public.article_state) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE c text := current_setting('request.jwt.claims', true); sub text := current_setting('request.jwt.claim.sub', true);
+BEGIN
+  IF s = 'in_review' AND EXISTS (SELECT 1 FROM public.articles WHERE id = pg_temp.id(ka) AND state = 'pending_verification' AND editorial_risk = 'enhanced') THEN
+    PERFORM pg_temp.as_user('u_editor');
+    PERFORM public.complete_article_verification(pg_temp.id(ka), 'Test sign-off: facts checked against the attached sources.');
+    PERFORM set_config('request.jwt.claims', coalesce(c, ''), true); PERFORM set_config('request.jwt.claim.sub', coalesce(sub, ''), true);
+  END IF;
+  UPDATE public.articles SET state = s WHERE id = pg_temp.id(ka);
+END $f$;
 
 CREATE FUNCTION pg_temp.watch(k text, kind public.watch_kind, typ public.source_type, tr public.source_tier, u text,
   company text DEFAULT NULL, active boolean DEFAULT true, competitor boolean DEFAULT false) RETURNS void
@@ -186,6 +195,8 @@ SELECT pg_temp.chk('fixtures', 'temporary users, profiles, media, settings, topi
     (pg_temp.id('u_com'), 'Commercial', 'commercial', true), (pg_temp.id('u_plain'), 'Pending', NULL, false);
   INSERT INTO public.media_assets (id, storage_path, rights_basis, alt_en, alt_es, mime_type) VALUES
     (pg_temp.id('img_fb'), 'zzt/fallback.jpg', 'owned', 'MLM Globe newsroom illustration', 'Ilustración de la redacción', 'image/jpeg');
+  -- 0023: fixture images carry confirmed rights and a recorded source
+  UPDATE public.media_assets SET rights_status = 'owned', image_source = 'MLM Globe test fixture' WHERE created_at >= now();
   INSERT INTO public.editorial_settings (default_article_image_id, fallback_alt_en, fallback_alt_es)
   VALUES (pg_temp.id('img_fb'), 'MLM Globe newsroom illustration', 'Ilustración de la redacción de MLM Globe');
   INSERT INTO public.topics (id, name_en, name_es, slug_en, slug_es, active, is_public) VALUES
@@ -328,7 +339,8 @@ SELECT pg_temp.chk('P4 editorial', 'enhanced note rejects tier_d primary [negati
   UPDATE public.articles SET editorial_risk = 'enhanced', risk_reason = 'Material allegations' WHERE id = pg_temp.id('a_ed');
   PERFORM pg_temp.attach('a_ed', 's_trade', 'primary');
   INSERT INTO public.article_companies (article_id, company_id, response_required) VALUES (pg_temp.id('a_ed'), pg_temp.co('herbalife'), true);
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_ed'), pg_temp.co('herbalife'), 'no_response');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_ed'), pg_temp.co('herbalife'), 'requested', now() - interval '49 hours');
+  UPDATE public.article_responses SET response_status = 'no_response' WHERE article_id = pg_temp.id('a_ed') AND company_id = pg_temp.co('herbalife');
   PERFORM pg_temp.state('a_ed', 'pending_verification');
   PERFORM pg_temp.state('a_ed', 'in_review');
   PERFORM pg_temp.state('a_ed', 'published');
@@ -356,12 +368,14 @@ SELECT pg_temp.chk('P4 reply', '4-6. distributor response + contextual person (n
   INSERT INTO public.article_people (article_id, person_id, response_required) VALUES
     (pg_temp.id('a_enh'), pg_temp.id('p_dist'), true), (pg_temp.id('a_enh'), pg_temp.id('p_ctx'), false);
   INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.co('herbalife'), 'requested', now());
-  INSERT INTO public.article_responses (article_id, person_id, response_status) VALUES (pg_temp.id('a_enh'), pg_temp.id('p_dist'), 'no_response');
+  INSERT INTO public.article_responses (article_id, person_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.id('p_dist'), 'requested', now() - interval '49 hours');
+  UPDATE public.article_responses SET response_status = 'no_response' WHERE article_id = pg_temp.id('a_enh') AND person_id = pg_temp.id('p_dist');
+  UPDATE public.article_responses SET response_status = 'declined' WHERE article_id = pg_temp.id('a_enh') AND company_id = pg_temp.co('herbalife');
   PERFORM pg_temp.state('a_enh', 'published');
   PERFORM pg_temp.assert((SELECT state = 'published' AND featured_image_id IS NULL FROM public.articles WHERE id = pg_temp.id('a_enh')), 'published');
 $q$);
 SELECT pg_temp.chk('P4 reply', '7. response for an unlinked subject rejected [negative]', $q$
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_enh'), pg_temp.co('uvaco'), 'requested');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.co('uvaco'), 'requested', now());
 $q$, 'attached|foreign key');
 SELECT pg_temp.chk('P4 reply', '8a. marked subject cannot be removed [negative]', $q$
   DELETE FROM public.article_responses WHERE article_id = pg_temp.id('a_enh') AND person_id = pg_temp.id('p_dist');
@@ -372,7 +386,7 @@ SELECT pg_temp.chk('P4 reply', '8b. subject with a recorded response cannot be r
   DELETE FROM public.article_people WHERE article_id = pg_temp.id('a_enh') AND person_id = pg_temp.id('p_dist');
 $q$, 'foreign key|response');
 SELECT pg_temp.chk('P4 reply', '9. exactly one response per subject and article [negative]', $q$
-  INSERT INTO public.article_responses (article_id, person_id, response_status) VALUES (pg_temp.id('a_enh'), pg_temp.id('p_dist'), 'declined');
+  INSERT INTO public.article_responses (article_id, person_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.id('p_dist'), 'requested', now());
 $q$, 'uniq|duplicate');
 SELECT pg_temp.chk('P4 reply', '10. public views do not expose reply workflow', $q$
   PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM public.public_article_companies), 'subject visible');

@@ -33,7 +33,7 @@ export async function loadArticleBundle(id: string) {
   ]);
   return {
     article, sources: sources as unknown as { id: string; role: SourceRole; source_id: string; sources: Src }[],
-    companies, people, countries, topics, responses: responses as { id: string; company_id: string | null; person_id: string | null; response_status: ResponseStatus; requested_at: string | null; received_at: string | null; response_text: string | null }[],
+    companies, people, countries, topics, responses: responses as { id: string; company_id: string | null; person_id: string | null; response_status: ResponseStatus; requested_at: string | null; received_at: string | null; response_text: string | null; contact_method: string | null; contact_name: string | null; contact_address: string | null; wait_override_reason: string | null; wait_override_at: string | null }[],
     blockers: blockers ?? [], advisories: advisories ?? [], forcing: forcing ?? [], translations, corrections, signals: signals as { id: string; headline: string; requires_legal_review: boolean; status: string }[],
   };
 }
@@ -89,6 +89,7 @@ export function ArticlePanels({ id, role, bundle, form, imageMissing }: { id: st
       </Box>
       <WorkflowPanel id={id} role={role} a={a} blocked={bundle.blockers.length > 0} />
       <RiskPanel id={id} role={role} bundle={bundle} />
+      <VerificationPanel id={id} role={role} state={a.state} />
       <SourcesPanel id={id} role={role} bundle={bundle} title={form.title} />
       <SubjectsPanel id={id} role={role} bundle={bundle} />
       {["admin", "editor", "reviewer"].includes(role ?? "") && <SignalsPanel id={id} bundle={bundle} hasPrimary={!!primary} />}
@@ -126,6 +127,50 @@ function WorkflowPanel({ id, role, a, blocked }: { id: string; role: Role | null
         })}
       </div>
       {blocked && targets.some((t) => t === "published" || t === "scheduled") && <p className="mt-2 text-sm">Publish and Schedule are disabled until every blocking requirement is resolved.</p>}
+      <Err />
+    </Box>
+  );
+}
+
+const VERIFICATION_LABEL: Record<string, string> = {
+  none: "Not completed", completed: "Verification completed", failed: "Verification failed", invalidated: "Invalidated by a later change to headline, summary, body or main source",
+};
+
+/** Explicit sign-off. Only editors/admins can record it; the database enforces the same rule. */
+export function VerificationPanel({ id, role, state }: { id: string; role: Role | null; state: string }) {
+  const qc = useQueryClient();
+  const { run, busy, Err } = useRun(id);
+  const [notes, setNotes] = useState("");
+  const v = useQuery({
+    queryKey: ["verification", id],
+    queryFn: async () => ({
+      state: must(await supabase.rpc("article_verification_state" as never, { p_article: id } as never)) as unknown as string,
+      last: (await supabase.from("article_verifications" as never).select("outcome,notes,verified_at,verified_by,profiles:verified_by(full_name)").eq("article_id", id).order("verified_at", { ascending: false }).limit(1)).data?.[0] as
+        { outcome: string; notes: string; verified_at: string; profiles: { full_name: string | null } | null } | undefined,
+    }),
+  });
+  const can = role === "admin" || role === "editor";
+  const act = (fn: "complete_article_verification" | "fail_article_verification") => run(async () => {
+    await must(supabase.rpc(fn as never, (fn === "complete_article_verification" ? { p_article: id, p_notes: notes } : { p_article: id, p_reason: notes }) as never));
+    setNotes(""); qc.invalidateQueries({ queryKey: ["verification", id] });
+  });
+  return (
+    <Box title="Verification sign-off (internal)">
+      <p className="text-sm">Status: <strong>{VERIFICATION_LABEL[v.data?.state ?? "none"] ?? v.data?.state}</strong></p>
+      {v.data?.last && <p className="text-xs text-muted-foreground">Last outcome: {v.data.last.outcome} by {v.data.last.profiles?.full_name ?? "unknown"} on {new Date(v.data.last.verified_at).toLocaleString()} — {v.data.last.notes}</p>}
+      <p className="mt-1 text-xs text-muted-foreground">Passing through the verification stage is not enough; sensitive stories need this sign-off, recorded while the article is in pending verification.</p>
+      {can ? (
+        <div className="mt-2">
+          <label className="block text-sm">Verification notes / failure reason (min. 10 characters)
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="block w-full rounded border px-2" /></label>
+          <div className="mt-1 flex gap-2">
+            <button type="button" disabled={busy || state !== "pending_verification" || notes.trim().length < 10} className="rounded border px-3 py-1 disabled:opacity-50"
+              onClick={() => window.confirm("Record VERIFICATION COMPLETED under your name?") && act("complete_article_verification")}>Mark verification completed</button>
+            <button type="button" disabled={busy || !["pending_verification", "in_review"].includes(state) || notes.trim().length < 10} className="rounded border px-3 py-1 disabled:opacity-50"
+              onClick={() => window.confirm("Record verification FAILED and return the article to draft?") && act("fail_article_verification")}>Verification failed</button>
+          </div>
+        </div>
+      ) : <p className="mt-2 text-xs">Only an editor or admin can record the verification outcome.</p>}
       <Err />
     </Box>
   );
@@ -261,18 +306,65 @@ function SourcesPanel({ id, role, bundle, title }: { id: string; role: Role | nu
   );
 }
 
-function ResponseRow({ id, r, run, busy }: { id: string; r: Bundle["responses"][number]; run: ReturnType<typeof useRun>["run"]; busy: boolean }) {
-  const [s, setS] = useState({ status: r.response_status, req: r.requested_at?.slice(0, 16) ?? "", rec: r.received_at?.slice(0, 16) ?? "", text: r.response_text ?? "" });
+const CONTACT_METHODS = [["email", "Email"], ["contact_form", "Contact form"], ["phone", "Phone"], ["press_portal", "Press/media portal"], ["other", "Other"]] as const;
+const WAIT_HOURS = 48;
+
+/** Records a real, manually entered response request. Nothing is sent from here. */
+function RequestForm({ id, col, subjectId, run, busy }: { id: string; col: "company_id" | "person_id"; subjectId: string; run: ReturnType<typeof useRun>["run"]; busy: boolean }) {
+  const [f, setF] = useState({ at: "", method: "", name: "", address: "", notes: "" });
   return (
-    <div className="ml-4 mt-1 flex flex-wrap items-end gap-2 text-xs">
-      <label>Status <select value={s.status} onChange={(e) => setS({ ...s, status: e.target.value as ResponseStatus })} className="rounded border">{RESPONSE_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
-      <label>Requested <input type="datetime-local" value={s.req} onChange={(e) => setS({ ...s, req: e.target.value })} className="rounded border" /></label>
-      <label>Received <input type="datetime-local" value={s.rec} onChange={(e) => setS({ ...s, rec: e.target.value })} className="rounded border" /></label>
-      <label>Response text <input value={s.text} onChange={(e) => setS({ ...s, text: e.target.value })} className="rounded border" /></label>
-      <button type="button" disabled={busy} className="rounded border px-2" onClick={() => run(() => must(supabase.from("article_responses").update({
-        response_status: s.status, requested_at: s.req ? new Date(s.req).toISOString() : null, received_at: s.rec ? new Date(s.rec).toISOString() : null, response_text: s.text.trim() || null,
-      }).eq("id", r.id).eq("article_id", id)))}>Save response</button>
-      <button type="button" disabled={busy} className="underline" onClick={() => run(() => must(supabase.from("article_responses").delete().eq("id", r.id)))}>Delete response record</button>
+    <div className="ml-4 mt-1 rounded border p-2 text-xs">
+      <p className="font-semibold">Response status: not requested</p>
+      <p className="text-muted-foreground">Contact the company yourself, then record the request here. This does not send anything.</p>
+      <div className="mt-1 flex flex-wrap items-end gap-2">
+        <label>Requested at * <input type="datetime-local" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} className="rounded border" /></label>
+        <label>Contact method * <select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} className="rounded border"><option value="">—</option>{CONTACT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label>Contact name <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="rounded border" /></label>
+        <label>Address / handle <input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} className="rounded border" /></label>
+        <label>Internal notes <input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="rounded border" /></label>
+        <button type="button" disabled={busy || !f.at || !f.method} className="rounded border px-2 disabled:opacity-50" onClick={() => run(() => must(supabase.from("article_responses").insert({
+          article_id: id, [col]: subjectId, response_status: "requested", requested_at: new Date(f.at).toISOString(),
+          contact_method: f.method, contact_name: f.name.trim() || null, contact_address: f.address.trim() || null, internal_notes: f.notes.trim() || null,
+        } as never)))}>Record request</button>
+      </div>
+    </div>
+  );
+}
+
+function ResponseRow({ id, r, run, busy, role, enhanced }: { id: string; r: Bundle["responses"][number]; run: ReturnType<typeof useRun>["run"]; busy: boolean; role: Role | null; enhanced: boolean }) {
+  const [s, setS] = useState({ status: r.response_status, rec: r.received_at?.slice(0, 16) ?? "", text: r.response_text ?? "", reason: "" });
+  const reqAt = r.requested_at ? new Date(r.requested_at) : null;
+  const waitEnds = reqAt ? new Date(reqAt.getTime() + WAIT_HOURS * 3600_000) : null;
+  const waiting = enhanced && !!waitEnds && Date.now() < waitEnds.getTime();
+  const canOverride = role === "admin" || role === "editor";
+  const next: ResponseStatus[] = r.response_status === "requested" ? ["requested", "received", "declined", "no_response"]
+    : r.response_status === "received" ? ["received"] : [r.response_status, "received"];
+  const needsOverride = s.status === "no_response" && r.response_status !== "no_response" && waiting;
+  function save() {
+    if (needsOverride) {
+      if (!canOverride) return;
+      if (s.reason.trim().length < 15) return alert("Override reason must be at least 15 characters.");
+      if (!window.confirm(`Override the ${WAIT_HOURS}-hour waiting period and record "No response received"? This is logged with your name.`)) return;
+    }
+    return run(() => must(supabase.from("article_responses").update({
+      response_status: s.status, received_at: s.rec ? new Date(s.rec).toISOString() : null, response_text: s.text.trim() || null,
+      ...(needsOverride ? { wait_override_reason: s.reason.trim() } : {}),
+    } as never).eq("id", r.id).eq("article_id", id)));
+  }
+  return (
+    <div className="ml-4 mt-1 space-y-1 text-xs">
+      <p>Requested {reqAt?.toLocaleString() ?? "—"} via {r.contact_method ?? "—"}{r.contact_name ? ` · ${r.contact_name}` : ""}{r.contact_address ? ` · ${r.contact_address}` : ""}</p>
+      {waitEnds && enhanced && <p>Waiting period ends {waitEnds.toLocaleString()}{waiting ? " (still running)" : " (elapsed)"}</p>}
+      {r.wait_override_at && <p>Waiting period overridden {new Date(r.wait_override_at).toLocaleString()}: {r.wait_override_reason}</p>}
+      <div className="flex flex-wrap items-end gap-2">
+        <label>Status <select value={s.status} onChange={(e) => setS({ ...s, status: e.target.value as ResponseStatus })} className="rounded border">{next.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+        {(s.status === "received" || s.status === "declined") && <label>Received <input type="datetime-local" value={s.rec} onChange={(e) => setS({ ...s, rec: e.target.value })} className="rounded border" /></label>}
+        {s.status === "received" && <label>Response text <input value={s.text} onChange={(e) => setS({ ...s, text: e.target.value })} className="rounded border" /></label>}
+        {needsOverride && (canOverride
+          ? <label>Override reason * <input value={s.reason} onChange={(e) => setS({ ...s, reason: e.target.value })} className="rounded border" /></label>
+          : <span className="text-destructive">Only an editor or admin can record this before the waiting period ends.</span>)}
+        <button type="button" disabled={busy || (needsOverride && !canOverride)} className="rounded border px-2 disabled:opacity-50" onClick={save}>Save response</button>
+      </div>
     </div>
   );
 }
@@ -283,6 +375,7 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
   const clean = (s: string) => s.replace(/[,()%]/g, "");
   const noEntities = role === "commercial";
   const canMark = ["admin", "editor", "reviewer", "author"].includes(role ?? "");
+  const enhanced = bundle.article?.editorial_risk === "enhanced";
   const companies = useQuery({ queryKey: ["co-search", cq], enabled: cq.length >= 2 && !noEntities, queryFn: () => must(supabase.from("companies").select("id,legal_name,trade_name").or(`legal_name.ilike.%${clean(cq)}%,trade_name.ilike.%${clean(cq)}%`).limit(15)) });
   const people = useQuery({ queryKey: ["pe-search", pq], enabled: pq.length >= 2 && !noEntities, queryFn: () => must(supabase.from("people").select("id,full_name,person_type").ilike("full_name", `%${clean(pq)}%`).limit(15)) });
   const countries = useQuery({ queryKey: ["ref-countries"], queryFn: () => must(supabase.from("countries").select("id,name_en").order("name_en")) });
@@ -296,11 +389,8 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
   function mark(kind: "company" | "person", subjectId: string, on: boolean) {
     const tbl = kind === "company" ? "article_companies" : "article_people";
     const col = kind === "company" ? "company_id" : "person_id";
-    return run(async () => {
-      await must(supabase.from(tbl).update({ response_required: on }).eq("article_id", id).eq(col as never, subjectId));
-      if (on && !respFor(col, subjectId))
-        await must(supabase.from("article_responses").insert({ article_id: id, [col]: subjectId, response_status: "requested", requested_at: new Date().toISOString() } as never));
-    });
+    // Marking only flags the subject; a request is recorded separately once it has actually been made.
+    return run(() => must(supabase.from(tbl).update({ response_required: on }).eq("article_id", id).eq(col as never, subjectId)));
   }
 
   return (
@@ -315,11 +405,11 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
               <li key={c.company_id} className="border-b py-1">
                 {c.companies?.trade_name || c.companies?.legal_name}
                 {canMark && <label className="ml-3 text-xs"><input type="checkbox" checked={c.response_required} disabled={busy || (c.response_required && !!r)} onChange={(e) => mark("company", c.company_id, e.target.checked)} /> response required</label>}
-                {c.response_required && r && <span className="ml-2 text-xs">(delete the response record to unmark)</span>}
+                {c.response_required && r && <span className="ml-2 text-xs">(response workflow started)</span>}
                 <button type="button" className="ml-3 text-xs underline disabled:opacity-50" disabled={busy || c.response_required || !!r}
                   title={c.response_required || r ? "Clear the response workflow first" : undefined}
                   onClick={() => run(() => must(supabase.from("article_companies").delete().eq("article_id", id).eq("company_id", c.company_id)))}>Remove</button>
-                {r && <ResponseRow id={id} r={r} run={run} busy={busy} />}
+                {r ? <ResponseRow id={id} r={r} run={run} busy={busy} role={role} enhanced={enhanced} /> : c.response_required && canMark && <RequestForm id={id} col="company_id" subjectId={c.company_id} run={run} busy={busy} />}
               </li>
             );
           })}</ul>
@@ -341,7 +431,7 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
                 {!p.people?.is_public && eligible.data && !eligible.data[p.person_id] && (
                   <p className="text-xs">Hint: this person is not yet public. Publishing this article will make them eligible for a public profile.</p>
                 )}
-                {r && <ResponseRow id={id} r={r} run={run} busy={busy} />}
+                {r ? <ResponseRow id={id} r={r} run={run} busy={busy} role={role} enhanced={enhanced} /> : p.response_required && canMark && <RequestForm id={id} col="person_id" subjectId={p.person_id} run={run} busy={busy} />}
               </li>
             );
           })}</ul>

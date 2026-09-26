@@ -34,14 +34,14 @@ BEGIN
   BEGIN UPDATE public.article_responses SET response_status='received', received_at=now() WHERE article_id=art; fail := fail || ' received_without_text';
   EXCEPTION WHEN check_violation THEN pass := pass + 1; END;
   UPDATE public.article_responses SET response_status='received', received_at=now(), response_text='TEST ONLY' WHERE article_id=art;
-  UPDATE public.article_responses SET response_status='declined' WHERE article_id=art;
-  UPDATE public.article_responses SET response_status='no_response', response_text=NULL, received_at=NULL WHERE article_id=art;
-  pass := pass + 1;
+  -- 0023: a received response is final; it cannot be downgraded to declined/no_response
+  BEGIN UPDATE public.article_responses SET response_status='declined' WHERE article_id=art; fail := fail || ' received_downgraded';
+  EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
   -- no-response before any request
   DELETE FROM public.article_responses WHERE article_id = art;
   BEGIN
     INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (art, amway, 'no_response');
-    find := find || ' no_response_without_request_ALLOWED';
+    find := find || ' no_response_without_request_ALLOWED'; fail := fail || ' no_response_without_request';
     b := public.article_publication_blockers(art);
     IF NOT ('missing_response_record' = ANY(b)) THEN find := find || ' +satisfies_response_blocker'; END IF;
     DELETE FROM public.article_responses WHERE article_id = art;
@@ -59,17 +59,20 @@ BEGIN
   UPDATE public.articles SET featured_image_id = m1 WHERE id = art;
   b := public.article_publication_blockers(art);
   IF NOT ('no_fallback_image' = ANY(b)) THEN pass := pass + 1; ELSE fail := fail || ' attach'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM unnest(b) x WHERE x ILIKE '%right%') THEN find := find || ' unconfirmed_rights_image_SATISFIES_image_requirement'; END IF;
+  total := total + 1;  -- 0023: rights NOT confirmed never satisfies the image requirement
+  IF 'featured_image_rights_not_confirmed' = ANY(b) THEN pass := pass + 1; ELSE fail := fail || ' unconfirmed_rights_accepted'; END IF;
   UPDATE public.articles SET featured_image_id = m2 WHERE id = art;  -- replace
   b := public.article_publication_blockers(art);
   IF 'featured_image_alt_missing' = ANY(b) THEN pass := pass + 1; ELSE fail := fail || ' alt_required'; END IF;
   UPDATE public.articles SET featured_image_id = NULL WHERE id = art;  -- remove
   b := public.article_publication_blockers(art);
   IF 'no_fallback_image' = ANY(b) THEN pass := pass + 1; ELSE fail := fail || ' remove'; END IF;
+  RESET ROLE;  -- the activity log is admin-only; read it with the privileged runner
   SELECT count(*) INTO n FROM public.editorial_activity_log WHERE table_name='media_assets' AND actor_id=ed;
   IF n = 2 THEN pass := pass + 1; ELSE fail := fail || ' media_logged(' || n || ')'; END IF;
   SELECT count(*) INTO n FROM public.editorial_activity_log WHERE table_name='article_responses' AND actor_id=ed;
-  IF n >= 5 THEN pass := pass + 1; ELSE fail := fail || ' resp_logged(' || n || ')'; END IF;
+  IF n >= 2 THEN pass := pass + 1; ELSE fail := fail || ' resp_logged(' || n || ')'; END IF;
+  SET LOCAL ROLE authenticated;
 
   -- 13-17 verification stage + publication gate
   total := total + 5;
@@ -82,6 +85,8 @@ BEGIN
   UPDATE public.articles SET state='in_review' WHERE id = art;
   b := public.article_publication_blockers(art);
   IF NOT ('enhanced_requires_pending_verification' = ANY(b)) THEN pass := pass + 1; ELSE fail := fail || ' verif_stage'; END IF;
+  total := total + 1;  -- 0023: passing through the stage is not a sign-off
+  IF 'verification_not_completed' = ANY(b) THEN pass := pass + 1; ELSE fail := fail || ' stage_counts_as_signoff'; END IF;
   IF 'unresolved_verification_notes' = ANY(b) AND 'no_fallback_image' = ANY(b) AND 'missing_response_record' = ANY(b) THEN pass := pass + 1; ELSE fail := fail || ' blockers:' || b::text; END IF;
   BEGIN UPDATE public.articles SET state='scheduled', scheduled_for = now() + interval '1 day' WHERE id = art; fail := fail || ' SCHEDULED';
   EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
