@@ -89,6 +89,7 @@ export function ArticlePanels({ id, role, bundle, form, imageMissing }: { id: st
       </Box>
       <WorkflowPanel id={id} role={role} a={a} blocked={bundle.blockers.length > 0} />
       <RiskPanel id={id} role={role} bundle={bundle} />
+      <VerificationPanel id={id} role={role} state={a.state} />
       <SourcesPanel id={id} role={role} bundle={bundle} title={form.title} />
       <SubjectsPanel id={id} role={role} bundle={bundle} />
       {["admin", "editor", "reviewer"].includes(role ?? "") && <SignalsPanel id={id} bundle={bundle} hasPrimary={!!primary} />}
@@ -126,6 +127,50 @@ function WorkflowPanel({ id, role, a, blocked }: { id: string; role: Role | null
         })}
       </div>
       {blocked && targets.some((t) => t === "published" || t === "scheduled") && <p className="mt-2 text-sm">Publish and Schedule are disabled until every blocking requirement is resolved.</p>}
+      <Err />
+    </Box>
+  );
+}
+
+const VERIFICATION_LABEL: Record<string, string> = {
+  none: "Not completed", completed: "Verification completed", failed: "Verification failed", invalidated: "Invalidated by a later change to headline, summary, body or main source",
+};
+
+/** Explicit sign-off. Only editors/admins can record it; the database enforces the same rule. */
+export function VerificationPanel({ id, role, state }: { id: string; role: Role | null; state: string }) {
+  const qc = useQueryClient();
+  const { run, busy, Err } = useRun(id);
+  const [notes, setNotes] = useState("");
+  const v = useQuery({
+    queryKey: ["verification", id],
+    queryFn: async () => ({
+      state: must(await supabase.rpc("article_verification_state" as never, { p_article: id } as never)) as unknown as string,
+      last: (await supabase.from("article_verifications" as never).select("outcome,notes,verified_at,verified_by,profiles:verified_by(full_name)").eq("article_id", id).order("verified_at", { ascending: false }).limit(1)).data?.[0] as
+        { outcome: string; notes: string; verified_at: string; profiles: { full_name: string | null } | null } | undefined,
+    }),
+  });
+  const can = role === "admin" || role === "editor";
+  const act = (fn: "complete_article_verification" | "fail_article_verification") => run(async () => {
+    await must(supabase.rpc(fn as never, (fn === "complete_article_verification" ? { p_article: id, p_notes: notes } : { p_article: id, p_reason: notes }) as never));
+    setNotes(""); qc.invalidateQueries({ queryKey: ["verification", id] });
+  });
+  return (
+    <Box title="Verification sign-off (internal)">
+      <p className="text-sm">Status: <strong>{VERIFICATION_LABEL[v.data?.state ?? "none"] ?? v.data?.state}</strong></p>
+      {v.data?.last && <p className="text-xs text-muted-foreground">Last outcome: {v.data.last.outcome} by {v.data.last.profiles?.full_name ?? "unknown"} on {new Date(v.data.last.verified_at).toLocaleString()} — {v.data.last.notes}</p>}
+      <p className="mt-1 text-xs text-muted-foreground">Passing through the verification stage is not enough; sensitive stories need this sign-off, recorded while the article is in pending verification.</p>
+      {can ? (
+        <div className="mt-2">
+          <label className="block text-sm">Verification notes / failure reason (min. 10 characters)
+            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="block w-full rounded border px-2" /></label>
+          <div className="mt-1 flex gap-2">
+            <button type="button" disabled={busy || state !== "pending_verification" || notes.trim().length < 10} className="rounded border px-3 py-1 disabled:opacity-50"
+              onClick={() => window.confirm("Record VERIFICATION COMPLETED under your name?") && act("complete_article_verification")}>Mark verification completed</button>
+            <button type="button" disabled={busy || !["pending_verification", "in_review"].includes(state) || notes.trim().length < 10} className="rounded border px-3 py-1 disabled:opacity-50"
+              onClick={() => window.confirm("Record verification FAILED and return the article to draft?") && act("fail_article_verification")}>Verification failed</button>
+          </div>
+        </div>
+      ) : <p className="mt-2 text-xs">Only an editor or admin can record the verification outcome.</p>}
       <Err />
     </Box>
   );
