@@ -227,7 +227,7 @@ export function verificationCoverage(questions: string[], records: EvidenceRecor
     if (!t) return { question, topic: "unclassified", status: "not_in_evidence", note: "No deterministic topic rule matched; needs editor judgement.", snippets: [] };
     if (t.needsResponse) return { question, topic: t.topic, status: "needs_company_response", note: "Only the company can answer this; record a response request.", snippets: [] };
     const snippets: Coverage["snippets"] = [];
-    for (const r of ev) for (const re of t.e) { const m = (r.body_text ?? "").replace(/\s+/g, " ").match(re); if (m && snippets.length < 3 && !snippets.some((s) => s.text === m[0])) snippets.push({ url: r.canonical_url, text: m[0].trim().slice(0, 300) }); }
+    for (const r of ev) { let per = 0; const flat = (r.body_text ?? "").replace(/\s+/g, " "); for (const re of t.e) { const m = flat.match(re); if (m && per < 2 && snippets.length < 4 && !snippets.some((s) => s.text === m[0].trim().slice(0, 300))) { snippets.push({ url: r.canonical_url, text: m[0].trim().slice(0, 300) }); per++; } } }
     if (!snippets.length) return { question, topic: t.topic, status: "not_in_evidence", note: "Not found in the stored evidence.", snippets };
     if (t.topic === "procedural_status" && ev.some((r) => COURT_ENTERED.test(r.body_text ?? ""))) return { question, topic: t.topic, status: "evidence_found", note: "A dated court entry appears in the stored documents.", snippets };
     return { question, topic: t.topic, status: t.partialNote ? "partial" : "evidence_found", note: t.partialNote ?? "Supporting passages found in official evidence.", snippets };
