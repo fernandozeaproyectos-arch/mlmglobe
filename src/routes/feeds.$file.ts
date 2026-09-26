@@ -12,8 +12,8 @@ export const Route = createFileRoute("/feeds/$file")({
         const m = /^(en|es)\.xml$/.exec(params.file);
         if (!m) return new Response("Not found", { status: 404 });
         const lang = m[1] as Lang;
-        const { publicDb } = await import("@/lib/public/db.server");
-        const origin = new URL(request.url).origin;
+        const { publicDb, siteOrigin } = await import("@/lib/public/db.server");
+        const origin = await siteOrigin();
         const { data } = await publicDb().from("public_editorial_articles")
           .select("slug,title,dek,published_at,author_name").eq("article_language", lang)
           .order("published_at", { ascending: false }).limit(50);
