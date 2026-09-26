@@ -360,11 +360,11 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
               <li key={c.company_id} className="border-b py-1">
                 {c.companies?.trade_name || c.companies?.legal_name}
                 {canMark && <label className="ml-3 text-xs"><input type="checkbox" checked={c.response_required} disabled={busy || (c.response_required && !!r)} onChange={(e) => mark("company", c.company_id, e.target.checked)} /> response required</label>}
-                {c.response_required && r && <span className="ml-2 text-xs">(delete the response record to unmark)</span>}
+                {c.response_required && r && <span className="ml-2 text-xs">(response workflow started)</span>}
                 <button type="button" className="ml-3 text-xs underline disabled:opacity-50" disabled={busy || c.response_required || !!r}
                   title={c.response_required || r ? "Clear the response workflow first" : undefined}
                   onClick={() => run(() => must(supabase.from("article_companies").delete().eq("article_id", id).eq("company_id", c.company_id)))}>Remove</button>
-                {r && <ResponseRow id={id} r={r} run={run} busy={busy} />}
+                {r ? <ResponseRow id={id} r={r} run={run} busy={busy} role={role} enhanced={enhanced} /> : p.response_required && canMark && <RequestForm id={id} col="person_id" subjectId={p.person_id} run={run} busy={busy} />}
               </li>
             );
           })}</ul>
