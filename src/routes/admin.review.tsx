@@ -8,6 +8,9 @@ import { Empty, ErrorState, Loading } from "@/components/admin/states";
 import { dbMessage, must, sanitizeBody, type ArticleState } from "@/lib/articles";
 import type { Role } from "@/lib/admin-access";
 import { unsupportedClaims } from "@/lib/engine/grounding";
+import { useServerFn } from "@tanstack/react-start";
+import { retrieveSourceEvidence } from "@/lib/engine/engine.functions";
+import { SENSITIVE_KINDS, evidenceReadiness, verificationCoverage, verifyItems, type EvidenceRecord } from "@/lib/engine/evidence";
 
 const BLOCKER_TEXT: Record<string, string> = {
   unresolved_verification_notes: 'The "To verify before publication" list is still in the text. Resolve each item, then remove the list in the full editor.',
@@ -66,26 +69,27 @@ function Detail({ id, role }: { id: string; role: Role }) {
   const q = useQuery({
     queryKey: ["review", id],
     queryFn: async () => {
-      const art = await must(supabase.from("articles").select("id,title,slug,dek,body_html,state,article_language,seo_title,seo_description,authors(display_name)").eq("id", id).single());
-      const sig = await must(supabase.from("watch_signals").select("id,headline,url,observed_at,summary,source_excerpt,relevance_score,relevance_label,relevance_explanation,entity_suggestions,ingest_channel,watchlist_items(label,tier)").eq("article_id", id).maybeSingle());
+      const art = await must(supabase.from("articles").select("id,title,slug,dek,body_html,state,created_at,article_language,seo_title,seo_description,authors(display_name)").eq("id", id).single());
+      const sig = await must(supabase.from("watch_signals").select("id,headline,url,observed_at,summary,source_excerpt,relevance_score,relevance_label,relevance_explanation,entity_suggestions,ingest_channel,requires_legal_review,draft_generated_at,watchlist_items(label,tier,kind)").eq("article_id", id).maybeSingle());
       const ev = sig ? await must(supabase.from("signal_evidence").select("id,url,headline,observed_at,watchlist_items(label)").eq("signal_id", sig.id)) : [];
+      const pkg = sig ? ((await must(supabase.from("source_evidence" as never).select("id,evidence_kind,authority,url,canonical_url,title,publisher,published_at,source_updated_at,source_type,tier,content_format,body_text,char_count,quotes,extraction_status,extraction_error,retrieved_at,content_hash").eq("signal_id", sig.id).order("created_at"))) as unknown as Evidence[]) : [];
       const src = await must(supabase.from("article_sources").select("role,sources(url,publication_name,tier)").eq("article_id", id));
       const cos = await must(supabase.from("article_companies").select("company_id,response_required,companies(legal_name,trade_name)").eq("article_id", id));
       const resp = await must(supabase.from("article_responses").select("company_id,person_id,response_status,requested_at,received_at").eq("article_id", id));
       const meta = await must(supabase.from("articles").select("editorial_risk,risk_reason,featured_image_id,media_assets(credit,rights_basis)").eq("id", id).single());
       const { data: blockers } = await supabase.rpc("article_publication_blockers", { p_article_id: id });
-      return { art, sig, ev, src, cos, resp, meta, blockers: (blockers ?? []) as string[] };
+      return { art, sig, ev, pkg, src, cos, resp, meta, blockers: (blockers ?? []) as string[] };
     },
   });
   const [seoT, setSeoT] = useState(""); const [seoD, setSeoD] = useState("");
   useEffect(() => { if (q.data) { setSeoT(q.data.art.seo_title ?? ""); setSeoD(q.data.art.seo_description ?? ""); } }, [q.data]);
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorState error={q.error} />;
-  const { art, sig, ev, src, cos, resp, meta, blockers } = q.data;
+  const { art, sig, ev, pkg, src, cos, resp, meta, blockers } = q.data;
   const recheck = sig ? unsupportedClaims(`${art.title} ${art.dek ?? ""}`, `${sig.headline} ${sig.source_excerpt ?? sig.summary ?? ""} ${(sig.watchlist_items as unknown as { label: string } | null)?.label ?? ""}`) : [];
   const img = meta.media_assets as unknown as { credit: string | null; rights_basis: string | null } | null;
   const ent = (sig?.entity_suggestions ?? {}) as Ent;
-  const w = sig?.watchlist_items as unknown as { label: string; tier: string } | null;
+  const w = sig?.watchlist_items as unknown as { label: string; tier: string; kind: string } | null;
   const canDecide = roleIn(role, ["admin", "editor"]);
   const move = async (to: ArticleState, label: string) => {
     setMsg(null);
@@ -113,9 +117,9 @@ function Detail({ id, role }: { id: string; role: Role }) {
             <p>Companies: {ent.companies?.length ? ent.companies.map((c) => `${c.name} (${c.why})`).join(", ") : "none suggested"}</p>
             <p>Countries/markets: {ent.countries?.length ? ent.countries.map((c) => `${c.name} (${c.iso})`).join(", ") : "none suggested"}</p>
             <p>People: none suggested (people are matched by editors).</p>
-            <h3 className="font-semibold">Saved source text</h3>
-            <p className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{sig.source_excerpt ?? sig.summary ?? "—"}</p>
-            <h3 className="font-semibold">Evidence ({ev.length})</h3>
+            <h3 className="font-semibold">Discovery excerpt (feed — discovery only)</h3>
+            <p className="max-h-60 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 text-xs">{sig.source_excerpt ?? sig.summary ?? "—"}</p>
+            <h3 className="font-semibold">Detection evidence links ({ev.length})</h3>
             <ul className="list-disc pl-5 text-xs">{ev.map((e) => <li key={e.id}><a className="underline break-all" href={e.url} target="_blank" rel="noreferrer noopener">{e.headline ?? e.url}</a> — {(e.watchlist_items as { label: string } | null)?.label}</li>)}</ul>
           </>}
           <h3 className="font-semibold">Attached article sources</h3>
@@ -136,6 +140,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
           <p className="text-xs">New AI drafts are generated manually from Signals (choose the detection, an active author and the language, then click Generate).</p>
         </section>
       </div>
+      {sig && <EvidencePanel signalId={sig.id} pkg={pkg} role={role} sensitive={SENSITIVE_KINDS.has(w?.kind ?? "") || !!sig.requires_legal_review} draftAt={sig.draft_generated_at ?? art.created_at} body={art.body_html ?? ""} excerpt={sig.source_excerpt ?? sig.summary ?? ""} url={sig.url ?? ""} />}
       <section aria-label="Publication readiness" className="space-y-2 rounded border p-3 text-sm">
         <h2 className="font-semibold">Publication readiness</h2>
         <p>Linked companies: {cos.length ? cos.map((c) => { const co = c.companies as unknown as { legal_name: string; trade_name: string | null }; return `${co.trade_name ?? co.legal_name}${c.response_required ? " (response required)" : ""}`; }).join(", ") : "none"}{ent.companies?.length ? ` · detection match: ${ent.companies.map((c) => `${c.name} by ${c.why}`).join(", ")}` : ""}</p>
@@ -154,5 +159,52 @@ function Detail({ id, role }: { id: string; role: Role }) {
         </div>
       )}
     </div>
+  );
+}
+
+type Evidence = EvidenceRecord & { id: string; publisher: string | null; published_at: string | null; source_updated_at: string | null; source_type: string | null; tier: string | null; char_count: number; quotes: string[]; extraction_error: string | null; retrieved_at: string };
+const KIND_LABEL: Record<string, string> = { discovery_excerpt: "DISCOVERY EXCERPT", full_source: "FULL SOURCE EVIDENCE", related_document: "RELATED OFFICIAL DOCUMENT" };
+const COVER_LABEL: Record<string, string> = { evidence_found: "Supporting evidence found", partial: "Partly answered", not_in_evidence: "Not in stored evidence", needs_company_response: "Needs company response", not_a_question: "Grounding note" };
+
+function EvidencePanel({ signalId, pkg, role, sensitive, draftAt, body, excerpt, url }: { signalId: string; pkg: Evidence[]; role: Role; sensitive: boolean; draftAt: string; body: string; excerpt: string; url: string }) {
+  const qc = useQueryClient();
+  const retrieve = useServerFn(retrieveSourceEvidence);
+  const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
+  const records: EvidenceRecord[] = pkg.some((r) => r.evidence_kind === "discovery_excerpt") || !excerpt ? pkg : [...pkg, { evidence_kind: "discovery_excerpt", authority: "discovery_only", url, canonical_url: url, title: null, extraction_status: "ok", body_text: excerpt, content_format: "feed" }];
+  const ready = evidenceReadiness(records, sensitive);
+  const newer = pkg.filter((r) => r.evidence_kind !== "discovery_excerpt" && Date.parse(r.retrieved_at) > Date.parse(draftAt));
+  const coverage = verificationCoverage(verifyItems(body), pkg);
+  const run = async () => {
+    setBusy(true); setNote(null);
+    try { const r = await retrieve({ data: { signalId } }); setNote(r.skipped ?? `Evidence retrieval finished: ${r.created} new record(s), ${r.duplicates} duplicate(s) skipped. No AI was used and the draft was not changed.`); }
+    catch (e) { setNote((e as Error).message); }
+    finally { setBusy(false); qc.invalidateQueries({ queryKey: ["review"] }); }
+  };
+  return (
+    <section aria-label="Evidence package" className="space-y-3 rounded border p-3 text-sm">
+      <h2 className="font-semibold">Evidence package ({pkg.length} record{pkg.length === 1 ? "" : "s"})</h2>
+      {newer.length > 0 && <p role="note" className="rounded border border-primary p-2 font-medium">New evidence available — current draft has not been regenerated.</p>}
+      <div className="rounded bg-muted p-2 text-xs">
+        <p><strong>Evidence readiness:</strong> {ready.level === "deep" ? "sufficient for a deep/complex regulatory story" : ready.level === "standard" ? "sufficient for a standard news article" : ready.level === "brief" ? "sufficient for a brief only" : "insufficient"} · primary text {ready.primaryChars.toLocaleString()} characters · supporting official documents {ready.supportingDocs} · fact-bearing sentences {ready.substantiveFacts} · full source: {ready.fullSourceStatus.replace(/_/g, " ")}{sensitive ? " · sensitive story" : ""}</p>
+        {ready.warnings.map((x) => <p key={x} className="text-destructive">{x}</p>)}
+        <p>Generation is always manual. New evidence never starts an AI generation by itself. {ready.generateAllowed ? "A future draft may be generated from this package." : "Generate is blocked until the evidence is sufficient."}</p>
+        <p>Regenerate using updated evidence: not available from this screen. Any regeneration will require an explicit editor confirmation and uses one AI generation (credits).</p>
+      </div>
+      {roleIn(role, ["admin", "editor"]) && <button type="button" className="rounded border px-3 py-1" disabled={busy} onClick={run}>{busy ? "Retrieving official source…" : "Retrieve full source evidence (no AI)"}</button>}
+      {note && <p role="status" className="text-xs">{note}</p>}
+      <ul className="space-y-2">{pkg.map((r) => (
+        <li key={r.id} className="rounded border p-2 text-xs">
+          <p className="font-semibold">{KIND_LABEL[r.evidence_kind]} · {r.authority.replace("_", " ")} · {r.extraction_status.replace(/_/g, " ")}{r.extraction_error ? ` — ${r.extraction_error}` : ""}</p>
+          <p>{r.title ?? "—"} · {r.publisher ?? "—"} · {r.source_type ?? "—"} / {r.tier ?? "—"} · {r.content_format}</p>
+          <p>URL: <a className="underline break-all" href={r.canonical_url} target="_blank" rel="noreferrer noopener">{r.canonical_url}</a></p>
+          <p>Published: {r.published_at ? new Date(r.published_at).toLocaleString() : "—"}{r.source_updated_at ? ` · updated ${new Date(r.source_updated_at).toLocaleString()}` : ""} · retrieved {new Date(r.retrieved_at).toLocaleString()} · {r.char_count.toLocaleString()} characters</p>
+          {r.body_text && <details><summary className="cursor-pointer underline">Show stored text</summary><p className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted p-2">{r.body_text}</p></details>}
+        </li>))}</ul>
+      {coverage.length > 0 && <>
+        <h3 className="font-semibold">"To verify" items vs. stored evidence (draft not changed)</h3>
+        <ul className="space-y-1 text-xs">{coverage.map((c) => <li key={c.question} className="rounded border p-2"><p><strong>{COVER_LABEL[c.status]}</strong> — {c.question}</p><p>{c.note}</p>{c.snippets.map((sn, i) => <p key={i} className="italic">“{sn.text}” <span className="not-italic">({sn.url})</span></p>)}</li>)}</ul>
+        <p className="text-xs">These are deterministic keyword matches for the editor. The editor decides whether to change or regenerate the draft.</p>
+      </>}
+    </section>
   );
 }

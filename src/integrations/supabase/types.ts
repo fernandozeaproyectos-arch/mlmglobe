@@ -2718,6 +2718,112 @@ export type Database = {
           },
         ]
       }
+      source_evidence: {
+        Row: {
+          authority: Database["public"]["Enums"]["evidence_authority"]
+          body_text: string | null
+          canonical_url: string
+          char_count: number | null
+          content_format: string
+          content_hash: string | null
+          created_at: string
+          evidence_kind: Database["public"]["Enums"]["evidence_kind"]
+          extraction_error: string | null
+          extraction_status: Database["public"]["Enums"]["extraction_status"]
+          headings: Json
+          id: string
+          links: Json
+          parent_evidence_id: string | null
+          published_at: string | null
+          publisher: string | null
+          quotes: Json
+          retrieved_at: string
+          signal_id: string
+          source_type: Database["public"]["Enums"]["source_type"] | null
+          source_updated_at: string | null
+          tier: Database["public"]["Enums"]["source_tier"] | null
+          title: string | null
+          url: string
+          watchlist_item_id: string | null
+        }
+        Insert: {
+          authority: Database["public"]["Enums"]["evidence_authority"]
+          body_text?: string | null
+          canonical_url: string
+          char_count?: number | null
+          content_format?: string
+          content_hash?: string | null
+          created_at?: string
+          evidence_kind: Database["public"]["Enums"]["evidence_kind"]
+          extraction_error?: string | null
+          extraction_status: Database["public"]["Enums"]["extraction_status"]
+          headings?: Json
+          id?: string
+          links?: Json
+          parent_evidence_id?: string | null
+          published_at?: string | null
+          publisher?: string | null
+          quotes?: Json
+          retrieved_at?: string
+          signal_id: string
+          source_type?: Database["public"]["Enums"]["source_type"] | null
+          source_updated_at?: string | null
+          tier?: Database["public"]["Enums"]["source_tier"] | null
+          title?: string | null
+          url: string
+          watchlist_item_id?: string | null
+        }
+        Update: {
+          authority?: Database["public"]["Enums"]["evidence_authority"]
+          body_text?: string | null
+          canonical_url?: string
+          char_count?: number | null
+          content_format?: string
+          content_hash?: string | null
+          created_at?: string
+          evidence_kind?: Database["public"]["Enums"]["evidence_kind"]
+          extraction_error?: string | null
+          extraction_status?: Database["public"]["Enums"]["extraction_status"]
+          headings?: Json
+          id?: string
+          links?: Json
+          parent_evidence_id?: string | null
+          published_at?: string | null
+          publisher?: string | null
+          quotes?: Json
+          retrieved_at?: string
+          signal_id?: string
+          source_type?: Database["public"]["Enums"]["source_type"] | null
+          source_updated_at?: string | null
+          tier?: Database["public"]["Enums"]["source_tier"] | null
+          title?: string | null
+          url?: string
+          watchlist_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_evidence_parent_evidence_id_fkey"
+            columns: ["parent_evidence_id"]
+            isOneToOne: false
+            referencedRelation: "source_evidence"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_evidence_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "watch_signals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_evidence_watchlist_item_id_fkey"
+            columns: ["watchlist_item_id"]
+            isOneToOne: false
+            referencedRelation: "watchlist_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sources: {
         Row: {
           archive_url: string | null
@@ -4179,10 +4285,24 @@ export type Database = {
         | "asia_pacific"
         | "legal_compliance"
       editorial_risk: "routine" | "enhanced"
+      evidence_authority: "primary" | "secondary" | "discovery_only"
+      evidence_kind: "discovery_excerpt" | "full_source" | "related_document"
       evidence_policy:
         | "official_company"
         | "authoritative_external"
         | "official_or_authoritative"
+      extraction_status:
+        | "ok"
+        | "partial"
+        | "robots_blocked"
+        | "login_required"
+        | "paywalled"
+        | "anti_bot"
+        | "network_error"
+        | "unsupported_format"
+        | "parse_failed"
+        | "too_large"
+        | "not_attempted"
       figure_basis: "audited" | "company_reported" | "editorially_estimated"
       inquiry_status: "new" | "in_progress" | "closed" | "spam"
       institutional_page_key:
@@ -4446,10 +4566,25 @@ export const Constants = {
         "legal_compliance",
       ],
       editorial_risk: ["routine", "enhanced"],
+      evidence_authority: ["primary", "secondary", "discovery_only"],
+      evidence_kind: ["discovery_excerpt", "full_source", "related_document"],
       evidence_policy: [
         "official_company",
         "authoritative_external",
         "official_or_authoritative",
+      ],
+      extraction_status: [
+        "ok",
+        "partial",
+        "robots_blocked",
+        "login_required",
+        "paywalled",
+        "anti_bot",
+        "network_error",
+        "unsupported_format",
+        "parse_failed",
+        "too_large",
+        "not_attempted",
       ],
       figure_basis: ["audited", "company_reported", "editorially_estimated"],
       inquiry_status: ["new", "in_progress", "closed", "spam"],

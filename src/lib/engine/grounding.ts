@@ -7,8 +7,8 @@ export const SYSTEM_PROMPT = `You are an editor at MLM Globe, a direct-selling t
 Hard rules: never invent quotations, statements, statistics, names, job titles, dates, events or facts. Never claim verification happened. Attribute claims to the source ("according to ..."). If information is missing or uncertain, leave it out of the body and list it under "open_questions". No speculation presented as fact. Do not copy the source headline.
 Reply with a single JSON object only: {"title":string,"dek":string,"body_paragraphs":string[],"seo_title":string,"seo_description":string,"open_questions":string[]}. Title under 110 chars, SEO title under 60, SEO description under 155, 3–7 paragraphs.`;
 
-export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string }) {
-  return `Language: ${p.language === "es" ? "Spanish" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\nSource text (the ONLY allowed facts):\n${p.text.slice(0, 6000)}`;
+export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string; maxChars?: number }) {
+  return `Language: ${p.language === "es" ? "Spanish" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\nSource text (the ONLY allowed facts):\n${p.text.slice(0, p.maxChars ?? 6000)}`;
 }
 
 const norm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\u2018\u2019\u201c\u201d"']/g, "").replace(/\s+/g, " ");
