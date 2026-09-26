@@ -8,7 +8,7 @@ const PAGE = `<html><head><title>T | FTC</title><link rel="canonical" href="http
 <article about="/news/p1" class="teaser"><h1>Header</h1></article>
 <article about="/news/p1"><div class="field field--name-body"><p>Acme Corp. will pay $10 million to resolve allegations, the complaint alleges that Acme misled buyers about earnings in 2025 and 2026.</p>
 <h2>Order terms</h2><p>“Acme misled people with false earnings claims for years,” said Jane Roe, Director. The proposed order requires Acme to stop.</p>
-<ul><li>Sellers will be required to resell 70% of products.</li></ul><p>${"Filler sentence about the case and its background. ".repeat(20)}</p>
+<ul><li>Sellers will be required to resell 70% of products.</li></ul><p>${"Filler sentence about the case and its background. ".repeat(30)}</p>
 <p>See the <a href="/system/files/pdf/Acme-Complaint.pdf">complaint</a>, the <a href="/legal-library/browse/cases-proceedings/acme">case page</a>, <a href="/system/files/pdf/Acme-Order.pdf">order</a>, <a href="/system/files/pdf/Acme-Exhibit.pdf">exhibit</a>, <a href="https://evil.example.com/case/acme.pdf">mirror</a>, <a href="/legal-library/browse">browse</a> and <a href="mailto:x@ftc.gov">mail</a>.</p></div></article>
 <footer>Footer text</footer></body></html>`;
 const U = "https://www.ftc.gov/news/p1";
