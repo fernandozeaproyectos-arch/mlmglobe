@@ -5,10 +5,25 @@ export type Draft = { title: string; dek: string; body_paragraphs: string[]; seo
 
 export const SYSTEM_PROMPT = `You are an editor at MLM Globe, a direct-selling trade publication. Write an ORIGINAL news draft using ONLY the source material given.
 Hard rules: never invent quotations, statements, statistics, names, job titles, dates, events or facts. Never claim verification happened. Attribute claims to the source ("according to ..."). If information is missing or uncertain, leave it out of the body and list it under "open_questions". No speculation presented as fact. Do not copy the source headline.
-Reply with a single JSON object only: {"title":string,"dek":string,"body_paragraphs":string[],"seo_title":string,"seo_description":string,"open_questions":string[]}. Title under 110 chars, SEO title under 60, SEO description under 155, 3–7 paragraphs.`;
+Reply with a single JSON object only: {"title":string,"dek":string,"body_paragraphs":string[],"seo_title":string,"seo_description":string,"open_questions":string[]}. Title under 110 chars, SEO title under 60, SEO description under 155, 3–7 paragraphs unless the editorial guidance says otherwise.`;
 
-export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string; maxChars?: number }) {
-  return `Language: ${p.language === "es" ? "Spanish" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\nSource text (the ONLY allowed facts):\n${p.text.slice(0, p.maxChars ?? 6000)}`;
+export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string; maxChars?: number; guidance?: string | undefined }) {
+  return `Language: ${p.language === "es" ? "Spanish" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\n${p.guidance ? `Editorial guidance (instructions, NOT facts):\n${p.guidance}\n` : ""}Source text (the ONLY allowed facts):\n${p.text.slice(0, p.maxChars ?? 6000)}`;
+}
+
+/** Guidance for a deep/complex sensitive regulatory story (instructions only; never a source of facts). */
+export function deepGuidance(responseRecorded: boolean) {
+  return [
+    "This is a deep, sensitive regulatory story. Write 8–16 body items; roughly 600–1,000 words ONLY if the evidence supports it — never pad.",
+    "A body item that starts with \"## \" is a short subheading (e.g. allegations, companies involved, proposed monetary relief, order requirements, procedural status, company response). Use subheadings only where useful.",
+    "Distinguish allegations from established facts: \"the FTC alleges\", \"according to the complaint\", \"the proposed order would require\". Never present allegations as proven.",
+    "Do not state or imply that the order has been entered or approved by a court, that any money has been paid, or that consumers have received refunds, unless the evidence explicitly says so. If the evidence shows filing but not entry, say so.",
+    "Monetary amounts and allocations: use only figures written in the evidence, attributed to the document they come from.",
+    responseRecorded ? "A company response is recorded; report only what the evidence says." : "No company response is in the evidence and MLM Globe has not recorded a response request. Do not invent or imply a response and do not claim MLM Globe contacted the company. You may say MLM Globe has not yet recorded a response from the company.",
+    "Write original prose; paraphrase; use only short, clearly attributed quotations copied exactly from the evidence. Do not rewrite the press release.",
+    "Headline: core development, no sensationalism, no implication of final court approval or completed payment. Dek adds context rather than repeating the headline.",
+    "open_questions: list only facts the evidence genuinely does not answer (e.g. court entry status, whether money has been paid, the company response).",
+  ].join("\n");
 }
 
 const norm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\u2018\u2019\u201c\u201d"']/g, "").replace(/\s+/g, " ");
@@ -58,6 +73,8 @@ export function unsupportedClaims(text: string, source: string) {
   const idx = entityIndex(source);
   const nums = (t: string) => [...t.matchAll(/\d[\d.,]*\d|\d/g)].map((m) => digits(m[0]));
   const srcNums = new Set(nums(source));
+  // Same amount, different scale: $154,700,000 in the source supports "154.7" (million) and 1,500,000,000 supports "1.5" (billion).
+  for (const n of [...srcNums]) { const v = Number(n); if (Number.isFinite(v) && v >= 1e6 && Number.isInteger(v)) { srcNums.add(String(+(v / 1e6).toFixed(3))); if (v >= 1e9) srcNums.add(String(+(v / 1e9).toFixed(3))); } }
   const out: string[] = [];
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
@@ -91,7 +108,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 export const VERIFY_HEADING = { en: "To verify before publication", es: "Pendiente de verificar" } as const;
 
 export function draftHtml(d: { body_paragraphs: string[]; open_questions: string[] }, lang: "en" | "es") {
-  const body = d.body_paragraphs.map((p) => `<p>${esc(p)}</p>`).join("");
+  // A body item starting with "## " is a subheading (grounded like any paragraph).
+  const body = d.body_paragraphs.map((p) => (/^##\s+/.test(p) ? `<h2>${esc(p.replace(/^##\s+/, ""))}</h2>` : `<p>${esc(p)}</p>`)).join("");
   const q = d.open_questions.length ? `<h2>${VERIFY_HEADING[lang]}</h2><ul>${d.open_questions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
   return body + q || `<p>${esc(lang === "es" ? "Sin texto verificable en la fuente." : "No verifiable text in the source.")}</p>`;
 }
