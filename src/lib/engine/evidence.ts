@@ -1,0 +1,238 @@
+// Pure, deterministic evidence logic (no AI, no network, no Node APIs). Safe for server and browser.
+// Extraction of full source pages, first-party related-document discovery, evidence readiness,
+// the evidence package for future manual generation, and verification-question coverage.
+
+export type ExtractionStatus = "ok" | "partial" | "robots_blocked" | "login_required" | "paywalled" | "anti_bot" | "network_error" | "unsupported_format" | "parse_failed" | "too_large" | "not_attempted";
+export type EvidenceKind = "discovery_excerpt" | "full_source" | "related_document";
+export type Authority = "primary" | "secondary" | "discovery_only";
+export type Link = { url: string; text: string };
+export type Extracted = {
+  status: ExtractionStatus; error?: string; canonical: string; title: string | null; publisher: string | null;
+  published: string | null; modified: string | null; text: string; headings: string[]; quotes: string[]; links: Link[];
+};
+export type EvidenceRecord = {
+  evidence_kind: EvidenceKind; authority: Authority; url: string; canonical_url: string; title: string | null;
+  extraction_status: ExtractionStatus; body_text: string | null; char_count?: number; content_format: string;
+  published_at?: string | null; retrieved_at?: string; publisher?: string | null;
+};
+
+export const LIMITS = { MAX_RELATED: 3, MAX_BYTES: 6_000_000, MAX_TEXT: 300_000, MAX_PDF_PAGES: 150, TIMEOUT_MS: 20_000, COOLDOWN_HOURS: 6, PACKAGE_CHARS: 40_000 } as const;
+
+/** Source types whose own pages/documents are first-party primary evidence. */
+const PRIMARY_TYPES = new Set(["official_site", "newsroom", "regulator", "court", "financial_report", "securities_filing", "business_registry", "trademark_registry", "self_regulatory", "company_statement"]);
+export const authorityFor = (kind: EvidenceKind, sourceType: string | null | undefined): Authority =>
+  kind === "discovery_excerpt" ? "discovery_only" : sourceType && PRIMARY_TYPES.has(sourceType) ? "primary" : "secondary";
+/** Watch kinds whose stories are forced to enhanced (sensitive) verification. */
+export const SENSITIVE_KINDS = new Set(["regulator", "court_docket", "securities_filing", "self_regulatory_body"]);
+
+const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "\u2019", lsquo: "\u2018", ldquo: "\u201c", rdquo: "\u201d", mdash: "\u2014", ndash: "\u2013", hellip: "\u2026" };
+export const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+  e[0] === "#" ? String.fromCodePoint(e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e.toLowerCase()] ?? m);
+const clean = (s: string) => decode(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+const attr = (tagHtml: string, name: string) => tagHtml.match(new RegExp(`\\s${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i"))?.slice(2).find((x) => x !== undefined) ?? null;
+const meta = (html: string, key: string) => {
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const t = m[0]; const k = attr(t, "property") ?? attr(t, "name") ?? attr(t, "itemprop");
+    if (k?.toLowerCase() === key.toLowerCase()) { const c = attr(t, "content"); if (c) return decode(c).trim(); }
+  }
+  return null;
+};
+
+/** Returns the full outer HTML of the element whose opening tag starts at `start` (balanced by tag name). */
+export function outerAt(html: string, start: number) {
+  const name = html.slice(start).match(/^<([a-z0-9]+)/i)?.[1]?.toLowerCase(); if (!name) return null;
+  const re = new RegExp(`<(/?)${name}\\b[^>]*?(/?)>`, "gi"); re.lastIndex = start; let depth = 0; let m;
+  while ((m = re.exec(html))) { if (m[2]) continue; depth += m[1] ? -1 : 1; if (depth === 0) return html.slice(start, re.lastIndex); }
+  return null;
+}
+const firstMatch = (html: string, re: RegExp) => { const m = re.exec(html); return m ? outerAt(html, m.index) : null; };
+
+const NOISE = /<(script|style|noscript|svg|nav|header|footer|aside|form|iframe|template|button|select)\b[\s\S]*?<\/\1>/gi;
+const NOISE_CLASS = /(cookie|consent|banner|share|social|breadcrumb|newsletter|subscribe|advert|promo|related-media|site-footer|menu|skip-link|sidebar)/i;
+function stripNoise(region: string) {
+  let r = region.replace(/<!--[\s\S]*?-->/g, "").replace(NOISE, " ");
+  // Drop elements whose class/id marks them as page furniture (menus, cookie notices, share bars, ads).
+  for (let guard = 0; guard < 200; guard++) {
+    const m = [...r.matchAll(/<(div|section|ul|p|span)\b[^>]*>/gi)].find((x) => NOISE_CLASS.test(`${attr(x[0], "class") ?? ""} ${attr(x[0], "id") ?? ""}`));
+    if (!m || m.index === undefined) break; const o = outerAt(r, m.index); if (!o) break; r = r.slice(0, m.index) + " " + r.slice(m.index + o.length);
+  }
+  return r;
+}
+export function htmlToText(region: string) {
+  return decode(region.replace(/<li\b[^>]*>/gi, "\n- ").replace(/<(br)\b[^>]*>/gi, "\n").replace(/<\/(p|div|h[1-6]|li|ul|ol|blockquote|section|article|tr|table)>/gi, "\n").replace(/<[^>]+>/g, " "))
+    .replace(/[ \t\u00a0]+/g, " ").split("\n").map((l) => l.trim()).filter((l, i, a) => l && !(l === "-" ) && !(l === a[i - 1])).join("\n").trim();
+}
+export function extractQuotes(text: string) {
+  const out: string[] = [];
+  for (const m of text.matchAll(/[\u201c"]([^\u201c\u201d"]{25,600})[\u201d"]([^.\n]{0,160}\b(said|says|stated|according to|dijo|afirmó|señaló)\b[^.\n]{0,160})?/g)) out.push(m[0].trim());
+  return [...new Set(out)].slice(0, 30);
+}
+const BLOCK_MARKERS: [ExtractionStatus, RegExp][] = [
+  ["anti_bot", /resembles an abusive automated request|cf-challenge|captcha|are you a robot|access denied|attention required/i],
+  ["paywalled", /subscribe to (continue|read)|paywall|subscriber[- ]only|premium content/i],
+];
+
+/** Deterministic main-content extraction for a fetched HTML page. */
+export function extractHtml(html: string, fetchedUrl: string): Extracted {
+  const canonicalTag = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).find((t) => /rel\s*=\s*["']?canonical/i.test(t));
+  let canonical = fetchedUrl;
+  try { const c = canonicalTag ? attr(canonicalTag, "href") : meta(html, "og:url"); if (c) canonical = new URL(decode(c), fetchedUrl).toString(); } catch { /* keep fetched */ }
+  const path = (() => { try { return new URL(canonical).pathname; } catch { return ""; } })();
+  const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const title = meta(html, "og:title") ?? (h1 ? clean(h1) : null) ?? (titleTag ? clean(titleTag) : null);
+  const published = meta(html, "article:published_time") ?? meta(html, "datePublished") ?? meta(html, "date") ?? html.match(/<time\b[^>]*datetime="([^"]+)"/i)?.[1] ?? null;
+  const modified = meta(html, "article:modified_time") ?? meta(html, "dateModified") ?? null;
+  const publisher = meta(html, "og:site_name") ?? null;
+  const base = { canonical, title, publisher, published, modified, headings: [] as string[], quotes: [] as string[], links: [] as Link[], text: "" };
+
+  // Region: the <article> describing this very page (Drupal "about"), its body field, articleBody, first <article>, <main>, <body>.
+  let region: string | null = null;
+  for (const m of html.matchAll(/<article\b[^>]*>/gi)) {
+    if (path && attr(m[0], "about") === path && m.index !== undefined) {
+      const art = outerAt(html, m.index);
+      if (art) { region = firstMatch(art, /<div\b[^>]*class="[^"]*field--name-body[^"]*"[^>]*>/i) ?? art; break; }
+    }
+  }
+  region ??= firstMatch(html, /<[a-z]+\b[^>]*itemprop="articleBody"[^>]*>/i) ?? firstMatch(html, /<article\b[^>]*>/i) ?? firstMatch(html, /<main\b[^>]*>/i) ?? html.match(/<body\b[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? "";
+  const body = stripNoise(region);
+  const text = htmlToText(body).slice(0, LIMITS.MAX_TEXT);
+  const headings = [...body.matchAll(/<h([2-4])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].map((m) => clean(m[2]!)).filter(Boolean);
+  const links: Link[] = [];
+  for (const m of body.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = attr(m[0].slice(0, m[0].indexOf(">") + 1), "href"); if (!href || href.startsWith("#") || /^(mailto|tel|javascript):/i.test(href)) continue;
+    try { const u = new URL(decode(href), canonical); u.hash = ""; if (/^https?:$/.test(u.protocol)) links.push({ url: u.toString(), text: clean(m[1]!) }); } catch { /* skip */ }
+  }
+  const uniqLinks = links.filter((l, i) => links.findIndex((x) => x.url === l.url) === i);
+  for (const [status, re] of BLOCK_MARKERS) if (re.test(html.slice(0, 20000)) && text.length < 1500) return { ...base, status, error: `Page looks blocked (${status.replace("_", " ")}).` };
+  if (/<input\b[^>]*type=["']?password/i.test(html) && text.length < 800) return { ...base, status: "login_required", error: "The page asks for a login." };
+  if (text.length < 200) return { ...base, text, headings, links: uniqLinks, status: "parse_failed", error: "No usable main text found on the page." };
+  return { ...base, text, headings, quotes: extractQuotes(text), links: uniqLinks, status: text.length < 800 ? "partial" : "ok" };
+}
+
+/** Registrable-ish base domain: last two labels (three for common second-level public suffixes). */
+export function baseDomain(host: string) {
+  const h = host.toLowerCase().replace(/^www\./, ""); const p = h.split(".");
+  const n = /^(co|com|gov|gob|org|net|ac|edu)$/.test(p[p.length - 2] ?? "") && (p[p.length - 1]?.length ?? 0) === 2 ? 3 : 2;
+  return p.slice(-n).join(".");
+}
+const DOC_PATH = /\.pdf($|\?)|\/(cases?-proceedings|case|cases|docket|filings?|complaints?|orders?|judg(e)?ments?|decisions?|enforcement-actions?|litigation)\/[^/]+/i;
+const DOC_TEXT = /\b(complaint|order|judg(e)?ment|decision|ruling|filing|case|docket|settlement|consent|demanda|resoluci[oó]n|sentencia|expediente)\b/i;
+const INDEX_PATH = /\/(browse|search|list|index|all)\/?$/i;
+
+/**
+ * Directly linked first-party documents about the same story: same authoritative domain (or an explicitly
+ * recognised official domain), document-like path or anchor text, no index pages, depth 1, conservative limit.
+ */
+export function relatedDocuments(links: Link[], primaryUrl: string, officialDomains: string[] = [], limit: number = LIMITS.MAX_RELATED) {
+  let primary: URL; try { primary = new URL(primaryUrl); } catch { return []; }
+  const allowed = new Set([baseDomain(primary.hostname), ...officialDomains.map(baseDomain)]);
+  const self = primary.toString().replace(/\/$/, "");
+  const picked = links.filter((l) => {
+    let u: URL; try { u = new URL(l.url); } catch { return false; }
+    if (!/^https?:$/.test(u.protocol) || !allowed.has(baseDomain(u.hostname))) return false;
+    if (u.toString().replace(/\/$/, "") === self || INDEX_PATH.test(u.pathname) || u.pathname.split("/").filter(Boolean).length < 2 && !/\.pdf$/i.test(u.pathname)) return false;
+    return DOC_PATH.test(u.pathname) || (DOC_TEXT.test(l.text) && /\.(pdf|html?)$|\/[^/.]+$/i.test(u.pathname) && /(legal|case|court|docket|filing|document|files)/i.test(u.pathname));
+  });
+  // Case/detail pages first, then documents, preserving page order within each group.
+  const isPdf = (x: Link) => /\.pdf($|\?)/i.test(x.url);
+  return [...picked.filter((x) => !isPdf(x)), ...picked.filter(isPdf)].slice(0, limit);
+}
+
+/** Minimal robots.txt check for our user agent (falls back to "*" group). Unparseable files allow. */
+export function robotsAllows(robots: string | null, path: string, ua = "mlmglobeeditorialbot") {
+  if (!robots || !/user-agent\s*:/i.test(robots)) return true;
+  const groups: { agents: string[]; rules: [boolean, string][] }[] = []; let cur: (typeof groups)[number] | null = null; let lastWasAgent = false;
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, "").trim(); const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i); if (!m) continue;
+    const k = m[1]!.toLowerCase(); const v = m[2]!.trim();
+    if (k === "user-agent") { if (!cur || !lastWasAgent) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(v.toLowerCase()); lastWasAgent = true; continue; }
+    lastWasAgent = false; if (!cur) continue;
+    if (k === "disallow" && v) cur.rules.push([false, v]); if (k === "allow" && v) cur.rules.push([true, v]);
+  }
+  const g = groups.find((x) => x.agents.some((a) => a !== "*" && ua.includes(a))) ?? groups.find((x) => x.agents.includes("*"));
+  if (!g) return true;
+  const match = (rule: string) => { const re = new RegExp(`^${rule.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\\\$$/, "$")}`); return re.test(path); };
+  const hits = g.rules.filter(([, r]) => match(r)).sort((a, b) => b[1].length - a[1].length);
+  return hits.length ? hits[0]![0] : true;
+}
+
+export type Readiness = {
+  level: "insufficient" | "brief" | "standard" | "deep"; primaryChars: number; excerptChars: number; supportingDocs: number;
+  records: number; substantiveFacts: number; fullSourceStatus: ExtractionStatus | "missing"; warnings: string[]; generateAllowed: boolean;
+};
+const usable = (r: EvidenceRecord) => (r.extraction_status === "ok" || r.extraction_status === "partial") && !!r.body_text;
+/** Sentences carrying a figure, date, percentage, amount or quoted statement — a deterministic proxy for substantive facts. */
+export const substantiveFacts = (text: string) => text.split(/(?<=[.!?])\s+|\n/).filter((s) => s.length > 40 && /(\d|[\u201c"][^\u201d"]{15,}[\u201d"])/.test(s)).length;
+
+/** Deterministic evidence-readiness classification before any manual AI generation. Never a word-count target. */
+export function evidenceReadiness(records: EvidenceRecord[], sensitive: boolean): Readiness {
+  const full = records.find((r) => r.evidence_kind === "full_source");
+  const primaryFull = records.filter((r) => usable(r) && r.evidence_kind === "full_source");
+  const docs = records.filter((r) => usable(r) && r.evidence_kind === "related_document" && r.authority === "primary");
+  const excerptChars = records.filter((r) => r.evidence_kind === "discovery_excerpt").reduce((n, r) => n + (r.body_text?.length ?? 0), 0);
+  const primaryChars = primaryFull.reduce((n, r) => n + (r.body_text?.length ?? 0), 0);
+  const facts = [...primaryFull, ...docs].reduce((n, r) => n + substantiveFacts(r.body_text ?? ""), 0);
+  const warnings: string[] = [];
+  let level: Readiness["level"] = "insufficient";
+  if (primaryChars >= 400 || excerptChars >= 80) level = "brief";
+  if (primaryChars >= 1500 && facts >= 3) level = "standard";
+  if (level === "standard" && docs.some((d) => (d.body_text?.length ?? 0) >= 5000) && (sensitive || facts >= 10)) level = "deep";
+  const onlyExcerpt = primaryChars === 0;
+  if (!full) warnings.push("Full-source retrieval has not been run for this detection.");
+  else if (!usable(full)) warnings.push(`Full-source retrieval failed (${full.extraction_status.replace(/_/g, " ")}); only the discovery excerpt is available.`);
+  if (sensitive && onlyExcerpt) warnings.push("Sensitive regulatory story with only a short discovery excerpt: retrieve the full official source before generating.");
+  if (level === "brief" && !onlyExcerpt) warnings.push("Evidence supports a brief only. Do not pad; a short article is acceptable.");
+  if (level === "insufficient") warnings.push("Not enough saved evidence to write a grounded draft.");
+  return { level, primaryChars, excerptChars, supportingDocs: docs.length, records: records.length, substantiveFacts: facts, fullSourceStatus: full?.extraction_status ?? "missing", warnings, generateAllowed: level !== "insufficient" && !(sensitive && onlyExcerpt) };
+}
+
+/** Labelled, traceable evidence text for a future manual generation. Primary first; discovery excerpt only as fallback context. */
+export function evidencePackage(records: EvidenceRecord[], max: number = LIMITS.PACKAGE_CHARS) {
+  const order: EvidenceKind[] = ["full_source", "related_document", "discovery_excerpt"];
+  const rows = records.filter(usable).sort((a, b) => order.indexOf(a.evidence_kind) - order.indexOf(b.evidence_kind));
+  const hasFull = rows.some((r) => r.evidence_kind !== "discovery_excerpt");
+  let out = ""; const used: string[] = [];
+  for (const r of rows) {
+    if (hasFull && r.evidence_kind === "discovery_excerpt") continue;
+    const head = `\n[EVIDENCE ${used.length + 1} | ${r.evidence_kind} | ${r.authority} | ${r.title ?? ""} | ${r.canonical_url}${r.published_at ? ` | published ${r.published_at}` : ""}]\n`;
+    const room = max - out.length - head.length; if (room < 200) break;
+    out += head + (r.body_text ?? "").slice(0, room); used.push(r.canonical_url);
+  }
+  return { text: out.trim(), used };
+}
+
+// ---------- Verification-question coverage (deterministic keyword topics; never edits the draft) ----------
+export type Coverage = { question: string; topic: string; status: "evidence_found" | "partial" | "not_in_evidence" | "needs_company_response" | "not_a_question"; note: string; snippets: { url: string; text: string }[] };
+const TOPICS: { topic: string; q: RegExp; e: RegExp[]; partialNote?: string; needsResponse?: boolean }[] = [
+  { topic: "responses", q: /\b(respons|comment|statement)/i, e: [], needsResponse: true },
+  { topic: "payment_made", q: /\b(paid|collected)\b/i, e: [/\bwill pay\b[^.]{0,200}/i, /\bjudgment\b[^.]{0,200}\b(paid|pay|transfer|within)\b[^.]{0,200}/i],
+    partialNote: "Evidence states the payment obligation and terms; it does not confirm that any money has been paid." },
+  { topic: "allocation_distribution", q: /\b(allocat|distribut|split|among)\b/i, e: [/\bredress\b[^.]{0,250}/i, /\bjointly and severally\b[^.]{0,200}/i, /\bnearly all of which\b[^.]{0,200}/i] },
+  { topic: "procedural_status", q: /\b(approved|entered|final|court|status)\b/i, e: [/\bproposed (final )?order\b[^.]{0,200}/i, /\bforce of law when approved and signed\b[^.]{0,120}/i, /\bfiled the complaint\b[^.]{0,200}/i],
+    partialNote: "Evidence shows the complaint and proposed order were filed and that the order takes effect only when a judge signs it; it does not show the court has entered it." },
+  { topic: "order_requirements", q: /\b(requirement|require|provisions?|terms)\b/i, e: [/\bproposed order requires\b[^.]{0,300}/i, /\bwill be required to\b[^.]{0,200}/i, /\bmust (terminate|require)\b[^.]{0,200}/i] },
+  { topic: "conduct_allegations", q: /\b(conduct|alleg|practices|why)\b/i, e: [/\bcomplaint (also )?alleges?\b[^.]{0,300}/i, /\ballege that\b[^.]{0,300}/i, /\bFalsely telling\b[^.]{0,200}/i] },
+  { topic: "entity_identity", q: /\b(identif|compan(y|ies)|entities|affiliates?|name)\b/i, e: [/\bWorld Wide Group[^.]{0,200}/i, /\bLeadership Team Development[^.]{0,200}/i, /\bAmway Corp\.?[^.]{0,200}/i] },
+];
+const COURT_ENTERED = /\b(IT IS SO ORDERED|SO ORDERED)\b[\s\S]{0,200}?\b(Dated|DATED|Entered|ENTERED)[^\n]{0,20}\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}/;
+
+export function verificationCoverage(questions: string[], records: EvidenceRecord[]): Coverage[] {
+  const ev = records.filter(usable).filter((r) => r.evidence_kind !== "discovery_excerpt");
+  return questions.map((question) => {
+    if (/^(Removed from body|Headline\/dek contain)/i.test(question)) return { question, topic: "grounding_note", status: "not_a_question", note: "Automatic grounding note, not a factual question.", snippets: [] };
+    const t = TOPICS.find((x) => x.q.test(question));
+    if (!t) return { question, topic: "unclassified", status: "not_in_evidence", note: "No deterministic topic rule matched; needs editor judgement.", snippets: [] };
+    if (t.needsResponse) return { question, topic: t.topic, status: "needs_company_response", note: "Only the company can answer this; record a response request.", snippets: [] };
+    const snippets: Coverage["snippets"] = [];
+    for (const r of ev) for (const re of t.e) { const m = (r.body_text ?? "").replace(/\s+/g, " ").match(re); if (m && snippets.length < 3 && !snippets.some((s) => s.text === m[0])) snippets.push({ url: r.canonical_url, text: m[0].trim().slice(0, 300) }); }
+    if (!snippets.length) return { question, topic: t.topic, status: "not_in_evidence", note: "Not found in the stored evidence.", snippets };
+    if (t.topic === "procedural_status" && ev.some((r) => COURT_ENTERED.test(r.body_text ?? ""))) return { question, topic: t.topic, status: "evidence_found", note: "A dated court entry appears in the stored documents.", snippets };
+    return { question, topic: t.topic, status: t.partialNote ? "partial" : "evidence_found", note: t.partialNote ?? "Supporting passages found in official evidence.", snippets };
+  });
+}
+/** Reads the "To verify before publication" list items from a draft body without changing it. */
+export function verifyItems(bodyHtml: string) {
+  const m = bodyHtml.match(/<h2>(To verify before publication|Pendiente de verificar)<\/h2>\s*<ul>([\s\S]*?)<\/ul>/);
+  return m ? [...m[2]!.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => clean(x[1]!)) : [];
+}
