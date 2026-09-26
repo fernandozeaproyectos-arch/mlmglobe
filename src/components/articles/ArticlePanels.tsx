@@ -33,7 +33,7 @@ export async function loadArticleBundle(id: string) {
   ]);
   return {
     article, sources: sources as unknown as { id: string; role: SourceRole; source_id: string; sources: Src }[],
-    companies, people, countries, topics, responses: responses as { id: string; company_id: string | null; person_id: string | null; response_status: ResponseStatus; requested_at: string | null; received_at: string | null; response_text: string | null }[],
+    companies, people, countries, topics, responses: responses as { id: string; company_id: string | null; person_id: string | null; response_status: ResponseStatus; requested_at: string | null; received_at: string | null; response_text: string | null; contact_method: string | null; contact_name: string | null; contact_address: string | null; wait_override_reason: string | null; wait_override_at: string | null }[],
     blockers: blockers ?? [], advisories: advisories ?? [], forcing: forcing ?? [], translations, corrections, signals: signals as { id: string; headline: string; requires_legal_review: boolean; status: string }[],
   };
 }
@@ -261,18 +261,65 @@ function SourcesPanel({ id, role, bundle, title }: { id: string; role: Role | nu
   );
 }
 
-function ResponseRow({ id, r, run, busy }: { id: string; r: Bundle["responses"][number]; run: ReturnType<typeof useRun>["run"]; busy: boolean }) {
-  const [s, setS] = useState({ status: r.response_status, req: r.requested_at?.slice(0, 16) ?? "", rec: r.received_at?.slice(0, 16) ?? "", text: r.response_text ?? "" });
+const CONTACT_METHODS = [["email", "Email"], ["contact_form", "Contact form"], ["phone", "Phone"], ["press_portal", "Press/media portal"], ["other", "Other"]] as const;
+const WAIT_HOURS = 48;
+
+/** Records a real, manually entered response request. Nothing is sent from here. */
+function RequestForm({ id, col, subjectId, run, busy }: { id: string; col: "company_id" | "person_id"; subjectId: string; run: ReturnType<typeof useRun>["run"]; busy: boolean }) {
+  const [f, setF] = useState({ at: "", method: "", name: "", address: "", notes: "" });
   return (
-    <div className="ml-4 mt-1 flex flex-wrap items-end gap-2 text-xs">
-      <label>Status <select value={s.status} onChange={(e) => setS({ ...s, status: e.target.value as ResponseStatus })} className="rounded border">{RESPONSE_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
-      <label>Requested <input type="datetime-local" value={s.req} onChange={(e) => setS({ ...s, req: e.target.value })} className="rounded border" /></label>
-      <label>Received <input type="datetime-local" value={s.rec} onChange={(e) => setS({ ...s, rec: e.target.value })} className="rounded border" /></label>
-      <label>Response text <input value={s.text} onChange={(e) => setS({ ...s, text: e.target.value })} className="rounded border" /></label>
-      <button type="button" disabled={busy} className="rounded border px-2" onClick={() => run(() => must(supabase.from("article_responses").update({
-        response_status: s.status, requested_at: s.req ? new Date(s.req).toISOString() : null, received_at: s.rec ? new Date(s.rec).toISOString() : null, response_text: s.text.trim() || null,
-      }).eq("id", r.id).eq("article_id", id)))}>Save response</button>
-      <button type="button" disabled={busy} className="underline" onClick={() => run(() => must(supabase.from("article_responses").delete().eq("id", r.id)))}>Delete response record</button>
+    <div className="ml-4 mt-1 rounded border p-2 text-xs">
+      <p className="font-semibold">Response status: not requested</p>
+      <p className="text-muted-foreground">Contact the company yourself, then record the request here. This does not send anything.</p>
+      <div className="mt-1 flex flex-wrap items-end gap-2">
+        <label>Requested at * <input type="datetime-local" value={f.at} onChange={(e) => setF({ ...f, at: e.target.value })} className="rounded border" /></label>
+        <label>Contact method * <select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} className="rounded border"><option value="">—</option>{CONTACT_METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label>Contact name <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="rounded border" /></label>
+        <label>Address / handle <input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} className="rounded border" /></label>
+        <label>Internal notes <input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="rounded border" /></label>
+        <button type="button" disabled={busy || !f.at || !f.method} className="rounded border px-2 disabled:opacity-50" onClick={() => run(() => must(supabase.from("article_responses").insert({
+          article_id: id, [col]: subjectId, response_status: "requested", requested_at: new Date(f.at).toISOString(),
+          contact_method: f.method, contact_name: f.name.trim() || null, contact_address: f.address.trim() || null, internal_notes: f.notes.trim() || null,
+        } as never)))}>Record request</button>
+      </div>
+    </div>
+  );
+}
+
+function ResponseRow({ id, r, run, busy, role, enhanced }: { id: string; r: Bundle["responses"][number]; run: ReturnType<typeof useRun>["run"]; busy: boolean; role: Role | null; enhanced: boolean }) {
+  const [s, setS] = useState({ status: r.response_status, rec: r.received_at?.slice(0, 16) ?? "", text: r.response_text ?? "", reason: "" });
+  const reqAt = r.requested_at ? new Date(r.requested_at) : null;
+  const waitEnds = reqAt ? new Date(reqAt.getTime() + WAIT_HOURS * 3600_000) : null;
+  const waiting = enhanced && !!waitEnds && Date.now() < waitEnds.getTime();
+  const canOverride = role === "admin" || role === "editor";
+  const next: ResponseStatus[] = r.response_status === "requested" ? ["requested", "received", "declined", "no_response"]
+    : r.response_status === "received" ? ["received"] : [r.response_status, "received"];
+  const needsOverride = s.status === "no_response" && r.response_status !== "no_response" && waiting;
+  function save() {
+    if (needsOverride) {
+      if (!canOverride) return;
+      if (s.reason.trim().length < 15) return alert("Override reason must be at least 15 characters.");
+      if (!window.confirm(`Override the ${WAIT_HOURS}-hour waiting period and record "No response received"? This is logged with your name.`)) return;
+    }
+    return run(() => must(supabase.from("article_responses").update({
+      response_status: s.status, received_at: s.rec ? new Date(s.rec).toISOString() : null, response_text: s.text.trim() || null,
+      ...(needsOverride ? { wait_override_reason: s.reason.trim() } : {}),
+    } as never).eq("id", r.id).eq("article_id", id)));
+  }
+  return (
+    <div className="ml-4 mt-1 space-y-1 text-xs">
+      <p>Requested {reqAt?.toLocaleString() ?? "—"} via {r.contact_method ?? "—"}{r.contact_name ? ` · ${r.contact_name}` : ""}{r.contact_address ? ` · ${r.contact_address}` : ""}</p>
+      {waitEnds && enhanced && <p>Waiting period ends {waitEnds.toLocaleString()}{waiting ? " (still running)" : " (elapsed)"}</p>}
+      {r.wait_override_at && <p>Waiting period overridden {new Date(r.wait_override_at).toLocaleString()}: {r.wait_override_reason}</p>}
+      <div className="flex flex-wrap items-end gap-2">
+        <label>Status <select value={s.status} onChange={(e) => setS({ ...s, status: e.target.value as ResponseStatus })} className="rounded border">{next.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+        {(s.status === "received" || s.status === "declined") && <label>Received <input type="datetime-local" value={s.rec} onChange={(e) => setS({ ...s, rec: e.target.value })} className="rounded border" /></label>}
+        {s.status === "received" && <label>Response text <input value={s.text} onChange={(e) => setS({ ...s, text: e.target.value })} className="rounded border" /></label>}
+        {needsOverride && (canOverride
+          ? <label>Override reason * <input value={s.reason} onChange={(e) => setS({ ...s, reason: e.target.value })} className="rounded border" /></label>
+          : <span className="text-destructive">Only an editor or admin can record this before the waiting period ends.</span>)}
+        <button type="button" disabled={busy || (needsOverride && !canOverride)} className="rounded border px-2 disabled:opacity-50" onClick={save}>Save response</button>
+      </div>
     </div>
   );
 }
@@ -283,6 +330,7 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
   const clean = (s: string) => s.replace(/[,()%]/g, "");
   const noEntities = role === "commercial";
   const canMark = ["admin", "editor", "reviewer", "author"].includes(role ?? "");
+  const enhanced = bundle.article?.editorial_risk === "enhanced";
   const companies = useQuery({ queryKey: ["co-search", cq], enabled: cq.length >= 2 && !noEntities, queryFn: () => must(supabase.from("companies").select("id,legal_name,trade_name").or(`legal_name.ilike.%${clean(cq)}%,trade_name.ilike.%${clean(cq)}%`).limit(15)) });
   const people = useQuery({ queryKey: ["pe-search", pq], enabled: pq.length >= 2 && !noEntities, queryFn: () => must(supabase.from("people").select("id,full_name,person_type").ilike("full_name", `%${clean(pq)}%`).limit(15)) });
   const countries = useQuery({ queryKey: ["ref-countries"], queryFn: () => must(supabase.from("countries").select("id,name_en").order("name_en")) });
@@ -296,11 +344,8 @@ function SubjectsPanel({ id, role, bundle }: { id: string; role: Role | null; bu
   function mark(kind: "company" | "person", subjectId: string, on: boolean) {
     const tbl = kind === "company" ? "article_companies" : "article_people";
     const col = kind === "company" ? "company_id" : "person_id";
-    return run(async () => {
-      await must(supabase.from(tbl).update({ response_required: on }).eq("article_id", id).eq(col as never, subjectId));
-      if (on && !respFor(col, subjectId))
-        await must(supabase.from("article_responses").insert({ article_id: id, [col]: subjectId, response_status: "requested", requested_at: new Date().toISOString() } as never));
-    });
+    // Marking only flags the subject; a request is recorded separately once it has actually been made.
+    return run(() => must(supabase.from(tbl).update({ response_required: on }).eq("article_id", id).eq(col as never, subjectId)));
   }
 
   return (
