@@ -98,9 +98,18 @@ CREATE FUNCTION pg_temp.topic(ka text, kt text) RETURNS void LANGUAGE sql AS $f$
   INSERT INTO public.article_topics (article_id, topic_id) VALUES (pg_temp.id(ka), pg_temp.id(kt))
 $f$;
 
-CREATE FUNCTION pg_temp.state(ka text, s public.article_state) RETURNS void LANGUAGE sql AS $f$
-  UPDATE public.articles SET state = s WHERE id = pg_temp.id(ka)
-$f$;
+-- 0023: an enhanced article leaving pending verification for review gets the editor's explicit
+-- VERIFICATION COMPLETED sign-off (passing through the stage alone no longer counts).
+CREATE FUNCTION pg_temp.state(ka text, s public.article_state) RETURNS void LANGUAGE plpgsql AS $f$
+DECLARE c text := current_setting('request.jwt.claims', true); sub text := current_setting('request.jwt.claim.sub', true);
+BEGIN
+  IF s = 'in_review' AND EXISTS (SELECT 1 FROM public.articles WHERE id = pg_temp.id(ka) AND state = 'pending_verification' AND editorial_risk = 'enhanced') THEN
+    PERFORM pg_temp.as_user('u_editor');
+    PERFORM public.complete_article_verification(pg_temp.id(ka), 'Test sign-off: facts checked against the attached sources.');
+    PERFORM set_config('request.jwt.claims', coalesce(c, ''), true); PERFORM set_config('request.jwt.claim.sub', coalesce(sub, ''), true);
+  END IF;
+  UPDATE public.articles SET state = s WHERE id = pg_temp.id(ka);
+END $f$;
 
 CREATE FUNCTION pg_temp.watch(k text, kind public.watch_kind, typ public.source_type, tr public.source_tier, u text,
   company text DEFAULT NULL, active boolean DEFAULT true, competitor boolean DEFAULT false) RETURNS void
@@ -145,6 +154,8 @@ SELECT pg_temp.chk('fixtures', 'users, profiles, companies, media, settings, top
     (pg_temp.id('img_fb'), 'zzt/fallback.jpg', 'owned', 'MLM Globe newsroom illustration', 'Ilustración de la redacción', 'image/jpeg'),
     (pg_temp.id('img_ok'), 'zzt/analysis.jpg', 'licensed', 'Chart of distributor growth', 'Gráfico de crecimiento', 'image/jpeg'),
     (pg_temp.id('img_en_only'), 'zzt/en-only.jpg', 'licensed', 'English alt only', NULL, 'image/jpeg');
+  -- 0023: fixture images carry confirmed rights and a recorded source
+  UPDATE public.media_assets SET rights_status = 'owned', image_source = 'MLM Globe test fixture' WHERE created_at >= now();
   INSERT INTO public.editorial_settings (default_article_image_id, fallback_alt_en, fallback_alt_es)
   VALUES (pg_temp.id('img_fb'), 'MLM Globe newsroom illustration', 'Ilustración de la redacción de MLM Globe');
   INSERT INTO public.topics (id, name_en, name_es, slug_en, slug_es, active, is_public) VALUES
@@ -702,29 +713,33 @@ SELECT pg_temp.chk('enhanced', 'two marked subjects with only one response rejec
   PERFORM pg_temp.attach('a_two', 's_reg', 'primary');
   INSERT INTO public.article_companies (article_id, company_id, response_required) VALUES
     (pg_temp.id('a_two'), pg_temp.id('acme'), true), (pg_temp.id('a_two'), pg_temp.id('beta'), true);
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_two'), pg_temp.id('acme'), 'declined');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_two'), pg_temp.id('acme'), 'requested', now() - interval '49 hours');
+  UPDATE public.article_responses SET response_status = 'declined' WHERE article_id = pg_temp.id('a_two') AND company_id = pg_temp.id('acme');
   PERFORM pg_temp.state('a_two', 'pending_verification');
   PERFORM pg_temp.state('a_two', 'in_review');
   PERFORM pg_temp.state('a_two', 'published');
 $q$, 'missing_response_record');
 SELECT pg_temp.chk('enhanced', 'response for a subject not attached to the article rejected [negative]', $q$
   PERFORM pg_temp.article('a_resp', 'Response attachment test');
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_resp'), pg_temp.id('gamma'), 'requested');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_resp'), pg_temp.id('gamma'), 'requested', now());
 $q$, 'article_responses_company_attached');
 SELECT pg_temp.chk('enhanced', 'duplicate response for one subject rejected [negative]', $q$
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_enh'), pg_temp.id('acme'), 'received');
-$q$, 'article_responses_company_uniq|received');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_enh'), pg_temp.id('acme'), 'requested', now() - interval '49 hours');
+  UPDATE public.article_responses SET response_status = 'received' WHERE article_id = pg_temp.id('a_enh') AND company_id = pg_temp.id('acme');
+$q$, 'article_responses_company_uniq|received|requested first');
 SELECT pg_temp.chk('enhanced', 'received response requires text or source [negative]', $q$
   PERFORM pg_temp.article('a_rcv', 'Received test');
   INSERT INTO public.article_people (article_id, person_id, response_required) VALUES (pg_temp.id('a_rcv'), pg_temp.id('p1'), true);
-  INSERT INTO public.article_responses (article_id, person_id, response_status) VALUES (pg_temp.id('a_rcv'), pg_temp.id('p1'), 'received');
+  INSERT INTO public.article_responses (article_id, person_id, response_status, requested_at) VALUES (pg_temp.id('a_rcv'), pg_temp.id('p1'), 'requested', now() - interval '49 hours');
+  UPDATE public.article_responses SET response_status = 'received' WHERE article_id = pg_temp.id('a_rcv') AND person_id = pg_temp.id('p1');
 $q$, 'article_responses_received');
 SELECT pg_temp.chk('enhanced', 'enhanced article with tier_d primary rejected [negative]', $q$
   PERFORM pg_temp.article('a_enh_d', 'Distributors allege unpaid bonuses at Acme');
   UPDATE public.articles SET editorial_risk = 'enhanced', risk_reason = 'Material allegations' WHERE id = pg_temp.id('a_enh_d');
   PERFORM pg_temp.attach('a_enh_d', 's_trade2', 'primary');
   INSERT INTO public.article_companies (article_id, company_id, response_required) VALUES (pg_temp.id('a_enh_d'), pg_temp.id('acme'), true);
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_enh_d'), pg_temp.id('acme'), 'no_response');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_enh_d'), pg_temp.id('acme'), 'requested', now() - interval '49 hours');
+  UPDATE public.article_responses SET response_status = 'no_response' WHERE article_id = pg_temp.id('a_enh_d') AND company_id = pg_temp.id('acme');
   PERFORM pg_temp.state('a_enh_d', 'pending_verification');
   PERFORM pg_temp.state('a_enh_d', 'in_review');
   PERFORM pg_temp.state('a_enh_d', 'published');
@@ -733,7 +748,7 @@ SELECT pg_temp.chk('enhanced', 'enhanced article skipping pending_verification r
   PERFORM pg_temp.article('a_nopend', 'Court filing names Acme');
   PERFORM pg_temp.attach('a_nopend', 's_reg', 'primary');
   INSERT INTO public.article_companies (article_id, company_id, response_required) VALUES (pg_temp.id('a_nopend'), pg_temp.id('acme'), true);
-  INSERT INTO public.article_responses (article_id, company_id, response_status) VALUES (pg_temp.id('a_nopend'), pg_temp.id('acme'), 'requested');
+  INSERT INTO public.article_responses (article_id, company_id, response_status, requested_at) VALUES (pg_temp.id('a_nopend'), pg_temp.id('acme'), 'requested', now());
   PERFORM pg_temp.state('a_nopend', 'in_review');
   PERFORM pg_temp.state('a_nopend', 'published');
 $q$, 'enhanced_requires_pending_verification');
