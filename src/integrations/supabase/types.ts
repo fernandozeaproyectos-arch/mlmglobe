@@ -244,6 +244,9 @@ export type Database = {
         Row: {
           article_id: string
           company_id: string | null
+          contact_address: string | null
+          contact_method: Database["public"]["Enums"]["contact_method"] | null
+          contact_name: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -256,10 +259,16 @@ export type Database = {
           source_id: string | null
           updated_at: string
           updated_by: string | null
+          wait_override_at: string | null
+          wait_override_by: string | null
+          wait_override_reason: string | null
         }
         Insert: {
           article_id: string
           company_id?: string | null
+          contact_address?: string | null
+          contact_method?: Database["public"]["Enums"]["contact_method"] | null
+          contact_name?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -272,10 +281,16 @@ export type Database = {
           source_id?: string | null
           updated_at?: string
           updated_by?: string | null
+          wait_override_at?: string | null
+          wait_override_by?: string | null
+          wait_override_reason?: string | null
         }
         Update: {
           article_id?: string
           company_id?: string | null
+          contact_address?: string | null
+          contact_method?: Database["public"]["Enums"]["contact_method"] | null
+          contact_name?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -288,6 +303,9 @@ export type Database = {
           source_id?: string | null
           updated_at?: string
           updated_by?: string | null
+          wait_override_at?: string | null
+          wait_override_by?: string | null
+          wait_override_reason?: string | null
         }
         Relationships: [
           {
@@ -328,6 +346,13 @@ export type Database = {
           {
             foreignKeyName: "article_responses_updated_by_fkey"
             columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_responses_wait_override_by_fkey"
+            columns: ["wait_override_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -380,6 +405,48 @@ export type Database = {
             columns: ["article_id"]
             isOneToOne: false
             referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_slug_history: {
+        Row: {
+          article_id: string
+          article_language: Database["public"]["Enums"]["article_language"]
+          id: string
+          retired_at: string
+          retired_by: string | null
+          slug: string
+        }
+        Insert: {
+          article_id: string
+          article_language: Database["public"]["Enums"]["article_language"]
+          id?: string
+          retired_at?: string
+          retired_by?: string | null
+          slug: string
+        }
+        Update: {
+          article_id?: string
+          article_language?: Database["public"]["Enums"]["article_language"]
+          id?: string
+          retired_at?: string
+          retired_by?: string | null
+          slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_slug_history_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_slug_history_retired_by_fkey"
+            columns: ["retired_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -541,6 +608,51 @@ export type Database = {
           {
             foreignKeyName: "article_topics_updated_by_fkey"
             columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_verifications: {
+        Row: {
+          article_id: string
+          content_fingerprint: string
+          id: string
+          notes: string
+          outcome: Database["public"]["Enums"]["verification_outcome"]
+          verified_at: string
+          verified_by: string | null
+        }
+        Insert: {
+          article_id: string
+          content_fingerprint: string
+          id?: string
+          notes: string
+          outcome: Database["public"]["Enums"]["verification_outcome"]
+          verified_at?: string
+          verified_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          content_fingerprint?: string
+          id?: string
+          notes?: string
+          outcome?: Database["public"]["Enums"]["verification_outcome"]
+          verified_at?: string
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_verifications_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_verifications_verified_by_fkey"
+            columns: ["verified_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -1428,6 +1540,36 @@ export type Database = {
           },
         ]
       }
+      editorial_events: {
+        Row: {
+          actor_id: string | null
+          article_id: string | null
+          details: Json
+          event_type: string
+          id: number
+          occurred_at: string
+          signal_id: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          article_id?: string | null
+          details?: Json
+          event_type: string
+          id?: never
+          occurred_at?: string
+          signal_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          article_id?: string | null
+          details?: Json
+          event_type?: string
+          id?: never
+          occurred_at?: string
+          signal_id?: string | null
+        }
+        Relationships: []
+      }
       editorial_settings: {
         Row: {
           created_at: string
@@ -1650,10 +1792,12 @@ export type Database = {
           credit: string | null
           height: number | null
           id: string
+          image_source: string | null
           mime_type: string
           original_path: string | null
           rights_basis: string
           rights_internal_notes: string | null
+          rights_status: Database["public"]["Enums"]["image_rights_status"]
           storage_path: string
           updated_at: string
           updated_by: string | null
@@ -1670,10 +1814,12 @@ export type Database = {
           credit?: string | null
           height?: number | null
           id?: string
+          image_source?: string | null
           mime_type: string
           original_path?: string | null
           rights_basis: string
           rights_internal_notes?: string | null
+          rights_status?: Database["public"]["Enums"]["image_rights_status"]
           storage_path: string
           updated_at?: string
           updated_by?: string | null
@@ -1690,10 +1836,12 @@ export type Database = {
           credit?: string | null
           height?: number | null
           id?: string
+          image_source?: string | null
           mime_type?: string
           original_path?: string | null
           rights_basis?: string
           rights_internal_notes?: string | null
+          rights_status?: Database["public"]["Enums"]["image_rights_status"]
           storage_path?: string
           updated_at?: string
           updated_by?: string | null
@@ -3632,6 +3780,17 @@ export type Database = {
         }
         Relationships: []
       }
+      public_article_redirects: {
+        Row: {
+          article_language:
+            | Database["public"]["Enums"]["article_language"]
+            | null
+          current_slug: string | null
+          nature: Database["public"]["Enums"]["article_nature"] | null
+          old_slug: string | null
+        }
+        Relationships: []
+      }
       public_article_sources: {
         Row: {
           archive_url: string | null
@@ -4085,6 +4244,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      article_verification_state: {
+        Args: { p_article: string }
+        Returns: string
+      }
       check_article_primary_source: {
         Args: { p_article_id: string }
         Returns: undefined
@@ -4115,6 +4278,19 @@ export type Database = {
       company_publication_blockers: {
         Args: { p_company_id: string }
         Returns: string[]
+      }
+      complete_article_verification: {
+        Args: { p_article: string; p_notes: string }
+        Returns: string
+      }
+      content_fingerprint: {
+        Args: {
+          p_body: string
+          p_dek: string
+          p_primary: string
+          p_title: string
+        }
+        Returns: string
       }
       convert_signal_to_article: {
         Args: {
@@ -4192,6 +4368,10 @@ export type Database = {
         }
         Returns: boolean
       }
+      fail_article_verification: {
+        Args: { p_article: string; p_reason: string }
+        Returns: string
+      }
       is_commercial_metric_text: { Args: { p: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
       is_link_array: { Args: { p: Json }; Returns: boolean }
@@ -4207,6 +4387,14 @@ export type Database = {
       is_safe_html: { Args: { p: string }; Returns: boolean }
       is_valid_bcp47: { Args: { p: string }; Returns: boolean }
       is_valid_hostname: { Args: { p: string }; Returns: boolean }
+      media_publication_problems: {
+        Args: {
+          p_alt_override?: string
+          p_lang: Database["public"]["Enums"]["article_language"]
+          p_media: string
+        }
+        Returns: string[]
+      }
       normalize_headline: { Args: { p: string }; Returns: string }
       normalize_hostname: { Args: { p: string }; Returns: string }
       normalize_url: { Args: { p: string }; Returns: string }
@@ -4237,6 +4425,14 @@ export type Database = {
       ranking_edition_snapshot: {
         Args: { p_edition_id: string }
         Returns: Json
+      }
+      record_article_regeneration: {
+        Args: {
+          p_article: string
+          p_details: Json
+          p_previous_revision: string
+        }
+        Returns: undefined
       }
       record_watch_check: {
         Args: {
@@ -4325,6 +4521,12 @@ export type Database = {
         | "company"
         | "json"
       company_status: "active" | "suspended" | "closed" | "acquired"
+      contact_method:
+        | "email"
+        | "contact_form"
+        | "phone"
+        | "press_portal"
+        | "other"
       content_state: "draft" | "published"
       domain_status: "unverified" | "verified" | "rejected"
       domain_type: "corporate" | "market" | "legacy" | "other"
@@ -4354,6 +4556,11 @@ export type Database = {
         | "too_large"
         | "not_attempted"
       figure_basis: "audited" | "company_reported" | "editorially_estimated"
+      image_rights_status:
+        | "owned"
+        | "licensed"
+        | "official_press_confirmed"
+        | "rights_not_confirmed"
       inquiry_status: "new" | "in_progress" | "closed" | "spam"
       institutional_page_key:
         | "about"
@@ -4424,6 +4631,7 @@ export type Database = {
         | "reviewer"
         | "translator"
         | "commercial"
+      verification_outcome: "completed" | "failed"
       watch_cadence: "daily" | "weekly" | "monthly" | "quarterly" | "ad_hoc"
       watch_check_result: "findings" | "no_findings" | "error"
       watch_kind:
@@ -4605,6 +4813,13 @@ export const Constants = {
         "json",
       ],
       company_status: ["active", "suspended", "closed", "acquired"],
+      contact_method: [
+        "email",
+        "contact_form",
+        "phone",
+        "press_portal",
+        "other",
+      ],
       content_state: ["draft", "published"],
       domain_status: ["unverified", "verified", "rejected"],
       domain_type: ["corporate", "market", "legacy", "other"],
@@ -4637,6 +4852,12 @@ export const Constants = {
         "not_attempted",
       ],
       figure_basis: ["audited", "company_reported", "editorially_estimated"],
+      image_rights_status: [
+        "owned",
+        "licensed",
+        "official_press_confirmed",
+        "rights_not_confirmed",
+      ],
       inquiry_status: ["new", "in_progress", "closed", "spam"],
       institutional_page_key: [
         "about",
@@ -4714,6 +4935,7 @@ export const Constants = {
         "translator",
         "commercial",
       ],
+      verification_outcome: ["completed", "failed"],
       watch_cadence: ["daily", "weekly", "monthly", "quarterly", "ad_hoc"],
       watch_check_result: ["findings", "no_findings", "error"],
       watch_kind: [
