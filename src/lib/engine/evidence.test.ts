@@ -66,7 +66,7 @@ describe("evidence readiness and package", () => {
   });
   it("package is traceable, primary first, excludes excerpt when full evidence exists", () => {
     const p = evidencePackage([excerpt, rec("full_source", "Full text ".repeat(50))]);
-    expect(p.text).toMatch(/^\\[EVIDENCE 1 \\| full_source \\| primary/); expect(p.text).not.toContain("Short feed excerpt"); expect(p.used).toEqual([U]);
+    expect(p.text).toMatch(/^\[EVIDENCE 1 \| full_source \| primary/); expect(p.text).not.toContain("Short feed excerpt"); expect(p.used).toEqual([U]);
     expect(evidencePackage([excerpt]).text).toContain("discovery_excerpt");
   });
   it("discovery snippet is never primary", () => { expect(authorityFor("discovery_excerpt", "regulator")).toBe("discovery_only"); expect(authorityFor("full_source", "media")).toBe("secondary"); });
