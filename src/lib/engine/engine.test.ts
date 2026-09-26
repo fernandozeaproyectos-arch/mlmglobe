@@ -112,3 +112,12 @@ describe("entity verification precision", () => {
   });
   it("does not treat an unrelated acronym as support", () => expect(entitySupported("Securities Exchange Commission", ftc)).toBe(false));
 });
+
+import { unsupportedClaims as uc2 } from "./grounding";
+describe("scaled amounts", () => {
+  it("$154,700,000 supports $154.7 million; unrelated scaled figures still flagged", () => {
+    const src = "Amway Corp. is ordered to pay to the Commission $154,700,000 and WWG $39,780,000.";
+    expect(uc2("Amway would pay $154.7 million and WWG $39.78 million.", src)).toEqual([]);
+    expect(uc2("Amway would pay $155.7 million.", src)).toContain("figure: 155.7");
+  });
+});

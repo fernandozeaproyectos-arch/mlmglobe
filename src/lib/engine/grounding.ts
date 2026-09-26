@@ -73,6 +73,8 @@ export function unsupportedClaims(text: string, source: string) {
   const idx = entityIndex(source);
   const nums = (t: string) => [...t.matchAll(/\d[\d.,]*\d|\d/g)].map((m) => digits(m[0]));
   const srcNums = new Set(nums(source));
+  // Same amount, different scale: $154,700,000 in the source supports "154.7" (million) and 1,500,000,000 supports "1.5" (billion).
+  for (const n of [...srcNums]) { const v = Number(n); if (Number.isFinite(v) && v >= 1e6 && Number.isInteger(v)) { srcNums.add(String(+(v / 1e6).toFixed(3))); if (v >= 1e9) srcNums.add(String(+(v / 1e9).toFixed(3))); } }
   const out: string[] = [];
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
