@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { SYSTEM_PROMPT, buildPrompt, draftHtml, groundDraft, parseDraftJson } from "./grounding";
+import { LIMITS, SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 async function roleOf(sb: { from: (t: "profiles") => any }, uid: string) {
   const { data } = await sb.from("profiles").select("role,active").eq("id", uid).maybeSingle();
@@ -66,6 +67,20 @@ async function streamDraft(prompt: string) {
   return parseDraftJson(out);
 }
 
+/** Editor/admin: retrieve full primary-source evidence + a few directly linked official documents. Never calls AI, never edits a draft. */
+export const retrieveSourceEvidence = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ signalId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const role = await roleOf(context.supabase as never, context.userId);
+    if (role !== "admin" && role !== "editor") throw new Error("Only editors and admins can retrieve source evidence.");
+    const { data: vis } = await context.supabase.from("watch_signals").select("id").eq("id", data.signalId).maybeSingle();
+    if (!vis) throw new Error("Detection not found or not visible to you.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { retrieveEvidence } = await import("./evidence.server");
+    return JSON.parse(JSON.stringify(await retrieveEvidence(supabaseAdmin as never, data.signalId)));
+  });
+
 /** Manual "Generate draft". Creates a DRAFT only (atomic with source attachment); publication stays behind the human workflow. */
 export const generateDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -74,15 +89,22 @@ export const generateDraft = createServerFn({ method: "POST" })
     const sb = context.supabase;
     const role = await roleOf(sb as never, context.userId);
     if (!role || !["admin", "editor", "reviewer"].includes(role)) throw new Error("Only editors, reviewers and admins can generate drafts.");
-    const { data: s, error } = await sb.from("watch_signals").select("id,headline,url,summary,source_excerpt,status,article_id,watchlist_items(label,tier)").eq("id", data.signalId).maybeSingle();
+    const { data: s, error } = await sb.from("watch_signals").select("id,headline,url,summary,source_excerpt,status,article_id,requires_legal_review,watchlist_items(label,tier,kind)").eq("id", data.signalId).maybeSingle();
     if (error || !s) throw new Error(error?.message ?? "Signal not found or not visible to you.");
     if (s.article_id || s.status === "converted") throw new Error("This signal already has an article.");
     if (!["new", "triaged"].includes(s.status)) throw new Error("Only open signals can be drafted.");
-    const w = s.watchlist_items as unknown as { label: string; tier: string } | null;
+    const w = s.watchlist_items as unknown as { label: string; tier: string; kind: string } | null;
     if (w?.tier === "tier_e") throw new Error("Tier E sources are leads only and cannot back a draft.");
-    const source = (s.source_excerpt ?? s.summary ?? "").trim();
+    // Evidence-readiness gate (deterministic, before any AI call). Sensitive stories need full official evidence.
+    const { data: evRows } = await sb.from("source_evidence" as never).select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
+    const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
+    const records = [...((evRows ?? []) as EvidenceRecord[])];
+    if (!records.some((r) => r.evidence_kind === "discovery_excerpt") && excerpt) records.push({ evidence_kind: "discovery_excerpt", authority: "discovery_only", url: s.url ?? "", canonical_url: s.url ?? "", title: s.headline, extraction_status: "ok", body_text: excerpt, content_format: "feed" });
+    const ready = evidenceReadiness(records, SENSITIVE_KINDS.has(w?.kind ?? "") || !!s.requires_legal_review);
+    if (!ready.generateAllowed) throw new Error(ready.warnings.join(" ") || "Evidence is not sufficient for a grounded draft.");
+    const source = evidencePackage(records).text;
     if (source.length < 80) throw new Error("Not enough saved source text to write a grounded draft.");
-    const g = groundDraft(await streamDraft(buildPrompt({ language: data.language, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: source })), `${s.headline} ${source} ${w?.label ?? ""}`);
+    const g = groundDraft(await streamDraft(buildPrompt({ language: data.language, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: source, maxChars: LIMITS.PACKAGE_CHARS })), `${s.headline} ${source} ${w?.label ?? ""}`);
     const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
     const { data: id, error: e } = await sb.rpc("engine_create_draft" as never, {
       p_signal: s.id, p_author: data.authorId, p_language: data.language, p_title: g.title.slice(0, 200), p_dek: g.dek.slice(0, 400) || null,
