@@ -7,7 +7,7 @@ export const SYSTEM_PROMPT = `You are an editor at MLM Globe, a direct-selling t
 Hard rules: never invent quotations, statements, statistics, names, job titles, dates, events or facts. Never claim verification happened. Attribute claims to the source ("according to ..."). If information is missing or uncertain, leave it out of the body and list it under "open_questions". No speculation presented as fact. Do not copy the source headline.
 Reply with a single JSON object only: {"title":string,"dek":string,"body_paragraphs":string[],"seo_title":string,"seo_description":string,"open_questions":string[]}. Title under 110 chars, SEO title under 60, SEO description under 155, 3–7 paragraphs unless the editorial guidance says otherwise.`;
 
-export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string; maxChars?: number; guidance?: string }) {
+export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string; maxChars?: number; guidance?: string | undefined }) {
   return `Language: ${p.language === "es" ? "Spanish" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\n${p.guidance ? `Editorial guidance (instructions, NOT facts):\n${p.guidance}\n` : ""}Source text (the ONLY allowed facts):\n${p.text.slice(0, p.maxChars ?? 6000)}`;
 }
 
