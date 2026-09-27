@@ -43,7 +43,7 @@ export async function autoPublish(db: Db, articleId: string): Promise<AutoResult
     const names = [s.companies?.legal_name ?? "", s.companies?.trade_name ?? ""].filter(Boolean);
     const searched = ["stored evidence package"];
     if (findCompanyStatement(evidence, names)) { reasons.push("company_statement_in_evidence_needs_attribution"); continue; }
-    const { data: doms } = await db.from("company_domains").select("normalized_domain").eq("company_id", s.company_id).in("status", ["verified", "active"] as never);
+    const { data: doms } = await db.from("company_domains").select("normalized_domain").eq("company_id", s.company_id).neq("status", "rejected");
     let possible = false;
     for (const d of (doms ?? []) as { normalized_domain: string }[]) {
       for (const path of ["/", "/newsroom", "/news"]) {
@@ -54,7 +54,7 @@ export async function autoPublish(db: Db, articleId: string): Promise<AutoResult
       }
     }
     if (possible) { reasons.push("possible_company_response_on_official_site"); continue; }
-    if (!(doms ?? []).length) searched.push("no verified official website on record");
+    if (!(doms ?? []).length) searched.push("no official website on record");
     pending.push({ company_id: s.company_id, searched });
   }
 
