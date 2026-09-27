@@ -122,7 +122,11 @@ export const generateDraft = createServerFn({ method: "POST" })
       p_body: draftHtml(g, data.language), p_slug: slug, p_seo_title: g.seo_title, p_seo_description: g.seo_description,
     } as never);
     if (e || !id) throw new Error((e as { message?: string } | null)?.message ?? "Could not create the draft.");
-    return { articleId: id as unknown as string, removedParagraphs: g.removed, toVerify: g.open_questions.length };
+    // Automatic editorial pass: publishes only when every safeguard passes; otherwise stays for editorial review.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { autoPublish } = await import("./autopublish.server");
+    const auto = await autoPublish(supabaseAdmin as never, id as unknown as string).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
+    return { articleId: id as unknown as string, removedParagraphs: g.removed, toVerify: g.open_questions.length, auto };
   });
 
 /** Editor/admin: regenerate an EXISTING draft once from its stored evidence package.
