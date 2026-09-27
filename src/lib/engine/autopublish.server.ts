@@ -38,7 +38,7 @@ export async function autoPublish(db: Db, articleId: string): Promise<AutoResult
   if (peopleReq) reasons.push("person_response_requires_editor");
   const agency = [p?.publication_name ?? "", "Federal Trade Commission", "FTC"].filter(Boolean) as string[];
   const pending: { company_id: string; searched: string[] }[] = [];
-  for (const s of (subs ?? []) as { company_id: string; companies: { legal_name: string; trade_name: string | null } | null }[]) {
+  for (const s of (subs ?? []) as unknown as { company_id: string; companies: { legal_name: string; trade_name: string | null } | null }[]) {
     if ((existing ?? []).some((r) => r.company_id === s.company_id)) continue;
     const names = [s.companies?.legal_name ?? "", s.companies?.trade_name ?? ""].filter(Boolean);
     const searched = ["stored evidence package"];
