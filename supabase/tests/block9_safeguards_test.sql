@@ -212,5 +212,32 @@ BEGIN
   SELECT count(*) INTO n FROM public.article_slug_history WHERE article_id <> pub; IF n = 0 THEN pass := pass + 1; ELSE fail := fail || ' anon_history'; END IF;
   RESET ROLE;
 
+  -- Automatic editorial pass (server engine only)
+  total := total + 8;
+  DELETE FROM public.article_responses WHERE article_id = art;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', ed, 'role', 'authenticated')::text, true);
+  SET LOCAL ROLE authenticated;
+  BEGIN INSERT INTO public.article_responses (article_id, company_id, response_status, origin, searched_locations) VALUES (art, amway, 'no_response', 'automatic', ARRAY['x']); fail := fail || ' client_auto_response';
+  EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
+  BEGIN PERFORM public.engine_auto_verify(art, 'TEST client auto verify'); fail := fail || ' client_auto_verify';
+  EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
+  RESET ROLE;
+  PERFORM set_config('request.jwt.claims', '', true);
+  BEGIN INSERT INTO public.article_responses (article_id, company_id, response_status, origin) VALUES (art, amway, 'no_response', 'automatic'); fail := fail || ' auto_noresp_without_search';
+  EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
+  BEGIN INSERT INTO public.article_responses (article_id, company_id, response_status, origin, response_text) VALUES (art, amway, 'received', 'automatic', 'TEST invented'); fail := fail || ' auto_received_without_source';
+  EXCEPTION WHEN OTHERS THEN pass := pass + 1; END;
+  BEGIN INSERT INTO public.article_responses (article_id, company_id, response_status, origin, searched_locations) VALUES (art, amway, 'no_response', 'automatic', ARRAY['stored evidence package','https://test.invalid/']); pass := pass + 1;
+  EXCEPTION WHEN OTHERS THEN fail := fail || ' auto_noresp:' || SQLERRM; END;
+  b := public.article_publication_blockers(art);
+  IF NOT ('missing_response_record' = ANY(b)) AND NOT ('response_pending' = ANY(b)) THEN pass := pass + 1; ELSE fail := fail || ' auto_response_counts'; END IF;
+  UPDATE public.articles SET state = 'pending_verification' WHERE id = art AND state <> 'pending_verification';
+  BEGIN PERFORM public.engine_auto_verify(art, 'TEST automatic verification'); pass := pass + 1;
+  EXCEPTION WHEN OTHERS THEN fail := fail || ' auto_verify:' || SQLERRM; END;
+  UPDATE public.editorial_settings SET default_article_image_id = m_nc;
+  UPDATE public.articles SET state = 'in_review' WHERE id = art;
+  BEGIN UPDATE public.articles SET state = 'published' WHERE id = art; fail := fail || ' AUTO_PUBLISHED_WITHOUT_IMAGE';
+  EXCEPTION WHEN OTHERS THEN IF SQLERRM LIKE '%no_fallback_image%' THEN pass := pass + 1; ELSE fail := fail || ' auto_pub_err:' || left(SQLERRM, 120); END IF; END;
+
   RAISE EXCEPTION 'RESULT %/% passed; failures:%', pass, total, fail;
 END $$;
