@@ -251,11 +251,13 @@ export type Database = {
           created_by: string | null
           id: string
           internal_notes: string | null
+          origin: string
           person_id: string | null
           received_at: string | null
           requested_at: string | null
           response_status: Database["public"]["Enums"]["response_status"]
           response_text: string | null
+          searched_locations: string[] | null
           source_id: string | null
           updated_at: string
           updated_by: string | null
@@ -273,11 +275,13 @@ export type Database = {
           created_by?: string | null
           id?: string
           internal_notes?: string | null
+          origin?: string
           person_id?: string | null
           received_at?: string | null
           requested_at?: string | null
           response_status: Database["public"]["Enums"]["response_status"]
           response_text?: string | null
+          searched_locations?: string[] | null
           source_id?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -295,11 +299,13 @@ export type Database = {
           created_by?: string | null
           id?: string
           internal_notes?: string | null
+          origin?: string
           person_id?: string | null
           received_at?: string | null
           requested_at?: string | null
           response_status?: Database["public"]["Enums"]["response_status"]
           response_text?: string | null
+          searched_locations?: string[] | null
           source_id?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -620,6 +626,7 @@ export type Database = {
           content_fingerprint: string
           id: string
           notes: string
+          origin: string
           outcome: Database["public"]["Enums"]["verification_outcome"]
           verified_at: string
           verified_by: string | null
@@ -629,6 +636,7 @@ export type Database = {
           content_fingerprint: string
           id?: string
           notes: string
+          origin?: string
           outcome: Database["public"]["Enums"]["verification_outcome"]
           verified_at?: string
           verified_by?: string | null
@@ -638,6 +646,7 @@ export type Database = {
           content_fingerprint?: string
           id?: string
           notes?: string
+          origin?: string
           outcome?: Database["public"]["Enums"]["verification_outcome"]
           verified_at?: string
           verified_by?: string | null
@@ -4303,6 +4312,10 @@ export type Database = {
       engine_acquire_lease: {
         Args: { p_holder: string; p_seconds?: number }
         Returns: boolean
+      }
+      engine_auto_verify: {
+        Args: { p_article: string; p_notes: string }
+        Returns: string
       }
       engine_create_draft: {
         Args: {
