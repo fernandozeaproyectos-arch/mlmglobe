@@ -9,7 +9,7 @@ export type VerifyInput = { title: string; dek: string | null; bodyHtml: string;
 export function autoVerificationProblems(i: VerifyInput): string[] {
   const out: string[] = [];
   const body = stripHtml(i.bodyHtml);
-  const all = `${i.title} ${stripHtml(i.dek ?? "")} ${body}`;
+  const all = `${i.title}. ${stripHtml(i.dek ?? "")}. ${body}`;
   if (/To verify before publication|Pendiente de verificar/i.test(i.bodyHtml)) out.push("open_verification_items");
   if (!i.primaryVerified) out.push("primary_source_unverified");
   if (i.enhanced && !["tier_a", "tier_b"].includes(i.primaryTier ?? "")) out.push("primary_not_tier_a_or_b");

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { autoVerificationProblems, findCompanyStatement, mentionsMatter } from "./autopublish";
 
-const ev = "The Federal Trade Commission alleges Acme misled consumers. The proposed order would require Acme to pay $225 million. ".repeat(3);
-const base = { title: "FTC Files Proposed $225 Million Order Against Acme", dek: null, evidence: ev, primaryTier: "tier_a", primaryVerified: true, enhanced: true };
+const ev = "The Federal Trade Commission (FTC) alleges Acme misled consumers. The proposed order would require Acme to pay $225 million. ".repeat(3);
+const base = { title: "FTC Proposed $225 Million Order Against Acme", dek: null, evidence: ev, primaryTier: "tier_a", primaryVerified: true, enhanced: true };
 
 describe("automatic verification", () => {
   it("passes a grounded, attributed story", () => {
