@@ -56,7 +56,7 @@ function useRun(id: string) {
   return { err, busy, run, Err: () => (err ? <p role="alert" className="mt-2 text-sm text-destructive">{err}</p> : null) };
 }
 
-type FormLike = { title: string; dek: string; body_html: string; format: string; nature: string | null; article_language: "en" | "es" };
+type FormLike = { title: string; dek: string; body_html: string; format: string; nature: string | null; article_language: "en" | "es" | "pt" };
 
 export function ArticlePanels({ id, role, bundle, form, imageMissing }: { id: string; role: Role | null; bundle: Bundle; form: FormLike; imageMissing: boolean }) {
   const a = bundle.article!;
@@ -506,7 +506,8 @@ function TranslationPanel({ id, role, bundle }: { id: string; role: Role | null;
   const t = bundle.translations[0];
   const otherId = t ? (t.source_article_id === id ? t.target_article_id : t.source_article_id) : null;
   const other = useQuery({ queryKey: ["article-lite", otherId], enabled: !!otherId && side, queryFn: () => must(supabase.from("articles").select("id,title,dek,body_html,article_language").eq("id", otherId!).single()) });
-  const targetLang = a.article_language === "en" ? "es" : "en";
+  const langChoices = (["en", "es", "pt"] as const).filter((l) => l !== a.article_language);
+  const [targetLang, setTargetLang] = useState<"en" | "es" | "pt">(langChoices[0]);
   const glossary = useQuery({ queryKey: ["glossary", targetLang], enabled: side, queryFn: () => must(supabase.from("glossary_terms").select("id,term,definition_html").eq("term_language", targetLang).order("term").limit(100)) });
   const mayCreate = canPublish(role) || role === "translator";
 

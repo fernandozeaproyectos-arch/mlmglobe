@@ -110,12 +110,12 @@ function DraftButton({ signalId, onErr }: { signalId: string; onErr: (e: string 
   const gen = useServerFn(generateDraft);
   const qc = useQueryClient();
   const authors = useQuery({ queryKey: ["draft-authors"], queryFn: () => must(supabase.from("authors").select("id,display_name").eq("active", true).order("display_name")) });
-  const [author, setAuthor] = useState(""); const [lang, setLang] = useState<"en" | "es">("en");
+  const [author, setAuthor] = useState(""); const [lang, setLang] = useState<"en" | "es" | "pt">("en");
   const [busy, setBusy] = useState(false); const [done, setDone] = useState<string | null>(null);
   return (
     <span className="flex items-end gap-1">
       <select aria-label="Draft author" value={author} onChange={(e) => setAuthor(e.target.value)} className="rounded border"><option value="">Author…</option>{(authors.data ?? []).map((a) => <option key={a.id} value={a.id}>{a.display_name}</option>)}</select>
-      <select aria-label="Draft language" value={lang} onChange={(e) => setLang(e.target.value as "en" | "es")} className="rounded border"><option value="en">en</option><option value="es">es</option></select>
+      <select aria-label="Draft language" value={lang} onChange={(e) => setLang(e.target.value as "en" | "es" | "pt")} className="rounded border"><option value="en">en</option><option value="es">es</option><option value="pt">pt</option></select>
       <button type="button" disabled={!author || busy} className="rounded border px-2 disabled:opacity-50" onClick={async () => {
         onErr(null); setBusy(true);
         try { const r = await gen({ data: { signalId, authorId: author, language: lang } }); setDone(r.articleId); if (r.removedParagraphs) onErr(`Draft created. ${r.removedParagraphs} paragraph(s) moved to "To verify" because they were not supported by the source.`); }

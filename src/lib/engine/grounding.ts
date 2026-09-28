@@ -7,8 +7,8 @@ export const SYSTEM_PROMPT = `You are an editor at MLM Globe, a direct-selling t
 Hard rules: never invent quotations, statements, statistics, names, job titles, dates, events or facts. Never claim verification happened. Attribute claims to the source ("according to ..."). If information is missing or uncertain, leave it out of the body and list it under "open_questions". No speculation presented as fact. Do not copy the source headline.
 Reply with a single JSON object only: {"title":string,"dek":string,"body_paragraphs":string[],"seo_title":string,"seo_description":string,"open_questions":string[]}. Title under 110 chars, SEO title under 60, SEO description under 155, 3–7 paragraphs unless the editorial guidance says otherwise.`;
 
-export function buildPrompt(p: { language: "en" | "es"; publication: string; url: string; headline: string; text: string; maxChars?: number; guidance?: string | undefined }) {
-  return `Language: ${p.language === "es" ? "Spanish" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\n${p.guidance ? `Editorial guidance (instructions, NOT facts):\n${p.guidance}\n` : ""}Source text (the ONLY allowed facts):\n${p.text.slice(0, p.maxChars ?? 6000)}`;
+export function buildPrompt(p: { language: "en" | "es" | "pt"; publication: string; url: string; headline: string; text: string; maxChars?: number; guidance?: string | undefined }) {
+  return `Language: ${p.language === "es" ? "Spanish" : p.language === "pt" ? "Portuguese (Brazilian), written natively — not a translation" : "English"}\nSource publication: ${p.publication}\nSource URL: ${p.url}\nSource headline: ${p.headline}\n${p.guidance ? `Editorial guidance (instructions, NOT facts):\n${p.guidance}\n` : ""}Source text (the ONLY allowed facts):\n${p.text.slice(0, p.maxChars ?? 6000)}`;
 }
 
 /** Guidance for a deep/complex sensitive regulatory story (instructions only; never a source of facts). */
@@ -105,13 +105,13 @@ export function groundDraft(d: Draft, source: string) {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-export const VERIFY_HEADING = { en: "To verify before publication", es: "Pendiente de verificar" } as const;
+export const VERIFY_HEADING = { en: "To verify before publication", es: "Pendiente de verificar", pt: "A verificar antes da publicação" } as const;
 
-export function draftHtml(d: { body_paragraphs: string[]; open_questions: string[] }, lang: "en" | "es") {
+export function draftHtml(d: { body_paragraphs: string[]; open_questions: string[] }, lang: "en" | "es" | "pt") {
   // A body item starting with "## " is a subheading (grounded like any paragraph).
   const body = d.body_paragraphs.map((p) => (/^##\s+/.test(p) ? `<h2>${esc(p.replace(/^##\s+/, ""))}</h2>` : `<p>${esc(p)}</p>`)).join("");
   const q = d.open_questions.length ? `<h2>${VERIFY_HEADING[lang]}</h2><ul>${d.open_questions.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
-  return body + q || `<p>${esc(lang === "es" ? "Sin texto verificable en la fuente." : "No verifiable text in the source.")}</p>`;
+  return body + q || `<p>${esc(lang === "es" ? "Sin texto verificable en la fuente." : lang === "pt" ? "Sem texto verificável na fonte." : "No verifiable text in the source.")}</p>`;
 }
 
 export function parseDraftJson(out: string): Draft {

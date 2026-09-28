@@ -42,7 +42,7 @@ export function RichText({ initial, onChange, label }: { initial: string; onChan
 }
 
 type Form = {
-  article_language: "en" | "es"; title: string; slug: string; slugTouched: boolean; dek: string; body_html: string;
+  article_language: "en" | "es" | "pt"; title: string; slug: string; slugTouched: boolean; dek: string; body_html: string;
   format: Format | ""; nature: Nature | null; partner_type: PartnerType | null; author_id: string;
   featured_image_id: string; scheduled_for: string;
 };
@@ -53,7 +53,7 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
   const nav = useNavigate();
   const bundle = useQuery({ queryKey: ["article", id], queryFn: () => loadArticleBundle(id!), enabled: !!id });
   const authors = useQuery({ queryKey: ["ref-authors"], queryFn: () => must(supabase.from("authors").select("id,display_name,active,profile_id").eq("active", true).order("display_name")) });
-  const media = useQuery({ queryKey: ["ref-media"], queryFn: () => must(supabase.from("media_assets").select("id,storage_path,alt_en,alt_es").order("created_at", { ascending: false }).limit(200)) });
+  const media = useQuery({ queryKey: ["ref-media"], queryFn: () => must(supabase.from("media_assets").select("id,storage_path,alt_en,alt_es,alt_pt").order("created_at", { ascending: false }).limit(200)) });
   const [f, setF] = useState<Form | null>(id ? null : {
     article_language: "en", title: "", slug: "", slugTouched: false, dek: "", body_html: "", format: "",
     nature: role === "commercial" ? "partner" : null, partner_type: null, author_id: "", featured_image_id: "", scheduled_for: "",
@@ -123,8 +123,8 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
       <Box title="Article">
         <div className="grid gap-3 md:grid-cols-2">
           <label className="block text-sm">Language
-            <select disabled={!!id} value={f.article_language} onChange={(e) => set({ article_language: e.target.value as "en" | "es" })} className="block w-full rounded border px-2 py-1">
-              <option value="en">English</option><option value="es">Spanish</option>
+            <select disabled={!!id} value={f.article_language} onChange={(e) => set({ article_language: e.target.value as "en" | "es" | "pt" })} className="block w-full rounded border px-2 py-1">
+              <option value="en">English</option><option value="es">Spanish</option><option value="pt">Portuguese</option>
             </select>
           </label>
           <label className="block text-sm">Author

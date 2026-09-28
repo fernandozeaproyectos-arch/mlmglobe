@@ -95,7 +95,7 @@ export const retrieveSourceEvidence = createServerFn({ method: "POST" })
 /** Manual "Generate draft". Creates a DRAFT only (atomic with source attachment); publication stays behind the human workflow. */
 export const generateDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ signalId: z.string().uuid(), authorId: z.string().uuid(), language: z.enum(["en", "es"]) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ signalId: z.string().uuid(), authorId: z.string().uuid(), language: z.enum(["en", "es", "pt"]) }).parse(d))
   .handler(async ({ data, context }) => {
     const sb = context.supabase;
     const role = await roleOf(sb as never, context.userId);
@@ -153,7 +153,7 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     const responseRecorded = (resp ?? []).length > 0;
     const { data: rev, error: re } = await sb.from("article_revisions" as never).insert({ article_id: a.id, title: a.title, dek: a.dek, body_html: a.body_html ?? "", seo_title: a.seo_title, seo_description: a.seo_description, slug: a.slug, reason: "Before regeneration from stored evidence package", created_by: context.userId } as never).select("id").single();
     if (re || !rev) throw new Error(`Could not save the previous version, so nothing was regenerated: ${re?.message ?? "no revision id"}`);
-    const lang = a.article_language as "en" | "es";
+    const lang = a.article_language as "en" | "es" | "pt";
     const prompt = buildPrompt({ language: lang, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: pkg.text, maxChars: pkg.text.length, guidance: ready.level === "deep" ? deepGuidance(responseRecorded) : undefined });
     const g = groundDraft(await streamDraft(prompt), `${s.headline} ${pkg.text} ${w?.label ?? ""} MLM Globe`); // single call, no retry
     const { error: ue } = await sb.from("articles").update({ title: g.title.slice(0, 200), dek: g.dek.slice(0, 400) || null, body_html: draftHtml(g, lang), seo_title: g.seo_title.slice(0, 70) || null, seo_description: g.seo_description.slice(0, 170) || null } as never).eq("id", a.id);
