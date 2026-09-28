@@ -128,7 +128,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
         <section aria-label="AI draft" className="space-y-2 rounded border p-3 text-sm">
           <h2 className="font-semibold">Draft</h2>
           <p>State: <strong>{s}</strong> · Language: {art.article_language} · Author: {(art.authors as { display_name: string } | null)?.display_name ?? "—"}</p>
-          <p className="text-xs">Slug: {art.slug} · Canonical: /{art.article_language}/{art.article_language === "es" ? "noticias" : "news"}/{art.slug} (set automatically from language and slug; private until published)</p>
+          <p className="text-xs">Slug: {art.slug} · Canonical: /{art.article_language}/{art.article_language !== "en" ? "noticias" : "news"}/{art.slug} (set automatically from language and slug; private until published)</p>
           {/<h2>(To verify before publication|Pendiente de verificar)<\/h2>/.test(art.body_html ?? "") && <p role="note" className="rounded border border-destructive p-2 text-xs">This draft still has "To verify before publication" items. It cannot be published until they are resolved and removed in the full editor.</p>}
           <h3 className="text-lg font-semibold">{art.title}</h3>
           {art.dek && <p className="italic">{art.dek}</p>}

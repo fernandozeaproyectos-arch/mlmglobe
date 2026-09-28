@@ -90,7 +90,7 @@ export function InquiryForm({ lang, enabled, countries }: { lang: Lang; enabled:
       {f("pi-country", L.country, (
         <select id="pi-country" name="country" className={input} defaultValue="">
           <option value="">—</option>
-          {countries.map((c) => <option key={c.iso_code} value={c.iso_code}>{lang === "en" ? c.name_en : c.name_es}</option>)}
+          {countries.map((c) => <option key={c.iso_code} value={c.iso_code}>{lang !== "es" ? c.name_en : c.name_es}</option>)}
         </select>
       ))}
       {f("pi-interest", L.interest, (
@@ -101,7 +101,7 @@ export function InquiryForm({ lang, enabled, countries }: { lang: Lang; enabled:
       <div className="sm:col-span-2">{f("pi-msg", L.message, <textarea id="pi-msg" name="message" required minLength={10} maxLength={4000} rows={5} className={input} />)}</div>
       <label className="flex items-start gap-2 text-sm sm:col-span-2">
         <input type="checkbox" name="consent" required className="mt-1" />
-        <span>{lang === "en" ? "I agree that MLM Globe may use these details to answer my inquiry, as described in the" : "Acepto que MLM Globe use estos datos para responder a mi consulta, según el aviso de"} <a className="text-brand underline" href={path(lang, "privacy")}>{L.privacy}</a>.</span>
+        <span>{lang === "es" ? "Acepto que MLM Globe use estos datos para responder a mi consulta, según el aviso de" : lang === "pt" ? "Concordo que a MLM Globe use estes dados para responder à minha consulta, conforme o aviso de" : "I agree that MLM Globe may use these details to answer my inquiry, as described in the"} <a className="text-brand underline" href={path(lang, "privacy")}>{L.privacy}</a>.</span>
       </label>
       <div className="sm:col-span-2">
         <button type="submit" disabled={state === "sending"} className="btn-brand">{L.send}</button>

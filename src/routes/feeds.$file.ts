@@ -4,12 +4,12 @@ import { path, t, type Lang } from "@/lib/public/i18n";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** RSS 2.0 feed of published editorial articles per edition: /feeds/en.xml, /feeds/es.xml */
+/** RSS 2.0 feed of published editorial articles per edition: /feeds/en.xml, /feeds/es.xml, /feeds/pt.xml */
 export const Route = createFileRoute("/feeds/$file")({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
-        const m = /^(en|es)\.xml$/.exec(params.file);
+        const m = /^(en|es|pt)\.xml$/.exec(params.file);
         if (!m) return new Response("Not found", { status: 404 });
         const lang = m[1] as Lang;
         const { publicDb, siteOrigin } = await import("@/lib/public/db.server");

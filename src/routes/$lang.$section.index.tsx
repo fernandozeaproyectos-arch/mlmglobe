@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   getInstitutional, listAuthors, listCompanies, listMarkets, listNews, listPartner, listPeople, listRankings, searchSite,
 } from "@/lib/public/public.functions";
-import { PAGE_KEY, path, SEGMENTS, t, type Lang, type Section } from "@/lib/public/i18n";
+import { othersFor, PAGE_KEY, path, SEGMENTS, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, seo } from "@/lib/public/seo";
 import { ArticleItem, Empty, EmptyState, Initials, PageHeader, Pager, PartnerLabel } from "@/components/site/Parts";
 import { InquiryForm, NewsletterForm } from "@/components/site/Forms";
@@ -21,7 +21,7 @@ const Search = z.object({
   q: z.string().max(200).optional().catch(undefined),
 });
 
-type Loaded = { section: Section; origin: string; alternate: string | null; data: any; noindex: boolean; filtered: boolean };
+type Loaded = { section: Section; origin: string; alternate: Partial<Record<Lang, string>> | null; data: any; noindex: boolean; filtered: boolean };
 
 export const Route = createFileRoute("/$lang/$section/")({
   validateSearch: Search,
@@ -29,11 +29,10 @@ export const Route = createFileRoute("/$lang/$section/")({
   loader: async ({ params, context, deps, parentMatchPromise }): Promise<Loaded> => {
     const lang = params.lang as Lang;
     const section = (context as { section: Section }).section;
-    const other: Lang = lang === "en" ? "es" : "en";
     const origin = ((await parentMatchPromise) as any)?.loaderData?.origin ?? "";
     const page = deps.page ?? 1;
     const filtered = !!(deps.topic || deps.format || deps.country || deps.letter || (deps.type && deps.type !== "all") || page > 1);
-    const alt = path(other, section);
+    const alt = othersFor(lang, (l) => path(l, section));
     switch (section) {
       case "news": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listNews({ data: { lang, page, topic: deps.topic, format: deps.format, country: deps.country } }) };
       case "companies": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listCompanies({ data: { page, letter: deps.letter } }) };
@@ -62,8 +61,8 @@ export const Route = createFileRoute("/$lang/$section/")({
         const key = PAGE_KEY[section] as any;
         const r = await getInstitutional({ data: { lang, key } });
         const published = !!r.page || section === "about";
-        const bothPublished = section === "about" ? true : !!r.page && r.counterpartPublished;
-        return { section, origin, alternate: bothPublished ? alt : null, filtered: false, noindex: !published, data: r };
+        const pubAlt = section === "about" ? alt : r.page ? Object.fromEntries(Object.entries(alt).filter(([l]) => (r.publishedLangs ?? []).includes(l))) : {};
+        return { section, origin, alternate: Object.keys(pubAlt).length ? pubAlt : null, filtered: false, noindex: !published, data: r };
       }
     }
   },
@@ -73,14 +72,13 @@ export const Route = createFileRoute("/$lang/$section/")({
     const lang = params.lang as Lang;
     const L = t(lang);
     const s = loaderData.section;
-    const other = lang === "en" ? "es" : "en";
     const inst = s !== "news" && loaderData.data?.page?.title;
     const title = `${inst || (s === "rankings" && loaderData.noindex ? `${L.rankings} — ${L.coming_soon}` : L[s])} | MLM Globe`;
     const description = descFor(lang, s, loaderData);
     const self = path(lang, s);
     return seo({
       origin, lang, title, description, path: self, noindex: loaderData.noindex,
-      alternates: loaderData.alternate ? (lang === "en" ? { en: self, es: path(other, s) } : { en: path(other, s), es: self }) : null,
+      alternates: loaderData.alternate,
       jsonLd: loaderData.noindex ? [] : [breadcrumb(origin, [{ name: L.home, path: `/${lang}` }, { name: L[s], path: self }])],
     });
   },
@@ -103,6 +101,17 @@ function descFor(lang: Lang, s: Section, d: Loaded) {
     newsletter: en ? "Sign up for the MLM Globe English-edition newsletter." : "Suscríbete al boletín de la edición en español de MLM Globe.",
     about: t(lang).about_text,
   };
+  if (lang === "pt") Object.assign(m, {
+    news: "Últimas notícias verificadas de venda direta e marketing multinível da edição em português da MLM Globe.",
+    companies: "Perfis de empresas de venda direta baseados em evidências: origem, situação, sites oficiais, mercados e cobertura.",
+    people: "Perfis de executivos, fundadores, líderes de campo e distribuidores respaldados por cobertura publicada da MLM Globe.",
+    markets: "Países com operações documentadas de empresas de venda direta e cobertura da MLM Globe.",
+    rankings: "Rankings e produtos de dados baseados em evidências da MLM Globe.",
+    partner: "Conteúdo de parceiro na MLM Globe: formatos comerciais identificados e separados da cobertura editorial, e contato comercial.",
+    search: "Busque notícias, empresas, pessoas e mercados na MLM Globe.",
+    authors: "Autores da MLM Globe e sua cobertura publicada.",
+    newsletter: "Inscreva-se na newsletter da edição em português da MLM Globe.",
+  });
   return m[s] ?? d.data?.page?.summary ?? t(lang).publication;
 }
 
@@ -199,7 +208,7 @@ function SectionIndex() {
         <PageHeader title={L.markets} intro={descFor(lang, s, d)} />
         {items.length ? (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {items.map((c) => <li key={c.iso_code}><a className="card-link flex items-center justify-between gap-3" href={path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es)}><span className="font-display text-lg text-brand">{lang === "en" ? c.name_en : c.name_es}</span><span className="rounded bg-surface px-2 py-0.5 text-xs font-bold text-muted-foreground">{c.iso_code}</span></a></li>)}
+            {items.map((c) => <li key={c.iso_code}><a className="card-link flex items-center justify-between gap-3" href={path(lang, "markets", lang !== "es" ? c.slug_en : c.slug_es)}><span className="font-display text-lg text-brand">{lang !== "es" ? c.name_en : c.name_es}</span><span className="rounded bg-surface px-2 py-0.5 text-xs font-bold text-muted-foreground">{c.iso_code}</span></a></li>)}
           </ul>
         ) : <Empty lang={lang} />}
       </>
@@ -223,8 +232,8 @@ function SectionIndex() {
         <ul className="divide-y divide-divider border-y border-divider">
           {items.map((r) => (
             <li key={r.slug} className="py-5">
-              <a href={path(lang, "data", r.slug)} className="font-display text-2xl text-brand hover:text-burgundy">{lang === "en" ? r.title_en : r.title_es}</a>
-              <p className="text-sm text-muted-foreground">{lang === "en" ? r.methodology_name_en : r.methodology_name_es}{r.cutoff_date ? ` · ${L.cutoff}: ${r.cutoff_date}` : ""}</p>
+              <a href={path(lang, "data", r.slug)} className="font-display text-2xl text-brand hover:text-burgundy">{lang !== "es" ? r.title_en : r.title_es}</a>
+              <p className="text-sm text-muted-foreground">{lang !== "es" ? r.methodology_name_en : r.methodology_name_es}{r.cutoff_date ? ` · ${L.cutoff}: ${r.cutoff_date}` : ""}</p>
             </li>
           ))}
         </ul>
@@ -263,8 +272,8 @@ function SectionIndex() {
   if (s === "search") {
     const r = d.data;
     const typeLabel: Record<string, string> = { article: L.type_article, company: L.type_company, person: L.type_person, market: L.type_market };
-    const hrefFor = (k: string, x: any) => k === "article" ? path(lang, "news", x.slug) : k === "company" ? path(lang, "companies", x.slug) : k === "person" ? path(lang, "people", x.slug) : path(lang, "markets", lang === "en" ? x.slug_en : x.slug_es);
-    const nameFor = (k: string, x: any) => k === "article" ? x.title : k === "company" ? (x.trade_name ?? x.legal_name) : k === "person" ? x.full_name : (lang === "en" ? x.name_en : x.name_es);
+    const hrefFor = (k: string, x: any) => k === "article" ? path(lang, "news", x.slug) : k === "company" ? path(lang, "companies", x.slug) : k === "person" ? path(lang, "people", x.slug) : path(lang, "markets", lang !== "es" ? x.slug_en : x.slug_es);
+    const nameFor = (k: string, x: any) => k === "article" ? x.title : k === "company" ? (x.trade_name ?? x.legal_name) : k === "person" ? x.full_name : (lang !== "es" ? x.name_en : x.name_es);
     const groups = r.groups ? Object.entries(r.groups as Record<string, any[]>).filter(([, v]) => v.length) : [];
     return (
       <>
@@ -311,9 +320,9 @@ function SectionIndex() {
   // Institutional pages.
   const page = d.data?.page;
   const contacts = s === "contact" ? ([
-    [lang === "en" ? "Editorial" : "Redacción", shell.settings.contact_editorial],
+    [lang !== "es" ? "Editorial" : "Redacción", shell.settings.contact_editorial],
     [L["corrections-policy"].split(" ")[0] === "Corrections" ? "Corrections" : "Correcciones", shell.settings.contact_corrections],
-    [lang === "en" ? "Partnerships" : "Alianzas comerciales", shell.settings.contact_partnerships],
+    [lang !== "es" ? "Partnerships" : "Alianzas comerciales", shell.settings.contact_partnerships],
   ].filter(([, v]) => v) as [string, string][]) : [];
   return (
     <div className="grid gap-12 lg:grid-cols-12">

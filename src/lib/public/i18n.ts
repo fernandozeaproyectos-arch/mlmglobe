@@ -1,7 +1,10 @@
 /** Central typed route and locale contract for the public site. All translated URL segments live here. */
-export type Lang = "en" | "es";
-export const LANGS: Lang[] = ["en", "es"];
-export const isLang = (v: string): v is Lang => v === "en" || v === "es";
+export type Lang = "en" | "es" | "pt";
+export const LANGS: Lang[] = ["en", "es", "pt"];
+export const isLang = (v: string): v is Lang => v === "en" || v === "es" || v === "pt";
+export const LANG_LABEL: Record<Lang, string> = { en: "English", es: "Español", pt: "Português" };
+/** Reference data (countries, topics, rankings…) exists in English and Spanish; Portuguese uses the English values. */
+export const dataLang = (l: Lang): "en" | "es" => (l === "es" ? "es" : "en");
 
 export type Section =
   | "news" | "companies" | "people" | "markets" | "rankings" | "data" | "partner" | "search" | "authors"
@@ -9,28 +12,35 @@ export type Section =
   | "contact" | "newsletter" | "privacy" | "terms";
 
 export const SEGMENTS: Record<Section, Record<Lang, string>> = {
-  news: { en: "news", es: "noticias" },
-  companies: { en: "companies", es: "companias" },
-  people: { en: "people", es: "personas" },
-  markets: { en: "markets", es: "mercados" },
-  rankings: { en: "rankings", es: "rankings" },
-  data: { en: "data", es: "datos" },
-  partner: { en: "partner", es: "partner" },
-  search: { en: "search", es: "buscar" },
-  authors: { en: "authors", es: "autores" },
-  about: { en: "about", es: "acerca-de" },
-  "editorial-policy": { en: "editorial-policy", es: "politica-editorial" },
-  "sources-verification": { en: "sources-and-verification", es: "fuentes-y-verificacion" },
-  "corrections-policy": { en: "corrections-policy", es: "politica-de-correcciones" },
-  "partner-policy": { en: "partner-policy", es: "politica-de-contenido-partner" },
-  contact: { en: "contact", es: "contacto" },
-  newsletter: { en: "newsletter", es: "boletin" },
-  privacy: { en: "privacy", es: "privacidad" },
-  terms: { en: "terms", es: "terminos" },
+  news: { en: "news", es: "noticias", pt: "noticias" },
+  companies: { en: "companies", es: "companias", pt: "empresas" },
+  people: { en: "people", es: "personas", pt: "pessoas" },
+  markets: { en: "markets", es: "mercados", pt: "mercados" },
+  rankings: { en: "rankings", es: "rankings", pt: "rankings" },
+  data: { en: "data", es: "datos", pt: "dados" },
+  partner: { en: "partner", es: "partner", pt: "parceiros" },
+  search: { en: "search", es: "buscar", pt: "buscar" },
+  authors: { en: "authors", es: "autores", pt: "autores" },
+  about: { en: "about", es: "acerca-de", pt: "sobre" },
+  "editorial-policy": { en: "editorial-policy", es: "politica-editorial", pt: "politica-editorial" },
+  "sources-verification": { en: "sources-and-verification", es: "fuentes-y-verificacion", pt: "fontes-e-verificacao" },
+  "corrections-policy": { en: "corrections-policy", es: "politica-de-correcciones", pt: "politica-de-correcoes" },
+  "partner-policy": { en: "partner-policy", es: "politica-de-contenido-partner", pt: "politica-de-conteudo-de-parceiros" },
+  contact: { en: "contact", es: "contacto", pt: "contato" },
+  newsletter: { en: "newsletter", es: "boletin", pt: "newsletter" },
+  privacy: { en: "privacy", es: "privacidad", pt: "privacidade" },
+  terms: { en: "terms", es: "terminos", pt: "termos" },
 };
 
 /** Sections that accept a /<slug> detail page. */
 export const DETAIL_SECTIONS: Section[] = ["news", "companies", "people", "markets", "data", "partner", "authors"];
+
+/** Same section/slug in every other language. */
+export function othersFor(lang: Lang, fn: (l: Lang) => string | null | undefined): Partial<Record<Lang, string>> {
+  const o: Partial<Record<Lang, string>> = {};
+  for (const l of LANGS) if (l !== lang) { const v = fn(l); if (v) o[l] = v; }
+  return o;
+}
 
 export function sectionFromSegment(lang: Lang, seg: string): Section | null {
   for (const [k, v] of Object.entries(SEGMENTS)) if (v[lang] === seg) return k as Section;
@@ -70,7 +80,7 @@ const L = {
     partner_cta_title: "Work with MLM Globe", partner_cta_text: "Reach decision-makers across direct selling through clearly labelled Partner Content, kept separate from our editorial coverage.", partner_cta_btn: "Partner inquiries",
     error_title: "This page didn't load", error_text: "Something went wrong on our side. Please try again in a moment.", retry: "Try again", search_hint: "Search news, companies, people and markets", how_we_work: "How we work", rankings_soon_text: "MLM Globe is preparing evidence-based rankings and data products.",
     by: "By", published: "Published", updated: "Updated", sources: "Sources", corrections: "Corrections", related: "Related coverage",
-    read_in: "Read in Spanish", share: "Share", evidence: "Evidence and sources", last_reviewed: "Last reviewed",
+    read_in: "Also available in", share: "Share", evidence: "Evidence and sources", last_reviewed: "Last reviewed",
     origin: "Origin", founded: "Founded", category: "Category", status: "Status", parent: "Parent company", website: "Official website",
     legal_name: "Legal name", trade_name: "Trade name", operations: "Market operations", current_people: "People",
     coverage: "Coverage", appearances: "Ranking appearances", roles: "Roles and affiliations", links: "Links",
@@ -113,7 +123,7 @@ const L = {
     partner_cta_title: "Trabaja con MLM Globe", partner_cta_text: "Llega a quienes deciden en la venta directa con Contenido Partner claramente etiquetado y separado de nuestra cobertura editorial.", partner_cta_btn: "Consultas partner",
     error_title: "Esta página no cargó", error_text: "Algo falló de nuestro lado. Inténtalo de nuevo en un momento.", retry: "Reintentar", search_hint: "Busca noticias, compañías, personas y mercados", how_we_work: "Cómo trabajamos", rankings_soon_text: "MLM Globe prepara rankings y productos de datos basados en evidencia.",
     by: "Por", published: "Publicado", updated: "Actualizado", sources: "Fuentes", corrections: "Correcciones", related: "Cobertura relacionada",
-    read_in: "Leer en inglés", share: "Compartir", evidence: "Evidencia y fuentes", last_reviewed: "Última revisión",
+    read_in: "También disponible en", share: "Compartir", evidence: "Evidencia y fuentes", last_reviewed: "Última revisión",
     origin: "Origen", founded: "Fundación", category: "Categoría", status: "Estado", parent: "Empresa matriz", website: "Sitio oficial",
     legal_name: "Razón social", trade_name: "Nombre comercial", operations: "Operaciones por mercado", current_people: "Personas",
     coverage: "Cobertura", appearances: "Apariciones en rankings", roles: "Cargos y vínculos", links: "Enlaces",
@@ -139,6 +149,49 @@ const L = {
     market_status: { operating: "En operación", announced: "Anunciado", pre_launch: "Prelanzamiento", withdrawn: "Retirado" },
     company_status: { active: "Activa", suspended: "Suspendida", closed: "Cerrada", acquired: "Adquirida" },
   },
+  pt: {
+    home: "Início", news: "Notícias", companies: "Empresas", people: "Pessoas", rankings: "Rankings", markets: "Mercados",
+    data: "Dados", partner: "Parceiros", search: "Buscar", authors: "Autores", about: "Sobre", "editorial-policy": "Política editorial",
+    "sources-verification": "Fontes e verificação", "corrections-policy": "Política de correções", "partner-policy": "Política de conteúdo de parceiros",
+    contact: "Contato", newsletter: "Newsletter", privacy: "Privacidade", terms: "Termos",
+    descriptor: "Notícias e inteligência de venda direta",
+    publication: "MLM Globe é uma publicação digital independente que cobre a indústria global de venda direta e marketing multinível.",
+    about_text: "MLM Globe é uma publicação digital independente que cobre a indústria global de venda direta e marketing multinível. Publica notícias verificadas, perfis de empresas e pessoas, informações de mercado, rankings e produtos de dados pensados para ajudar os leitores a entender a indústria com fontes e contexto mais claros.",
+    skip: "Pular para o conteúdo", menu: "Menu", close: "Fechar", language: "Idioma", other_lang: "Português",
+    partner_content: "Conteúdo de parceiro", sponsored: "Espaço patrocinado",
+    partner_disclosure: "Este conteúdo foi produzido ou publicado como parte de uma relação comercial com a MLM Globe. Não é cobertura editorial.",
+    latest: "Últimas notícias", focus: "Empresas em destaque", people_field: "Pessoas e liderança de campo", rankings_data: "Rankings e dados",
+    coming_soon: "Em breve", read_more: "Ler a matéria", empty_text: "A cobertura aparecerá aqui assim que for verificada e publicada.",
+    home_empty_title: "Cobertura independente e verificada da indústria global de venda direta.", home_empty_text: "Nossas primeiras matérias estão em revisão editorial. Enquanto isso, explore empresas, mercados e nossos padrões.",
+    partner_cta_title: "Trabalhe com a MLM Globe", partner_cta_text: "Alcance quem decide na venda direta com Conteúdo de parceiro claramente identificado e separado da nossa cobertura editorial.", partner_cta_btn: "Contato comercial",
+    error_title: "Esta página não carregou", error_text: "Algo deu errado do nosso lado. Tente novamente em instantes.", retry: "Tentar novamente", search_hint: "Busque notícias, empresas, pessoas e mercados", how_we_work: "Como trabalhamos", rankings_soon_text: "A MLM Globe está preparando rankings e produtos de dados baseados em evidências.",
+    by: "Por", published: "Publicado", updated: "Atualizado", sources: "Fontes", corrections: "Correções", related: "Cobertura relacionada",
+    read_in: "Também disponível em", share: "Compartilhar", evidence: "Evidências e fontes", last_reviewed: "Última revisão",
+    origin: "Origem", founded: "Fundação", category: "Categoria", status: "Situação", parent: "Empresa controladora", website: "Site oficial",
+    legal_name: "Razão social", trade_name: "Nome comercial", operations: "Operações por mercado", current_people: "Pessoas",
+    coverage: "Cobertura", appearances: "Participações em rankings", roles: "Cargos e vínculos", links: "Links",
+    no_results: "Nenhum resultado.", nothing_yet: "Nada foi publicado aqui ainda.", prev: "Anterior", next: "Próxima", page: "Página",
+    search_label: "Buscar na MLM Globe", search_btn: "Buscar", all_types: "Todos os tipos", type_article: "Matéria", type_company: "Empresa",
+    type_person: "Pessoa", type_market: "Mercado", query_short: "Digite pelo menos 2 caracteres.",
+    newsletter_title: "A newsletter da MLM Globe", newsletter_text: "Notícias verificadas de venda direta da edição em português.",
+    email: "E-mail", consent: "Aceito receber a newsletter da MLM Globe e o aviso de Privacidade.", subscribe: "Inscrever-me",
+    forms_disabled: "As inscrições serão abertas quando publicarmos nosso aviso de Privacidade.", thanks: "Obrigado. Registramos sua solicitação.",
+    form_error: "Não conseguimos registrar a solicitação. Verifique os campos e tente novamente.",
+    inquiry_title: "Contato comercial", name: "Nome", work_email: "E-mail profissional", organization: "Organização", country: "País (opcional)",
+    interest: "Interesse", message: "Mensagem", send: "Enviar",
+    partner_intro: "Conteúdo de parceiro é conteúdo comercial publicado pela MLM Globe em nome de empresas e organizações. É sempre identificado e mantido separado da cobertura editorial.",
+    partner_rules: "Um pagamento nunca compra cobertura editorial, nem altera perfis neutros de empresas ou pessoas, nem afeta rankings e dados.",
+    formats: "Formatos disponíveis", partner_archive: "Conteúdo de parceiro publicado", not_found: "Página não encontrada",
+    not_found_text: "A página que você procura não existe ou não é mais pública.", go_home: "Ir para a página inicial",
+    footer_contact: "Contato", entry: "Entrada", exit: "Saída", methodology: "Metodologia", position: "Posição", score: "Pontuação",
+    breakdown: "Detalhamento das métricas", weight: "Peso", contribution: "Contribuição", value: "Valor", cutoff: "Data de corte",
+    all: "Todos", topic: "Tema", format: "Formato", filter: "Filtrar", policy_pending: "Esta página está sendo preparada e será publicada após revisão.",
+    person_types: { executive: "Executivo", founder: "Fundador", field_leader: "Líder de campo", distributor: "Distribuidor", specialist: "Especialista", other: "Outro" },
+    formats_map: { brief: "Nota", news: "Notícia", analysis: "Análise", interview: "Entrevista", profile: "Perfil", release: "Comunicado" },
+    partner_types: { sponsored_article: "Matéria patrocinada", sponsored_interview: "Entrevista patrocinada", press_release_distribution: "Distribuição de comunicados", company_profile: "Perfil de empresa", event_coverage: "Cobertura de eventos" },
+    market_status: { operating: "Em operação", announced: "Anunciado", pre_launch: "Pré-lançamento", withdrawn: "Retirado" },
+    company_status: { active: "Ativa", suspended: "Suspensa", closed: "Encerrada", acquired: "Adquirida" },
+  },
 } as const;
 
 export type Labels = (typeof L)["en"];
@@ -146,5 +199,5 @@ export const t = (lang: Lang): Labels => L[lang] as unknown as Labels;
 
 export function fmtDate(d: string | null | undefined, lang: Lang) {
   if (!d) return null;
-  return new Date(d).toLocaleDateString(lang === "es" ? "es-ES" : "en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  return new Date(d).toLocaleDateString(lang === "es" ? "es-ES" : lang === "pt" ? "pt-BR" : "en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }

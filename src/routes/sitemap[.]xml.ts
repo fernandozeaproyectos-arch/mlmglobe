@@ -13,7 +13,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const origin = await siteOrigin();
         const urls: { loc: string; lastmod?: string }[] = [];
         const add = (p: string, lastmod?: string | null) => urls.push({ loc: `${origin}${p}`, ...(lastmod ? { lastmod } : {}) });
-        const langs: Lang[] = ["en", "es"];
+        const langs: Lang[] = ["en", "es", "pt"];
         const [arts, partner, comps, people, ranks, inst] = await Promise.all([
           db.from("public_editorial_articles").select("article_language,slug,updated_at,published_at").limit(5000),
           db.from("public_partner_articles").select("article_language,slug,updated_at,published_at").limit(5000),

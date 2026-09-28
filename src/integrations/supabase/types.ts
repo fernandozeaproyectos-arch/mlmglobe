@@ -1586,6 +1586,7 @@ export type Database = {
           default_article_image_id: string
           fallback_alt_en: string
           fallback_alt_es: string
+          fallback_alt_pt: string | null
           id: boolean
           updated_at: string
           updated_by: string | null
@@ -1596,6 +1597,7 @@ export type Database = {
           default_article_image_id: string
           fallback_alt_en: string
           fallback_alt_es: string
+          fallback_alt_pt?: string | null
           id?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -1606,6 +1608,7 @@ export type Database = {
           default_article_image_id?: string
           fallback_alt_en?: string
           fallback_alt_es?: string
+          fallback_alt_pt?: string | null
           id?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -1794,8 +1797,10 @@ export type Database = {
         Row: {
           alt_en: string | null
           alt_es: string | null
+          alt_pt: string | null
           caption_en: string | null
           caption_es: string | null
+          caption_pt: string | null
           created_at: string
           created_by: string | null
           credit: string | null
@@ -1816,8 +1821,10 @@ export type Database = {
         Insert: {
           alt_en?: string | null
           alt_es?: string | null
+          alt_pt?: string | null
           caption_en?: string | null
           caption_es?: string | null
+          caption_pt?: string | null
           created_at?: string
           created_by?: string | null
           credit?: string | null
@@ -1838,8 +1845,10 @@ export type Database = {
         Update: {
           alt_en?: string | null
           alt_es?: string | null
+          alt_pt?: string | null
           caption_en?: string | null
           caption_es?: string | null
+          caption_pt?: string | null
           created_at?: string
           created_by?: string | null
           credit?: string | null
@@ -4511,7 +4520,7 @@ export type Database = {
         | "interview"
         | "profile"
         | "release"
-      article_language: "en" | "es"
+      article_language: "en" | "es" | "pt"
       article_nature: "editorial" | "partner"
       article_state:
         | "draft"
@@ -4801,7 +4810,7 @@ export const Constants = {
         "profile",
         "release",
       ],
-      article_language: ["en", "es"],
+      article_language: ["en", "es", "pt"],
       article_nature: ["editorial", "partner"],
       article_state: [
         "draft",

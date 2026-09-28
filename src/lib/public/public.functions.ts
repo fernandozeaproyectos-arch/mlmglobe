@@ -5,7 +5,7 @@ import { publicDb, loadSettings, siteOrigin, cleanQuery } from "./db.server";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
-const LangZ = z.enum(["en", "es"]);
+const LangZ = z.enum(["en", "es", "pt"]);
 const SlugZ = z.string().min(1).max(200).regex(/^[a-z0-9-]+$/);
 const PAGE_SIZE = 20;
 
@@ -68,11 +68,11 @@ export const listNews = createServerFn({ method: "GET" })
     const db = publicDb();
     let slugFilter: string[] | null = null;
     if (topic) {
-      const r = must<Row[]>(await db.from("public_article_topics").select("article_slug").eq("article_language", lang).eq(lang === "en" ? "slug_en" : "slug_es", topic));
+      const r = must<Row[]>(await db.from("public_article_topics").select("article_slug").eq("article_language", lang).eq(lang !== "es" ? "slug_en" : "slug_es", topic));
       slugFilter = r.map((x) => x.article_slug);
     }
     if (country) {
-      const r = must<Row[]>(await db.from("public_article_countries").select("article_slug").eq("article_language", lang).eq(lang === "en" ? "slug_en" : "slug_es", country));
+      const r = must<Row[]>(await db.from("public_article_countries").select("article_slug").eq("article_language", lang).eq(lang !== "es" ? "slug_en" : "slug_es", country));
       const s = r.map((x) => x.article_slug);
       slugFilter = slugFilter ? slugFilter.filter((x) => s.includes(x)) : s;
     }
@@ -84,14 +84,14 @@ export const listNews = createServerFn({ method: "GET" })
     const items = must<Row[]>(r);
     // Filter options offered only when they have results.
     const topicRows = must<Row[]>(await db.from("public_article_topics").select("slug_en,slug_es,name_en,name_es").eq("article_language", lang).limit(1000));
-    const topics = uniq(topicRows.map((x) => JSON.stringify({ slug: lang === "en" ? x.slug_en : x.slug_es, name: lang === "en" ? x.name_en : x.name_es }))).map((s) => JSON.parse(s));
+    const topics = uniq(topicRows.map((x) => JSON.stringify({ slug: lang !== "es" ? x.slug_en : x.slug_es, name: lang !== "es" ? x.name_en : x.name_es }))).map((s) => JSON.parse(s));
     const fmts = uniq(must<Row[]>(await db.from("public_editorial_articles").select("format").eq("article_language", lang).limit(1000)).map((x) => x.format as string));
     const cRows = must<Row[]>(await db.from("public_article_countries").select("slug_en,slug_es,name_en,name_es").eq("article_language", lang).limit(1000));
-    const countries = uniq(cRows.map((x) => JSON.stringify({ slug: lang === "en" ? x.slug_en : x.slug_es, name: lang === "en" ? x.name_en : x.name_es }))).map((s) => JSON.parse(s));
+    const countries = uniq(cRows.map((x) => JSON.stringify({ slug: lang !== "es" ? x.slug_en : x.slug_es, name: lang !== "es" ? x.name_en : x.name_es }))).map((s) => JSON.parse(s));
     return { items, total: r.count ?? 0, page, pageSize: PAGE_SIZE, topics, formats: fmts, countries };
   });
 
-async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es", slug: string) {
+async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es" | "pt", slug: string) {
   const [sources, topics, comps, people, countries, corrections, trans] = await Promise.all([
     db.from("public_article_sources").select("role,is_primary,publication_name,source_title,url,published_date,archive_url").eq("article_language", lang).eq("article_slug", slug),
     db.from("public_article_topics").select("slug_en,slug_es,name_en,name_es").eq("article_language", lang).eq("article_slug", slug),
@@ -128,7 +128,7 @@ export const getArticle = createServerFn({ method: "GET" })
     if (!partner) {
       // Explicit relationships first (shared companies, then topics), then recency within the language.
       const byCompany = extras.companies.length ? must<Row[]>(await db.from("public_article_companies").select("article_slug").eq("article_language", lang).in("company_slug", extras.companies.map((c) => c.slug)).neq("article_slug", slug).limit(20)) : [];
-      const tKey = lang === "en" ? "slug_en" : "slug_es";
+      const tKey = lang !== "es" ? "slug_en" : "slug_es";
       const byTopic = extras.topics.length ? must<Row[]>(await db.from("public_article_topics").select("article_slug").eq("article_language", lang).in(tKey, extras.topics.map((t) => t[tKey])).neq("article_slug", slug).limit(20)) : [];
       const ordered = uniq([...byCompany, ...byTopic].map((r) => r.article_slug)).slice(0, 4);
       if (ordered.length) {
@@ -225,12 +225,12 @@ export const getPerson = createServerFn({ method: "GET" })
   });
 
 /* ------------------------------------------------------------ markets */
-async function activeCountries(db: ReturnType<typeof publicDb>, lang: "en" | "es") {
+async function activeCountries(db: ReturnType<typeof publicDb>, lang: "en" | "es" | "pt") {
   const mk = must<Row[]>(await db.from("public_company_markets").select("iso_code").limit(2000));
   const ac = must<Row[]>(await db.from("public_article_countries").select("iso_code").eq("article_language", lang).limit(2000));
   const isos = uniq([...mk, ...ac].map((r) => r.iso_code));
   if (!isos.length) return [];
-  return must<Row[]>(await db.from("public_countries").select("*").in("iso_code", isos).order(lang === "en" ? "name_en" : "name_es"));
+  return must<Row[]>(await db.from("public_countries").select("*").in("iso_code", isos).order(lang !== "es" ? "name_en" : "name_es"));
 }
 
 export const listMarkets = createServerFn({ method: "GET" })
@@ -241,7 +241,7 @@ export const getMarket = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ lang: LangZ, slug: SlugZ }).parse(d))
   .handler(async ({ data: { lang, slug } }) => {
     const db = publicDb();
-    const c = one(await db.from("public_countries").select("*").eq(lang === "en" ? "slug_en" : "slug_es", slug).maybeSingle());
+    const c = one(await db.from("public_countries").select("*").eq(lang !== "es" ? "slug_en" : "slug_es", slug).maybeSingle());
     if (!c) return null;
     const ops = must<Row[]>(await db.from("public_company_markets").select("*").eq("iso_code", c.iso_code));
     const links = must<Row[]>(await db.from("public_article_countries").select("article_slug").eq("article_language", lang).eq("iso_code", c.iso_code).limit(50));
@@ -288,7 +288,7 @@ export const listPartner = createServerFn({ method: "GET" })
     const db = publicDb();
     const items = must<Row[]>(await db.from("public_partner_articles").select("slug,title,dek,partner_type,published_at").eq("article_language", lang).order("published_at", { ascending: false }).limit(50));
     const placements = must<Row[]>(await db.from("public_sponsorship_placements").select("*").eq("placement", "partner_index").eq("article_language", lang));
-    const countries = must<Row[]>(await db.from("public_countries").select("iso_code,name_en,name_es").order(lang === "en" ? "name_en" : "name_es"));
+    const countries = must<Row[]>(await db.from("public_countries").select("iso_code,name_en,name_es").order(lang !== "es" ? "name_en" : "name_es"));
     return { items, placements, countries };
   });
 
@@ -312,8 +312,8 @@ export const getInstitutional = createServerFn({ method: "GET" })
   .handler(async ({ data: { lang, key } }) => {
     const db = publicDb();
     const page = one(await db.from("public_institutional_pages").select("*").eq("page_language", lang).eq("page_key", key).maybeSingle());
-    const other = one(await db.from("public_institutional_pages").select("page_key").eq("page_language", lang === "en" ? "es" : "en").eq("page_key", key).maybeSingle());
-    return { page, counterpartPublished: !!other };
+    const others = must<Row[]>(await db.from("public_institutional_pages").select("page_language").neq("page_language", lang).eq("page_key", key));
+    return { page, counterpartPublished: others.length > 0, publishedLangs: others.map((o) => o.page_language as string) };
   });
 
 /* ------------------------------------------------------------ search */
@@ -330,7 +330,7 @@ export const searchSite = createServerFn({ method: "GET" })
       want("article") ? db.from("public_editorial_articles").select("slug,title,published_at").eq("article_language", lang).or(`title.ilike.${like},dek.ilike.${like}`).order("published_at", { ascending: false }).limit(LIMIT) : null,
       want("company") ? db.from("public_companies").select("slug,legal_name,trade_name").or(`legal_name.ilike.${like},trade_name.ilike.${like}`).limit(LIMIT) : null,
       want("person") ? db.from("public_people").select("slug,full_name,person_type").ilike("full_name", like).limit(LIMIT) : null,
-      want("market") ? activeCountries(db, lang).then((cs) => cs.filter((c) => (lang === "en" ? c.name_en : c.name_es).toLowerCase().includes(term.toLowerCase())).slice(0, LIMIT)) : null,
+      want("market") ? activeCountries(db, lang).then((cs) => cs.filter((c) => (lang !== "es" ? c.name_en : c.name_es).toLowerCase().includes(term.toLowerCase())).slice(0, LIMIT)) : null,
     ]);
     return {
       term,
