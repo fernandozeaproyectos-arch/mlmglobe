@@ -1,6 +1,6 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { getHome } from "@/lib/public/public.functions";
-import { path, t, type Lang } from "@/lib/public/i18n";
+import { othersFor, path, t, type Lang } from "@/lib/public/i18n";
 import { seo } from "@/lib/public/seo";
 import { ArticleItem, Chip, EmptyState, Initials, PartnerLabel, SectionTitle } from "@/components/site/Parts";
 import isotype from "@/assets/mlm-isotype.png.asset.json";
@@ -13,7 +13,7 @@ export const Route = createFileRoute("/$lang/")({
   loader: async ({ params, parentMatchPromise }) => {
     const lang = params.lang as Lang;
     const [home, shell] = await Promise.all([getHome({ data: { lang } }), parentMatchPromise.then((m) => m.loaderData!)]);
-    return { ...home, origin: shell.origin, alternate: path(lang === "en" ? "es" : "en") };
+    return { ...home, origin: shell.origin, alternate: othersFor(lang, (l) => path(l)) };
   },
   head: ({ loaderData, params }) => {
     const lang = params.lang as Lang;
@@ -21,8 +21,8 @@ export const Route = createFileRoute("/$lang/")({
     if (!loaderData) return {};
     return seo({
       origin: loaderData.origin, lang, path: `/${lang}`,
-      title: lang !== "es" ? "MLM Globe — Direct Selling News & Intelligence" : "MLM Globe — Noticias e inteligencia de venta directa",
-      description: L.publication, alternates: { en: "/en", es: "/es" },
+      title: `MLM Globe — ${L.descriptor}`,
+      description: L.publication, alternates: loaderData.alternate,
     });
   },
   component: Home,
@@ -42,7 +42,7 @@ function Home() {
   const latestList = rest.slice(6, 14);
   return (
     <div className="space-y-16">
-      <h1 className="sr-only">{lang !== "es" ? "MLM Globe — Direct Selling News & Intelligence" : "MLM Globe — Noticias e inteligencia de venta directa"}</h1>
+      <h1 className="sr-only">{`MLM Globe — ${L.descriptor}`}</h1>
       {lead ? (
         <section aria-label={lang !== "es" ? "Lead stories" : "Historias principales"} className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-8"><ArticleItem lang={lang} a={lead} size="lg" /></div>
@@ -58,7 +58,7 @@ function Home() {
           <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-[26rem] w-[26rem] opacity-10 brightness-0 invert" />
           <span aria-hidden="true" className="absolute left-0 top-0 h-1.5 w-28 bg-burgundy" />
           <div className="relative max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">{lang !== "es" ? s0.descriptor_en : s0.descriptor_es}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">{lang === "en" ? s0.descriptor_en : lang === "es" ? s0.descriptor_es : L.descriptor}</p>
             <p className="font-display mt-4 text-3xl leading-tight sm:text-5xl">{L.home_empty_title}</p>
             <p className="mt-5 max-w-2xl text-lg opacity-90">{L.home_empty_text}</p>
             <div className="mt-8 flex flex-wrap gap-3">

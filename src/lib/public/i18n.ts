@@ -35,6 +35,13 @@ export const SEGMENTS: Record<Section, Record<Lang, string>> = {
 /** Sections that accept a /<slug> detail page. */
 export const DETAIL_SECTIONS: Section[] = ["news", "companies", "people", "markets", "data", "partner", "authors"];
 
+/** Same section/slug in every other language. */
+export function othersFor(lang: Lang, fn: (l: Lang) => string | null | undefined): Partial<Record<Lang, string>> {
+  const o: Partial<Record<Lang, string>> = {};
+  for (const l of LANGS) if (l !== lang) { const v = fn(l); if (v) o[l] = v; }
+  return o;
+}
+
 export function sectionFromSegment(lang: Lang, seg: string): Section | null {
   for (const [k, v] of Object.entries(SEGMENTS)) if (v[lang] === seg) return k as Section;
   return null;

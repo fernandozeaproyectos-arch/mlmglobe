@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { PRIMARY_NAV, INSTITUTIONAL, PAGE_KEY, path, t, type Lang, type Section } from "@/lib/public/i18n";
+import { LANGS, PRIMARY_NAV, INSTITUTIONAL, PAGE_KEY, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import type { PublicSettings } from "@/lib/public/db.server";
 import logoColor from "@/assets/mlm-logo-color.png.asset.json";
 import logoWhite from "@/assets/mlm-logo-white.png.asset.json";
@@ -21,17 +21,20 @@ function navHref(lang: Lang, s: Section | "home") {
   return s === "home" ? path(lang) : path(lang, s);
 }
 
-/** Language switch targets the equivalent page only when it is known to exist; otherwise the other edition's home. */
-export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: string | null | undefined }) {
-  const other: Lang = lang === "en" ? "es" : "en";
+export type AltMap = Partial<Record<Lang, string>>;
+
+/** Language switch: each edition links to the equivalent page only when it is known to exist; otherwise that edition's home. */
+export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: AltMap | null | undefined }) {
   return (
-    <a href={alternate ?? path(other)} hrefLang={other} lang={other} className="text-sm text-foreground underline-offset-4 hover:underline">
-      <span className="sr-only">{t(lang).language}: </span>{t(lang).other_lang}
-    </a>
+    <span className="inline-flex items-center gap-1" role="group" aria-label={t(lang).language}>
+      {LANGS.map((l) => l === lang
+        ? <span key={l} aria-current="true" className="rounded bg-brand px-1.5 py-0.5 text-brand-foreground">{l.toUpperCase()}</span>
+        : <a key={l} href={alternate?.[l] ?? path(l)} hrefLang={l} lang={l} title={t(l).other_lang} className="rounded px-1.5 py-0.5 text-foreground underline-offset-4 hover:underline">{l.toUpperCase()}</a>)}
+    </span>
   );
 }
 
-export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: string | null | undefined; children: ReactNode }) {
+export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: AltMap | null | undefined; children: ReactNode }) {
   const L = t(lang);
   const [open, setOpen] = useState(false);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -93,7 +96,7 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
           <div>
             <img src={logoWhite.url} alt={s.wordmark_text} className="h-12 w-auto" width={144} height={48} loading="lazy" />
-            <p className="mt-1 text-xs uppercase tracking-[0.14em] opacity-80">{lang !== "es" ? s.descriptor_en : s.descriptor_es}</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.14em] opacity-80">{lang === "en" ? s.descriptor_en : lang === "es" ? s.descriptor_es : L.descriptor}</p>
             <p className="mt-4 max-w-xs text-sm opacity-90">{L.publication}</p>
           </div>
           <nav aria-label={lang !== "es" ? "Sections" : "Secciones"}>

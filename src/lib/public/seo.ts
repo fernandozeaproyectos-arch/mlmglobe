@@ -1,4 +1,6 @@
-import type { Lang } from "./i18n";
+import { LANGS, type Lang } from "./i18n";
+
+export type Alternates = Partial<Record<Lang, string>>;
 
 export type SeoInput = {
   origin: string;
@@ -6,7 +8,7 @@ export type SeoInput = {
   title: string;
   description: string;
   path: string; // self path, e.g. /en/news
-  alternates?: { en?: string; es?: string } | null; // only public counterparts
+  alternates?: Alternates | null; // other-language public counterparts (self is added automatically)
   noindex?: boolean;
   ogType?: "website" | "article" | "profile";
   image?: string | null;
@@ -23,7 +25,7 @@ export function seo(i: SeoInput) {
     { property: "og:description", content: i.description },
     { property: "og:url", content: url },
     { property: "og:type", content: i.ogType ?? "website" },
-    { property: "og:locale", content: i.lang === "es" ? "es_ES" : "en_US" },
+    { property: "og:locale", content: i.lang === "es" ? "es_ES" : i.lang === "pt" ? "pt_BR" : "en_US" },
     { name: "twitter:card", content: i.image ? "summary_large_image" : "summary" },
     { name: "twitter:title", content: i.title },
     { name: "twitter:description", content: i.description },
@@ -34,13 +36,11 @@ export function seo(i: SeoInput) {
   }
   const links: Record<string, string>[] = [];
   if (!i.noindex) links.push({ rel: "canonical", href: url });
-  const alt = i.alternates;
-  if (!i.noindex && alt?.en && alt?.es) {
-    links.push(
-      { rel: "alternate", hrefLang: "en", href: `${i.origin}${alt.en}` },
-      { rel: "alternate", hrefLang: "es", href: `${i.origin}${alt.es}` },
-      { rel: "alternate", hrefLang: "x-default", href: `${i.origin}${alt.en}` },
-    );
+  const alt: Alternates = { ...(i.alternates ?? {}), [i.lang]: i.path };
+  const present = LANGS.filter((l) => alt[l]);
+  if (!i.noindex && i.alternates && present.length > 1) {
+    for (const l of present) links.push({ rel: "alternate", hrefLang: l, href: `${i.origin}${alt[l]}` });
+    links.push({ rel: "alternate", hrefLang: "x-default", href: `${i.origin}${alt.en ?? alt[present[0]!]}` });
   }
   const scripts = (i.jsonLd ?? []).map((o) => ({ type: "application/ld+json", children: JSON.stringify(o).replace(/</g, "\\u003c") }));
   return { meta, links, scripts };

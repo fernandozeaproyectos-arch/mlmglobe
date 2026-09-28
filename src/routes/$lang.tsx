@@ -40,9 +40,9 @@ function LangLayout() {
   const shell = Route.useLoaderData();
   const { lang } = Route.useParams() as { lang: Lang };
   const matches = useMatches();
-  let alternate: string | null = null;
+  let alternate: Partial<Record<Lang, string>> | null = null;
   for (const m of matches) {
-    const ld = m.loaderData as { alternate?: string | null } | undefined;
+    const ld = m.loaderData as { alternate?: Partial<Record<Lang, string>> | null } | undefined;
     if (ld && "alternate" in ld) alternate = ld.alternate ?? null;
   }
   return (
