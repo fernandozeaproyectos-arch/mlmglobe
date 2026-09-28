@@ -1,7 +1,7 @@
 // Automatic editorial pass (service role). Never writes article text, never invents a response, never bypasses a blocker:
 // the database publication guard re-checks every rule when the state changes to published.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { autoVerificationProblems, findCompanyStatement, mentionsMatter, stripHtml } from "./autopublish";
+import { autoVerificationProblems, explainCompanyStatement, findCompanyStatement, mentionsMatter, stripHtml } from "./autopublish";
 
 type Db = SupabaseClient;
 export type AutoResult = { outcome: "published" | "needs_editorial_review" | "skipped"; reasons: string[]; state: string };
@@ -30,6 +30,8 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   const { data: ev } = sig ? await db.from("source_evidence").select("body_text").eq("signal_id", sig.id) : { data: [] };
   const evidence = ((ev ?? []) as { body_text: string | null }[]).map((r) => r.body_text ?? "").join("\n\n");
   const reasons: string[] = [];
+  const { data: site } = await db.from("site_settings").select("wordmark_text").maybeSingle();
+  const selfNames = [(site as { wordmark_text?: string } | null)?.wordmark_text ?? ""].filter(Boolean);
 
   // 1. Company public response: search stored evidence and official company websites. Never invented.
   const { data: subs } = await db.from("article_companies").select("company_id,response_required,companies(legal_name,trade_name)").eq("article_id", articleId).eq("response_required", true);
@@ -42,7 +44,8 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
     if ((existing ?? []).some((r) => r.company_id === s.company_id)) continue;
     const names = [s.companies?.legal_name ?? "", s.companies?.trade_name ?? ""].filter(Boolean);
     const searched = ["stored evidence package"];
-    if (findCompanyStatement(evidence, names)) { reasons.push("company_statement_in_evidence_needs_attribution"); continue; }
+    const stmt = findCompanyStatement(evidence, names);
+    if (stmt) { reasons.push(`company_statement_in_evidence_needs_attribution — sentence in saved evidence: "${stmt}" — ${explainCompanyStatement(stmt, names)}`); continue; }
     const { data: doms } = await db.from("company_domains").select("normalized_domain").eq("company_id", s.company_id).neq("status", "rejected");
     let possible = false;
     for (const d of (doms ?? []) as { normalized_domain: string }[]) {
@@ -59,7 +62,7 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   }
 
   // 2. Deterministic verification against stored evidence.
-  reasons.push(...autoVerificationProblems({ title: a.title, dek: a.dek, bodyHtml: a.body_html ?? "", evidence, primaryTier: p?.tier ?? null, primaryVerified: p?.verification_status === "verified", enhanced }));
+  reasons.push(...autoVerificationProblems({ title: a.title, dek: a.dek, bodyHtml: a.body_html ?? "", evidence, primaryTier: p?.tier ?? null, primaryVerified: p?.verification_status === "verified", enhanced, selfNames }));
   if (reasons.length) { await log("NEEDS_EDITORIAL_REVIEW", { reasons, state }); return { outcome: "needs_editorial_review", reasons, state }; }
 
   for (const r of pending) {
