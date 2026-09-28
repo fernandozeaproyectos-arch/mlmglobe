@@ -32,8 +32,19 @@ export async function syncCompany(db: Db, company: { id: string; sec_cik: string
   try {
     const facts = (await secFetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, ua)) as CompanyFacts;
     const years = parseCompanyFacts(facts).filter((y) => y.fiscal_year >= new Date().getUTCFullYear() - 6);
-    const { data: existing } = await db.from("company_financials").select("id,fiscal_year,accession_number,xbrl_concept,revenue_reported,origin,is_current").eq("company_id", company.id);
+    const { data: existing } = await db.from("company_financials").select("id,fiscal_year,fiscal_year_end,accession_number,xbrl_concept,revenue_reported,origin,is_current").eq("company_id", company.id);
+    // Same filing period already stored under an earlier (wrong) fiscal-year label: retire it so it can be re-labelled, not duplicated.
     for (const y of years) {
+      const same = (existing ?? []).find((e: any) => e.origin === "sec_edgar" && e.fiscal_year !== y.fiscal_year && e.fiscal_year_end === y.fiscal_year_end && e.accession_number === y.accession_number && e.xbrl_concept === y.xbrl_concept);
+      if (same) { const { error } = await db.from("company_financials").delete().eq("id", same.id); if (error) throw new Error(error.message.slice(0, 200)); existing!.splice(existing!.indexOf(same), 1); }
+    }
+    const done = new Set<number>();
+    for (const y of [...years].reverse()) {
+      // Two periods for one fiscal year (already flagged fiscal_year_ambiguous): store only the latest-ending one, never two "current" rows.
+      if (done.has(y.fiscal_year)) continue;
+      done.add(y.fiscal_year);
+      const alt = years.filter((o) => o !== y && o.fiscal_year === y.fiscal_year);
+      if (alt.length) y.superseded = [...y.superseded, ...alt.map((o) => ({ accession_number: o.accession_number, filing_date: o.filing_date, revenue_reported: o.revenue_reported, form_type: `${o.form_type} period ${o.fiscal_year_start}..${o.fiscal_year_end}` }))];
       const cur = (existing ?? []).find((e: any) => e.fiscal_year === y.fiscal_year && e.is_current);
       if (cur && cur.origin === "manual") continue; // manual rows are editors' decisions
       if (cur && cur.accession_number === y.accession_number && Number(cur.revenue_reported) === y.revenue_reported) continue; // duplicate

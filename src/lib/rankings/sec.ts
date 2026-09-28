@@ -80,7 +80,8 @@ export function parseCompanyFacts(facts: CompanyFacts): ParsedYear[] {
       .filter((c) => (seen.has(c.accn) ? false : (seen.add(c.accn), true)))
       .map((c) => ({ accession_number: c.accn, filing_date: c.filed, revenue_reported: c.val, form_type: c.form }));
     out.push({
-      fiscal_year: Number(end.slice(0, 4)), fiscal_year_start: chosen.start!, fiscal_year_end: end,
+      // 52/53-week years ending in the first days of January belong to the prior fiscal year.
+      fiscal_year: Number(end.slice(0, 4)) - (end.slice(5, 7) === "01" && Number(end.slice(8, 10)) <= 7 ? 1 : 0), fiscal_year_start: chosen.start!, fiscal_year_end: end,
       revenue_reported: chosen.val, currency_reported: chosen.unit, form_type: chosen.form, filing_date: chosen.filed,
       accession_number: chosen.accn, taxonomy: chosen.taxonomy, xbrl_concept: chosen.concept,
       review_status: reason ? "needs_review" : "approved", review_reason: reason, superseded,
