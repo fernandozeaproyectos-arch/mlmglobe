@@ -43,7 +43,7 @@ export async function syncCompany(db: Db, company: { id: string; sec_cik: string
         revenue_reported: y.revenue_reported, currency_reported: y.currency_reported, source_url: filingUrl(cik, y.accession_number),
         source_quality: "A", review_status: y.review_status, review_reason: y.review_reason ?? (cur ? "changed_after_previous_value" : null),
         origin: "sec_edgar", form_type: y.form_type, filing_date: y.filing_date, accession_number: y.accession_number,
-        taxonomy: y.taxonomy, xbrl_concept: y.xbrl_concept, fx_source: y.currency_reported === "USD" ? null : null,
+        taxonomy: y.taxonomy, xbrl_concept: y.xbrl_concept,
         notes: y.superseded.length ? `Earlier reported values: ${y.superseded.map((s) => `${s.revenue_reported} (${s.form_type} ${s.accession_number})`).join("; ")}` : null,
       });
       if (error) { if (cur) await db.from("company_financials").update({ is_current: true }).eq("id", cur.id); throw new Error(error.message.slice(0, 200)); }
