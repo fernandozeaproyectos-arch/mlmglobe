@@ -9,6 +9,7 @@ import {
   type Format, type Nature, type PartnerType,
 } from "@/lib/articles";
 import { ArticlePanels, loadArticleBundle } from "./ArticlePanels";
+import { CoverPhoto } from "./CoverPhoto";
 
 export function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
