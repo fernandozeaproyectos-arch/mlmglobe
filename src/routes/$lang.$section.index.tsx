@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   getInstitutional, listAuthors, listCompanies, listMarkets, listNews, listPartner, listPeople, listRankings, searchSite,
 } from "@/lib/public/public.functions";
-import { PAGE_KEY, path, SEGMENTS, t, type Lang, type Section } from "@/lib/public/i18n";
+import { othersFor, PAGE_KEY, path, SEGMENTS, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, seo } from "@/lib/public/seo";
 import { ArticleItem, Empty, EmptyState, Initials, PageHeader, Pager, PartnerLabel } from "@/components/site/Parts";
 import { InquiryForm, NewsletterForm } from "@/components/site/Forms";
@@ -21,7 +21,7 @@ const Search = z.object({
   q: z.string().max(200).optional().catch(undefined),
 });
 
-type Loaded = { section: Section; origin: string; alternate: string | null; data: any; noindex: boolean; filtered: boolean };
+type Loaded = { section: Section; origin: string; alternate: Partial<Record<Lang, string>> | null; data: any; noindex: boolean; filtered: boolean };
 
 export const Route = createFileRoute("/$lang/$section/")({
   validateSearch: Search,
@@ -29,11 +29,10 @@ export const Route = createFileRoute("/$lang/$section/")({
   loader: async ({ params, context, deps, parentMatchPromise }): Promise<Loaded> => {
     const lang = params.lang as Lang;
     const section = (context as { section: Section }).section;
-    const other: Lang = lang === "en" ? "es" : "en";
     const origin = ((await parentMatchPromise) as any)?.loaderData?.origin ?? "";
     const page = deps.page ?? 1;
     const filtered = !!(deps.topic || deps.format || deps.country || deps.letter || (deps.type && deps.type !== "all") || page > 1);
-    const alt = path(other, section);
+    const alt = othersFor(lang, (l) => path(l, section));
     switch (section) {
       case "news": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listNews({ data: { lang, page, topic: deps.topic, format: deps.format, country: deps.country } }) };
       case "companies": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listCompanies({ data: { page, letter: deps.letter } }) };
@@ -73,14 +72,13 @@ export const Route = createFileRoute("/$lang/$section/")({
     const lang = params.lang as Lang;
     const L = t(lang);
     const s = loaderData.section;
-    const other = lang === "en" ? "es" : "en";
     const inst = s !== "news" && loaderData.data?.page?.title;
     const title = `${inst || (s === "rankings" && loaderData.noindex ? `${L.rankings} — ${L.coming_soon}` : L[s])} | MLM Globe`;
     const description = descFor(lang, s, loaderData);
     const self = path(lang, s);
     return seo({
       origin, lang, title, description, path: self, noindex: loaderData.noindex,
-      alternates: loaderData.alternate ? (lang !== "es" ? { en: self, es: path(other, s) } : { en: path(other, s), es: self }) : null,
+      alternates: loaderData.alternate,
       jsonLd: loaderData.noindex ? [] : [breadcrumb(origin, [{ name: L.home, path: `/${lang}` }, { name: L[s], path: self }])],
     });
   },

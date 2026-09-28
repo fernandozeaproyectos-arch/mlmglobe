@@ -5,7 +5,7 @@ import { publicDb, loadSettings, siteOrigin, cleanQuery } from "./db.server";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
-const LangZ = z.enum(["en", "es"]);
+const LangZ = z.enum(["en", "es", "pt"]);
 const SlugZ = z.string().min(1).max(200).regex(/^[a-z0-9-]+$/);
 const PAGE_SIZE = 20;
 
@@ -91,7 +91,7 @@ export const listNews = createServerFn({ method: "GET" })
     return { items, total: r.count ?? 0, page, pageSize: PAGE_SIZE, topics, formats: fmts, countries };
   });
 
-async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es", slug: string) {
+async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es" | "pt", slug: string) {
   const [sources, topics, comps, people, countries, corrections, trans] = await Promise.all([
     db.from("public_article_sources").select("role,is_primary,publication_name,source_title,url,published_date,archive_url").eq("article_language", lang).eq("article_slug", slug),
     db.from("public_article_topics").select("slug_en,slug_es,name_en,name_es").eq("article_language", lang).eq("article_slug", slug),
@@ -225,7 +225,7 @@ export const getPerson = createServerFn({ method: "GET" })
   });
 
 /* ------------------------------------------------------------ markets */
-async function activeCountries(db: ReturnType<typeof publicDb>, lang: "en" | "es") {
+async function activeCountries(db: ReturnType<typeof publicDb>, lang: "en" | "es" | "pt") {
   const mk = must<Row[]>(await db.from("public_company_markets").select("iso_code").limit(2000));
   const ac = must<Row[]>(await db.from("public_article_countries").select("iso_code").eq("article_language", lang).limit(2000));
   const isos = uniq([...mk, ...ac].map((r) => r.iso_code));
@@ -312,8 +312,8 @@ export const getInstitutional = createServerFn({ method: "GET" })
   .handler(async ({ data: { lang, key } }) => {
     const db = publicDb();
     const page = one(await db.from("public_institutional_pages").select("*").eq("page_language", lang).eq("page_key", key).maybeSingle());
-    const other = one(await db.from("public_institutional_pages").select("page_key").eq("page_language", lang === "en" ? "es" : "en").eq("page_key", key).maybeSingle());
-    return { page, counterpartPublished: !!other };
+    const others = must<Row[]>(await db.from("public_institutional_pages").select("page_language").neq("page_language", lang).eq("page_key", key));
+    return { page, counterpartPublished: others.length > 0, publishedLangs: others.map((o) => o.page_language as string) };
   });
 
 /* ------------------------------------------------------------ search */

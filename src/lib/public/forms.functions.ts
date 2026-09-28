@@ -12,7 +12,7 @@ const REJECT = { ok: false as const };
 const MIN_FILL_MS = 2500;
 
 const base = {
-  lang: z.enum(["en", "es"]),
+  lang: z.enum(["en", "es", "pt"]),
   sourcePath: z.string().max(300).regex(/^\/[A-Za-z0-9/_\-.]*$/),
   hp: z.string().max(0), // honeypot must stay empty
   startedAt: z.number().int(),

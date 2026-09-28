@@ -1,12 +1,12 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
-import { fmtDate, path, t, type Lang, type Section } from "@/lib/public/i18n";
+import { fmtDate, othersFor, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, clip, publisher, seo, stripHtml } from "@/lib/public/seo";
 import { DefList, Initials, PageHeader, PartnerLabel, SectionTitle, SourceList } from "@/components/site/Parts";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Loaded = { section: Section; origin: string; data: any; alternate: string | null };
+type Loaded = { section: Section; origin: string; data: any; alternate: Partial<Record<Lang, string>> | null };
 
 export const Route = createFileRoute("/$lang/$section/$slug")({
   loader: async ({ params, context, parentMatchPromise }): Promise<Loaded> => {
@@ -15,22 +15,21 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     const slug = params.slug;
     if (!/^[a-z0-9-]{1,200}$/.test(slug)) throw notFound();
     const origin: string = ((await parentMatchPromise) as any)?.loaderData?.origin ?? "";
-    const other: Lang = lang === "en" ? "es" : "en";
     let data: any = null;
-    let alternate: string | null = null;
+    let alternate: Partial<Record<Lang, string>> | null = null;
     switch (section) {
       case "news": case "partner":
         data = await getArticle({ data: { lang, slug, partner: section === "partner" } });
         if (data && "redirectTo" in data) throw redirect({ href: path(lang, section, data.redirectTo), statusCode: 301 });
-        if (data?.counterpart) alternate = path(other, section, data.counterpart.slug);
+        if (data?.counterpart) alternate = { [data.counterpart.lang as Lang]: path(data.counterpart.lang, section, data.counterpart.slug) };
         break;
-      case "companies": data = await getCompany({ data: { lang, slug } }); if (data) alternate = path(other, section, slug); break;
-      case "people": data = await getPerson({ data: { lang, slug } }); if (data) alternate = path(other, section, slug); break;
-      case "authors": data = await getAuthor({ data: { lang, slug } }); if (data) alternate = path(other, section, slug); break;
-      case "data": data = await getEdition({ data: { slug } }); if (data) alternate = path(other, section, slug); break;
+      case "companies": data = await getCompany({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
+      case "people": data = await getPerson({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
+      case "authors": data = await getAuthor({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
+      case "data": data = await getEdition({ data: { slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
       case "markets":
         data = await getMarket({ data: { lang, slug } });
-        if (data) alternate = path(other, section, other === "en" ? data.country.slug_en : data.country.slug_es);
+        if (data) alternate = othersFor(lang, (l) => path(l, section, l === "es" ? data.country.slug_es : data.country.slug_en));
         break;
       default: throw notFound();
     }
@@ -45,10 +44,8 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     const s = loaderData.section;
     const d = loaderData.data;
     const self = path(lang, s, params.slug);
-    const other = lang === "en" ? "es" : "en";
-    const alternates = loaderData.alternate ? (lang !== "es" ? { en: self, es: loaderData.alternate } : { en: loaderData.alternate, es: self }) : null;
+    const alternates = loaderData.alternate;
     const crumbs = [{ name: L.home, path: `/${lang}` }, { name: L[s === "data" ? "rankings" : s], path: path(lang, s === "data" ? "rankings" : s) }];
-    void other;
     if (s === "news" || s === "partner") {
       const a = d.article;
       const description = clip(a.dek || stripHtml(a.body_html));
@@ -109,7 +106,7 @@ function Detail() {
           {a.author_name && <>{L.by} {a.author_slug ? <a className="text-brand hover:text-burgundy" href={path(lang, "authors", a.author_slug)}>{a.author_name}</a> : a.author_name} · </>}
           {L.published} <time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
-          {alternate && <> · <a className="text-brand underline" href={alternate} hrefLang={lang === "en" ? "es" : "en"}>{L.read_in}</a></>}
+          {alternate && Object.keys(alternate).length > 0 && <> · {L.read_in} {Object.entries(alternate).map(([l, h]) => <a key={l} className="text-brand underline" href={h} hrefLang={l}>{t(l as Lang).other_lang}</a>)}</>}
         </p>
         <div className="prose-article mt-8 " dangerouslySetInnerHTML={{ __html: a.body_html }} />
         {d.corrections.length > 0 && (
