@@ -1,7 +1,10 @@
 /** Central typed route and locale contract for the public site. All translated URL segments live here. */
-export type Lang = "en" | "es";
-export const LANGS: Lang[] = ["en", "es"];
-export const isLang = (v: string): v is Lang => v === "en" || v === "es";
+export type Lang = "en" | "es" | "pt";
+export const LANGS: Lang[] = ["en", "es", "pt"];
+export const isLang = (v: string): v is Lang => v === "en" || v === "es" || v === "pt";
+export const LANG_LABEL: Record<Lang, string> = { en: "English", es: "Español", pt: "Português" };
+/** Reference data (countries, topics, rankings…) exists in English and Spanish; Portuguese uses the English values. */
+export const dataLang = (l: Lang): "en" | "es" => (l === "es" ? "es" : "en");
 
 export type Section =
   | "news" | "companies" | "people" | "markets" | "rankings" | "data" | "partner" | "search" | "authors"
@@ -9,24 +12,24 @@ export type Section =
   | "contact" | "newsletter" | "privacy" | "terms";
 
 export const SEGMENTS: Record<Section, Record<Lang, string>> = {
-  news: { en: "news", es: "noticias" },
-  companies: { en: "companies", es: "companias" },
-  people: { en: "people", es: "personas" },
-  markets: { en: "markets", es: "mercados" },
-  rankings: { en: "rankings", es: "rankings" },
-  data: { en: "data", es: "datos" },
-  partner: { en: "partner", es: "partner" },
-  search: { en: "search", es: "buscar" },
-  authors: { en: "authors", es: "autores" },
-  about: { en: "about", es: "acerca-de" },
-  "editorial-policy": { en: "editorial-policy", es: "politica-editorial" },
-  "sources-verification": { en: "sources-and-verification", es: "fuentes-y-verificacion" },
-  "corrections-policy": { en: "corrections-policy", es: "politica-de-correcciones" },
-  "partner-policy": { en: "partner-policy", es: "politica-de-contenido-partner" },
-  contact: { en: "contact", es: "contacto" },
-  newsletter: { en: "newsletter", es: "boletin" },
-  privacy: { en: "privacy", es: "privacidad" },
-  terms: { en: "terms", es: "terminos" },
+  news: { en: "news", es: "noticias", pt: "noticias" },
+  companies: { en: "companies", es: "companias", pt: "empresas" },
+  people: { en: "people", es: "personas", pt: "pessoas" },
+  markets: { en: "markets", es: "mercados", pt: "mercados" },
+  rankings: { en: "rankings", es: "rankings", pt: "rankings" },
+  data: { en: "data", es: "datos", pt: "dados" },
+  partner: { en: "partner", es: "partner", pt: "parceiros" },
+  search: { en: "search", es: "buscar", pt: "buscar" },
+  authors: { en: "authors", es: "autores", pt: "autores" },
+  about: { en: "about", es: "acerca-de", pt: "sobre" },
+  "editorial-policy": { en: "editorial-policy", es: "politica-editorial", pt: "politica-editorial" },
+  "sources-verification": { en: "sources-and-verification", es: "fuentes-y-verificacion", pt: "fontes-e-verificacao" },
+  "corrections-policy": { en: "corrections-policy", es: "politica-de-correcciones", pt: "politica-de-correcoes" },
+  "partner-policy": { en: "partner-policy", es: "politica-de-contenido-partner", pt: "politica-de-conteudo-de-parceiros" },
+  contact: { en: "contact", es: "contacto", pt: "contato" },
+  newsletter: { en: "newsletter", es: "boletin", pt: "newsletter" },
+  privacy: { en: "privacy", es: "privacidad", pt: "privacidade" },
+  terms: { en: "terms", es: "terminos", pt: "termos" },
 };
 
 /** Sections that accept a /<slug> detail page. */
@@ -70,7 +73,7 @@ const L = {
     partner_cta_title: "Work with MLM Globe", partner_cta_text: "Reach decision-makers across direct selling through clearly labelled Partner Content, kept separate from our editorial coverage.", partner_cta_btn: "Partner inquiries",
     error_title: "This page didn't load", error_text: "Something went wrong on our side. Please try again in a moment.", retry: "Try again", search_hint: "Search news, companies, people and markets", how_we_work: "How we work", rankings_soon_text: "MLM Globe is preparing evidence-based rankings and data products.",
     by: "By", published: "Published", updated: "Updated", sources: "Sources", corrections: "Corrections", related: "Related coverage",
-    read_in: "Read in Spanish", share: "Share", evidence: "Evidence and sources", last_reviewed: "Last reviewed",
+    read_in: "Also available in", share: "Share", evidence: "Evidence and sources", last_reviewed: "Last reviewed",
     origin: "Origin", founded: "Founded", category: "Category", status: "Status", parent: "Parent company", website: "Official website",
     legal_name: "Legal name", trade_name: "Trade name", operations: "Market operations", current_people: "People",
     coverage: "Coverage", appearances: "Ranking appearances", roles: "Roles and affiliations", links: "Links",
@@ -113,7 +116,7 @@ const L = {
     partner_cta_title: "Trabaja con MLM Globe", partner_cta_text: "Llega a quienes deciden en la venta directa con Contenido Partner claramente etiquetado y separado de nuestra cobertura editorial.", partner_cta_btn: "Consultas partner",
     error_title: "Esta página no cargó", error_text: "Algo falló de nuestro lado. Inténtalo de nuevo en un momento.", retry: "Reintentar", search_hint: "Busca noticias, compañías, personas y mercados", how_we_work: "Cómo trabajamos", rankings_soon_text: "MLM Globe prepara rankings y productos de datos basados en evidencia.",
     by: "Por", published: "Publicado", updated: "Actualizado", sources: "Fuentes", corrections: "Correcciones", related: "Cobertura relacionada",
-    read_in: "Leer en inglés", share: "Compartir", evidence: "Evidencia y fuentes", last_reviewed: "Última revisión",
+    read_in: "También disponible en", share: "Compartir", evidence: "Evidencia y fuentes", last_reviewed: "Última revisión",
     origin: "Origen", founded: "Fundación", category: "Categoría", status: "Estado", parent: "Empresa matriz", website: "Sitio oficial",
     legal_name: "Razón social", trade_name: "Nombre comercial", operations: "Operaciones por mercado", current_people: "Personas",
     coverage: "Cobertura", appearances: "Apariciones en rankings", roles: "Cargos y vínculos", links: "Enlaces",
@@ -146,5 +149,5 @@ export const t = (lang: Lang): Labels => L[lang] as unknown as Labels;
 
 export function fmtDate(d: string | null | undefined, lang: Lang) {
   if (!d) return null;
-  return new Date(d).toLocaleDateString(lang === "es" ? "es-ES" : "en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+  return new Date(d).toLocaleDateString(lang === "es" ? "es-ES" : lang === "pt" ? "pt-BR" : "en-GB", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 }
