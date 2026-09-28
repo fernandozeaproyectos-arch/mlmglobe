@@ -43,6 +43,7 @@ import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id
 import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
 import { Route as ApiPublicIngestRouteImport } from './routes/api/public/ingest'
 import { Route as ApiPublicMonitorTickRouteImport } from './routes/api/public/monitor.tick'
+import { Route as ApiPublicCoverLangSlugRouteImport } from './routes/api/public/cover.$lang.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -214,6 +215,11 @@ const ApiPublicMonitorTickRoute = ApiPublicMonitorTickRouteImport.update({
   path: '/api/public/monitor/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCoverLangSlugRoute = ApiPublicCoverLangSlugRouteImport.update({
+  id: '/api/public/cover/$lang/$slug',
+  path: '/api/public/cover/$lang/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -250,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -282,6 +289,7 @@ export interface FileRoutesByTo {
   '/$lang/$section': typeof LangSectionIndexRoute
   '/admin/articles': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -319,6 +327,7 @@ export interface FileRoutesById {
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
     | '/$lang/$section/'
     | '/admin/articles/'
     | '/api/public/monitor/tick'
+    | '/api/public/cover/$lang/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -389,6 +399,7 @@ export interface FileRouteTypes {
     | '/$lang/$section'
     | '/admin/articles'
     | '/api/public/monitor/tick'
+    | '/api/public/cover/$lang/$slug'
   id:
     | '__root__'
     | '/'
@@ -425,6 +436,7 @@ export interface FileRouteTypes {
     | '/$lang/$section/'
     | '/admin/articles/'
     | '/api/public/monitor/tick'
+    | '/api/public/cover/$lang/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -436,6 +448,7 @@ export interface RootRouteChildren {
   FeedsFileRoute: typeof FeedsFileRoute
   ApiPublicIngestRoute: typeof ApiPublicIngestRoute
   ApiPublicMonitorTickRoute: typeof ApiPublicMonitorTickRoute
+  ApiPublicCoverLangSlugRoute: typeof ApiPublicCoverLangSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -678,6 +691,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMonitorTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cover/$lang/$slug': {
+      id: '/api/public/cover/$lang/$slug'
+      path: '/api/public/cover/$lang/$slug'
+      fullPath: '/api/public/cover/$lang/$slug'
+      preLoaderRoute: typeof ApiPublicCoverLangSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -778,6 +798,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedsFileRoute: FeedsFileRoute,
   ApiPublicIngestRoute: ApiPublicIngestRoute,
   ApiPublicMonitorTickRoute: ApiPublicMonitorTickRoute,
+  ApiPublicCoverLangSlugRoute: ApiPublicCoverLangSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
