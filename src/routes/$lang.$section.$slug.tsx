@@ -57,7 +57,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
         publisher: publisher(origin, "MLM Globe"),
       });
       const image = a.image_path ? `${origin}/api/public/cover/${lang}/${a.slug}` : null;
-      if (image && s === "news") (ld[1] as Record<string, unknown>).image = image;
+      if (image && s === "news") (ld[1] as Record<string, unknown>)["image"] = image;
       return seo({ origin, lang, title: `${a.title} | MLM Globe`, description, path: self, ogType: "article", alternates, largePreview: true, jsonLd: ld, image });
     }
     const name = s === "companies" ? (d.company.trade_name ?? d.company.legal_name)
