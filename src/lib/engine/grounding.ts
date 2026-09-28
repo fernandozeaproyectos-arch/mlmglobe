@@ -68,7 +68,8 @@ export function entitySupported(name: string, source: string, idx = entityIndex(
 }
 
 /** Returns the list of claims in `text` that are not present in `source`. */
-export function unsupportedClaims(text: string, source: string) {
+export function unsupportedClaims(text: string, source: string, selfNames: string[] = []) {
+  const self = new Set(selfNames.map(nameNorm).filter((n) => n.includes(" ")));
   const src = norm(source);
   const idx = entityIndex(source);
   const nums = (t: string) => [...t.matchAll(/\d[\d.,]*\d|\d/g)].map((m) => digits(m[0]));
@@ -79,7 +80,8 @@ export function unsupportedClaims(text: string, source: string) {
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
   const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
-  for (const m of text.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'.-]*(?:\s+[A-Z\u00C0-\u00DD][\p{L}'.-]*)+)/gu)) {
+  // Line breaks are structural separators (a heading and the next paragraph are never one name).
+  for (const m of text.split(/\n+/).flatMap((line) => [...line.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'.-]*(?:[^\S\n]+[A-Z\u00C0-\u00DD][\p{L}'.-]*)+)/gu)])) {
     const words = m[1]!.replace(/[.,]+$/, "").split(/\s+/); if (STOP.test(words[0]!)) words.shift();
     if (words.length < 2) continue;
     // Capitalisation alone is not evidence: keep only the distinctive words that the source does not support.
@@ -87,6 +89,7 @@ export function unsupportedClaims(text: string, source: string) {
     if (!odd.length) continue;
     while (words.length > 1 && COMMON.has(nameNorm(words[0]!))) words.shift(); // e.g. "CEO Jane Doe" -> "Jane Doe"
     const name = words.join(" ");
+    if (self.has(nameNorm(name))) continue; // the configured publication name only
     if (!entitySupported(name, source, idx)) out.push(`name: ${name}`);
   }
   return [...new Set(out)];

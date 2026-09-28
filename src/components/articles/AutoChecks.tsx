@@ -25,7 +25,7 @@ export function AutoChecks({ id }: { id: string }) {
       {res && (
         <div role="status" className="mt-2">
           <p>State: {res.state}. The article was not published.</p>
-          {res.reasons.length > 0 && <p>Automatic check problems: {res.reasons.join(", ")}</p>}
+          {res.reasons.length > 0 && <div>Automatic check problems:<ul className="list-disc pl-5">{res.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
           <p>{res.blockers.length ? `Remaining blockers: ${res.blockers.join(", ")}` : "No publication blockers remain."}</p>
         </div>
       )}

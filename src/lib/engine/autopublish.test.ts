@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoVerificationProblems, findCompanyStatement, mentionsMatter } from "./autopublish";
+import { autoVerificationProblems, explainCompanyStatement, findCompanyStatement, mentionsMatter } from "./autopublish";
 
 const ev = "The Federal Trade Commission (FTC) alleges Acme misled consumers. The proposed order would require Acme to pay $225 million. ".repeat(3);
 const base = { title: "FTC Proposed $225 Million Order Against Acme", dek: null, evidence: ev, primaryTier: "tier_a", primaryVerified: true, enhanced: true };
@@ -22,6 +22,21 @@ describe("automatic verification", () => {
   });
   it("requires tier A/B primary on sensitive stories", () => {
     expect(autoVerificationProblems({ ...base, primaryTier: "tier_c", bodyHtml: "<p>The FTC alleges Acme misled consumers.</p>" })).toContain("primary_not_tier_a_or_b");
+  });
+});
+
+describe("fact-check parsing corrections", () => {
+  it("does not merge a heading with the next sentence into one name", () => {
+    expect(autoVerificationProblems({ ...base, bodyHtml: "<h2>Procedural Status</h2><p>The FTC alleges Acme misled consumers.</p>" }).some((r) => r.includes("The FTC"))).toBe(false);
+  });
+  it("allows the configured publication name only", () => {
+    const b = { ...base, bodyHtml: "<p>The FTC alleges Acme misled consumers. MLM Globe will update this report.</p>" };
+    expect(autoVerificationProblems({ ...b, selfNames: ["MLM Globe"] })).toEqual([]);
+    expect(autoVerificationProblems(b)).toContain("unsupported name: MLM Globe");
+  });
+  it("still flags a genuine company statement in evidence for editorial review", () => {
+    const s = findCompanyStatement("Acme said it disagrees with the complaint.", ["Acme"])!;
+    expect(explainCompanyStatement(s, ["Acme"])).toMatch(/"Acme".*"said"/);
   });
 });
 
