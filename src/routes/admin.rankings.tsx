@@ -7,13 +7,14 @@ import { Crud } from "@/components/admin/Crud";
 import { Guard, History } from "@/components/admin/access";
 import { Empty, ErrorState, Loading } from "@/components/admin/states";
 import { must } from "@/lib/articles";
+import { AccountsAdmin, CorrectionRequestsAdmin, FinancialsAdmin, GlobalRevenueAdmin, MetricHistoryAdmin, SecAdmin } from "@/components/admin/RankingsPhase1";
 
 const E = Constants.public.Enums;
 export const Route = createFileRoute("/admin/rankings")({
   component: () => <Guard section="rankings" title="Rankings">{() => <Rankings />}</Guard>,
 });
 
-const TABS = ["Breakdown", "Metrics", "Snapshots", "Methodologies", "Editions", "Entries", "Entry metrics", "Entry sources", "Corrections"] as const;
+const TABS = ["Global Revenue", "Financials", "SEC", "Official accounts", "Metric history", "Correction requests", "Breakdown", "Metrics", "Snapshots", "Methodologies", "Editions", "Entries", "Entry metrics", "Entry sources", "Corrections"] as const;
 
 function Breakdown() {
   const [ed, setEd] = useState("");
@@ -53,12 +54,18 @@ function Breakdown() {
 }
 
 function Rankings() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Breakdown");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Global Revenue");
   const src = { type: "fk" as const, fk: { table: "sources", label: "url" } };
   return (
     <div>
       <p className="mb-3 text-sm text-muted-foreground">Payment, advertising, partner status and MLM Globe traffic never affect a ranking; commercial metrics are refused by the database.</p>
       <div role="tablist" className="mb-4 flex flex-wrap gap-1">{TABS.map((t) => <button key={t} role="tab" aria-selected={tab === t} type="button" className={`rounded border px-2 py-1 text-sm ${tab === t ? "font-semibold underline" : ""}`} onClick={() => setTab(t)}>{t}</button>)}</div>
+      {tab === "Global Revenue" && <GlobalRevenueAdmin canPublish />}
+      {tab === "Financials" && <FinancialsAdmin />}
+      {tab === "SEC" && <SecAdmin />}
+      {tab === "Official accounts" && <AccountsAdmin />}
+      {tab === "Metric history" && <MetricHistoryAdmin />}
+      {tab === "Correction requests" && <CorrectionRequestsAdmin />}
       {tab === "Breakdown" && <Breakdown />}
       {tab === "Metrics" && <Crud table="metric_definitions" title="Metric definitions" pk={["metric_key"]} orderBy="metric_key" canWrite canDelete defaults={{ active: true, allowed_source_tiers: ["tier_a", "tier_b"] }}
         fields={[{ key: "metric_key", type: "text", required: true }, { key: "label_en", type: "text", required: true }, { key: "label_es", type: "text", required: true }, { key: "unit", type: "text", required: true }, { key: "favorable_direction", type: "text", required: true, help: "higher or lower" }, { key: "periodicity", type: "text", required: true }, { key: "normalization_method", type: "text", required: true }, { key: "allowed_source_tiers", type: "array", help: "comma-separated tiers" }, { key: "active", type: "bool" }, { key: "description_en", type: "textarea", required: true, list: false }, { key: "description_es", type: "textarea", required: true, list: false }, { key: "methodology_notes", type: "textarea", list: false }]} />}

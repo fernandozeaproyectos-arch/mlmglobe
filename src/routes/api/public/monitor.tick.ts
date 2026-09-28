@@ -39,7 +39,17 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
             }
           }
         }
-        return Response.json({ ...result, autoDraft });
+        // SEC EDGAR revenue sync: at most once a day per company (cached), only companies with a confirmed CIK.
+        let sec: unknown = { skipped: "not the daily slot" };
+        if (new Date().getUTCHours() === 6) {
+          try {
+            const { syncDue } = await import("@/lib/rankings/sec.server");
+            sec = await syncDue(supabaseAdmin as never);
+          } catch (e) {
+            sec = { error: (e as Error).message.slice(0, 200) };
+          }
+        }
+        return Response.json({ ...result, autoDraft, sec });
       },
     },
   },
