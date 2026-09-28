@@ -56,7 +56,9 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
         author: a.author_name ? { "@type": "Person", name: a.author_name, ...(a.author_slug ? { url: `${origin}${path(lang, "authors", a.author_slug)}` } : {}) } : undefined,
         publisher: publisher(origin, "MLM Globe"),
       });
-      return seo({ origin, lang, title: `${a.title} | MLM Globe`, description, path: self, ogType: "article", alternates, largePreview: true, jsonLd: ld });
+      const image = a.image_path ? `${origin}/api/public/cover/${lang}/${a.slug}` : null;
+      if (image && s === "news") (ld[1] as Record<string, unknown>).image = image;
+      return seo({ origin, lang, title: `${a.title} | MLM Globe`, description, path: self, ogType: "article", alternates, largePreview: true, jsonLd: ld, image });
     }
     const name = s === "companies" ? (d.company.trade_name ?? d.company.legal_name)
       : s === "people" ? d.person.full_name : s === "authors" ? d.author.display_name
