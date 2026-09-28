@@ -106,8 +106,9 @@ $q$);
 SELECT pg_temp.chk('fixtures', 'system', 'topics, media, people, articles, publication', $q$
   INSERT INTO public.topics (id, name_en, name_es, slug_en, slug_es, active, is_public) VALUES
     (@@t_pub@@, 'Zsec Industry', 'Zsec Industria', 'zsec-industry', 'zsec-industria', true, true);
-  INSERT INTO public.media_assets (id, storage_path, rights_basis, rights_internal_notes, alt_en, alt_es, mime_type) VALUES
-    (@@img_pub@@, 'zsec/pub.jpg', 'licensed', 'SECRET RIGHTS NOTE', 'Distribution hub', 'Centro de distribución', 'image/jpeg');
+  -- 0023: fixture image carries confirmed rights and a recorded source (same model as block5)
+  INSERT INTO public.media_assets (id, storage_path, rights_basis, rights_status, image_source, rights_internal_notes, alt_en, alt_es, mime_type) VALUES
+    (@@img_pub@@, 'zsec/pub.jpg', 'owned', 'owned', 'MLM Globe test fixture', 'SECRET RIGHTS NOTE', 'Distribution hub', 'Centro de distribución', 'image/jpeg');
   INSERT INTO public.people (id, full_name, slug, person_type) VALUES
     (@@pp1@@, 'Zsec Person One', 'zsec-p1', 'executive'), (@@pp2@@, 'Zsec Person Two', 'zsec-p2', 'field_leader');
   -- published editorial article with a tier_d primary
