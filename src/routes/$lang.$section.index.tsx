@@ -61,8 +61,8 @@ export const Route = createFileRoute("/$lang/$section/")({
         const key = PAGE_KEY[section] as any;
         const r = await getInstitutional({ data: { lang, key } });
         const published = !!r.page || section === "about";
-        const bothPublished = section === "about" ? true : !!r.page && r.counterpartPublished;
-        return { section, origin, alternate: bothPublished ? alt : null, filtered: false, noindex: !published, data: r };
+        const pubAlt = section === "about" ? alt : r.page ? Object.fromEntries(Object.entries(alt).filter(([l]) => (r.publishedLangs ?? []).includes(l))) : {};
+        return { section, origin, alternate: Object.keys(pubAlt).length ? pubAlt : null, filtered: false, noindex: !published, data: r };
       }
     }
   },
