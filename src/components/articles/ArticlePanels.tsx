@@ -546,7 +546,7 @@ function TranslationPanel({ id, role, bundle }: { id: string; role: Role | null;
           )}
         </>
       ) : mayCreate ? (
-        <button type="button" disabled={busy} className="rounded border px-3 py-1 text-sm" onClick={create}>Create {targetLang.toUpperCase()} translation draft (copies relationships)</button>
+        <select aria-label="Translation language" value={targetLang} onChange={(e) => setTargetLang(e.target.value as "en" | "es" | "pt")} className="mr-2 rounded border px-1 text-sm">{langChoices.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select><button type="button" disabled={busy} className="rounded border px-3 py-1 text-sm" onClick={create}>Create {targetLang.toUpperCase()} translation draft (copies relationships)</button>
       ) : <p className="text-sm text-muted-foreground">No counterpart yet.</p>}
       <Err />
     </Box>

@@ -10,7 +10,7 @@ export function autoVerificationProblems(i: VerifyInput): string[] {
   const out: string[] = [];
   const body = stripHtml(i.bodyHtml);
   const all = `${i.title}. ${stripHtml(i.dek ?? "")}. ${body}`;
-  if (/To verify before publication|Pendiente de verificar/i.test(i.bodyHtml)) out.push("open_verification_items");
+  if (/To verify before publication|Pendiente de verificar|A verificar antes da publicação/i.test(i.bodyHtml)) out.push("open_verification_items");
   if (!i.primaryVerified) out.push("primary_source_unverified");
   if (i.enhanced && !["tier_a", "tier_b"].includes(i.primaryTier ?? "")) out.push("primary_not_tier_a_or_b");
   if (i.evidence.trim().length < 200) out.push("insufficient_stored_evidence");

@@ -238,6 +238,6 @@ export function verificationCoverage(questions: string[], records: EvidenceRecor
 }
 /** Reads the "To verify before publication" list items from a draft body without changing it. */
 export function verifyItems(bodyHtml: string) {
-  const m = bodyHtml.match(/<h2>(To verify before publication|Pendiente de verificar)<\/h2>\s*<ul>([\s\S]*?)<\/ul>/);
+  const m = bodyHtml.match(/<h2>(To verify before publication|Pendiente de verificar|A verificar antes da publicação)<\/h2>\s*<ul>([\s\S]*?)<\/ul>/);
   return m ? [...m[2]!.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => clean(x[1]!)) : [];
 }
