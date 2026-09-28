@@ -507,7 +507,7 @@ function TranslationPanel({ id, role, bundle }: { id: string; role: Role | null;
   const otherId = t ? (t.source_article_id === id ? t.target_article_id : t.source_article_id) : null;
   const other = useQuery({ queryKey: ["article-lite", otherId], enabled: !!otherId && side, queryFn: () => must(supabase.from("articles").select("id,title,dek,body_html,article_language").eq("id", otherId!).single()) });
   const langChoices = (["en", "es", "pt"] as const).filter((l) => l !== a.article_language);
-  const [targetLang, setTargetLang] = useState<"en" | "es" | "pt">(langChoices[0]);
+  const [targetLang, setTargetLang] = useState<"en" | "es" | "pt">(langChoices[0] ?? "en");
   const glossary = useQuery({ queryKey: ["glossary", targetLang], enabled: side, queryFn: () => must(supabase.from("glossary_terms").select("id,term,definition_html").eq("term_language", targetLang).order("term").limit(100)) });
   const mayCreate = canPublish(role) || role === "translator";
 
@@ -546,7 +546,7 @@ function TranslationPanel({ id, role, bundle }: { id: string; role: Role | null;
           )}
         </>
       ) : mayCreate ? (
-        <select aria-label="Translation language" value={targetLang} onChange={(e) => setTargetLang(e.target.value as "en" | "es" | "pt")} className="mr-2 rounded border px-1 text-sm">{langChoices.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select><button type="button" disabled={busy} className="rounded border px-3 py-1 text-sm" onClick={create}>Create {targetLang.toUpperCase()} translation draft (copies relationships)</button>
+        <div><select aria-label="Translation language" value={targetLang} onChange={(e) => setTargetLang(e.target.value as "en" | "es" | "pt")} className="mr-2 rounded border px-1 text-sm">{langChoices.map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}</select><button type="button" disabled={busy} className="rounded border px-3 py-1 text-sm" onClick={create}>Create {targetLang.toUpperCase()} translation draft (copies relationships)</button></div>
       ) : <p className="text-sm text-muted-foreground">No counterpart yet.</p>}
       <Err />
     </Box>
