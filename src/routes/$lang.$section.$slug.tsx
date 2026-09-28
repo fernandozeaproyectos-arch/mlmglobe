@@ -108,6 +108,16 @@ function Detail() {
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
           {alternate && Object.keys(alternate).length > 0 && <> · {L.read_in} {Object.entries(alternate).map(([l, h]) => <a key={l} className="text-brand underline" href={h} hrefLang={l}>{t(l as Lang).other_lang}</a>)}</>}
         </p>
+        {a.image_path && (
+          <figure className="mt-8">
+            <img src={`/api/public/cover/${lang}/${a.slug}`} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
+            {(a.image_caption || a.image_credit) && (
+              <figcaption className="mt-2 text-sm text-muted-foreground">
+                {a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit && <span>{a.image_credit}</span>}
+              </figcaption>
+            )}
+          </figure>
+        )}
         <div className="prose-article mt-8 " dangerouslySetInnerHTML={{ __html: a.body_html }} />
         {d.corrections.length > 0 && (
           <section className="mt-12 rounded-md border-l-4 border-burgundy bg-surface p-5"><h2 className="font-display text-xl text-brand">{L.corrections}</h2>
