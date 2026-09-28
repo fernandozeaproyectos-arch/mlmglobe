@@ -165,3 +165,19 @@ export const regenerateDraft = createServerFn({ method: "POST" })
       p_details: { signal_id: s.id, evidence_used: pkg.used, package_chars: pkg.text.length, ai_calls: 1, retries: 0 } } as never);
     return { aiCalls: 1, retries: 0, packageChars: pkg.text.length, evidenceUsed: pkg.used, removedParagraphs: g.removed, toVerify: g.open_questions.length };
   });
+
+/** Editor/admin: run the existing automatic checks on one unpublished draft. Never publishes. */
+export const runAutoChecks = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ articleId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const role = await roleOf(context.supabase as never, context.userId);
+    if (role !== "admin" && role !== "editor") throw new Error("Only editors and admins can run automatic checks.");
+    const { data: a } = await context.supabase.from("articles").select("id,state").eq("id", data.articleId).maybeSingle();
+    if (!a) throw new Error("Article not found or not visible to you.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { autoPublish } = await import("./autopublish.server");
+    const r = await autoPublish(supabaseAdmin as never, data.articleId, { publish: false });
+    const { data: blockers } = await supabaseAdmin.rpc("article_publication_blockers", { p_article_id: data.articleId });
+    return { ...r, blockers: (blockers as string[] | null) ?? [] };
+  });

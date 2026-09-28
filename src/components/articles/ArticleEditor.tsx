@@ -10,6 +10,7 @@ import {
 } from "@/lib/articles";
 import { ArticlePanels, loadArticleBundle } from "./ArticlePanels";
 import { CoverPhoto } from "./CoverPhoto";
+import { AutoChecks } from "./AutoChecks";
 
 export function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -187,6 +188,7 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
           {busy ? "Saving…" : id ? "Save" : "Create draft"}
         </button>
         {!canPublish(role) && <p className="mt-2 text-xs text-muted-foreground">Your role can move articles up to in review; publication is reserved to editors and admins.</p>}
+        {id && canPublish(role) && a && a.state !== "published" && a.state !== "retired" && <AutoChecks id={id} />}
       </Box>
       {id && bundle.data && <ArticlePanels id={id} role={role} bundle={bundle.data} form={f} imageMissing={!f.featured_image_id} />}
     </div>
