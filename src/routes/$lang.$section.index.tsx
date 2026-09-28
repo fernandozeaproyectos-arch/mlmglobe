@@ -8,6 +8,7 @@ import { breadcrumb, seo } from "@/lib/public/seo";
 import { ArticleItem, Empty, EmptyState, Initials, PageHeader, Pager, PartnerLabel } from "@/components/site/Parts";
 import { InquiryForm, NewsletterForm } from "@/components/site/Forms";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
+import { RankingsHub } from "@/components/site/Rankings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const parent = getRouteApi("/$lang");
