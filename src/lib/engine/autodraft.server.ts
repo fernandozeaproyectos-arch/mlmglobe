@@ -71,7 +71,7 @@ export async function autoDraftOnce(db: Db) {
   const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string };
-  for (const s of (cands ?? []) as unknown as { id: string; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; watchlist_items: W }[]) {
+  for (const s of (cands ?? []) as unknown as { id: string; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; watchlist_items: W }[]) {
     const w = s.watchlist_items;
     if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
