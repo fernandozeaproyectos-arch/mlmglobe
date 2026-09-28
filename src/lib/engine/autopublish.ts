@@ -28,9 +28,14 @@ export function autoVerificationProblems(i: VerifyInput): string[] {
 /** Sentences in official-domain text that look like the company speaking. */
 export function findCompanyStatement(text: string, companyNames: string[]): string | null {
   const names = companyNames.map((n) => n.toLowerCase()).filter((n) => n.length >= 3);
+  const cue = /\b(said|statement|spokes\w*|responded|comment\w*|we (are|have|will|remain))\b/;
   for (const s of text.split(/(?<=[.!?])\s+/)) {
     const l = s.toLowerCase();
-    if (names.some((n) => l.includes(n)) && /\b(said|statement|spokes\w*|responded|comment\w*|we (are|have|will|remain))\b/.test(l)) return s.trim().slice(0, 600);
+    if (!(names.some((n) => l.includes(n)) && cue.test(l))) continue;
+    // A company named only inside someone else's quotation ("... Amway ...," said an FTC official) is not the company speaking.
+    const outside = l.replace(/["\u201c][^"\u201d]*["\u201d]/g, " ");
+    if (outside !== l && !(names.some((n) => outside.includes(n)) && cue.test(outside))) continue;
+    return s.trim().slice(0, 600);
   }
   return null;
 }
