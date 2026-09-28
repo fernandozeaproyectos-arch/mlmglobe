@@ -29,7 +29,7 @@ export function autoVerificationProblems(i: VerifyInput): string[] {
 export function findCompanyStatement(text: string, companyNames: string[]): string | null {
   const names = companyNames.map((n) => n.toLowerCase()).filter((n) => n.length >= 3);
   // Speech cues only: a noun like "income disclosure statement" is a document, not the company speaking.
-  const cue = /\b(said|says|stated|spokes\w*|responded|commented|in a statement|told|we (are|have|will|remain))\b/;
+  const cue = /\b(said|says|stated|spokes\w*|responded|commented|in a statement|we (are|have|will|remain))\b/;
   for (const s of text.split(/(?<=[.!?])\s+/)) {
     const l = s.toLowerCase();
     if (!(names.some((n) => l.includes(n)) && cue.test(l))) continue;
@@ -45,7 +45,7 @@ export function findCompanyStatement(text: string, companyNames: string[]): stri
 export function explainCompanyStatement(sentence: string, companyNames: string[]) {
   const l = sentence.toLowerCase();
   const name = companyNames.find((n) => n.length >= 3 && l.includes(n.toLowerCase())) ?? "";
-  const cue = l.match(/\b(said|says|stated|spokes\w*|responded|commented|in a statement|told|we (are|have|will|remain))\b/)?.[0] ?? "";
+  const cue = l.match(/\b(said|says|stated|spokes\w*|responded|commented|in a statement|we (are|have|will|remain))\b/)?.[0] ?? "";
   return `it names "${name}" together with the speech cue "${cue}", so it may be a statement by the company; an editor must decide whether it is a company response and attribute it`;
 }
 
