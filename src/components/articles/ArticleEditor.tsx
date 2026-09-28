@@ -173,13 +173,10 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
             {FORMATS.map((x) => <option key={x} value={x} disabled={formatDisabled(x)}>{x}{x === "release" ? " (partner press-release distribution only)" : ""}</option>)}
           </select>
         </label>
-        <label className="mt-3 block text-sm">Featured image {f.format === "analysis" ? "(required for analysis, with alt text)" : "(optional)"}
-          <select value={f.featured_image_id} onChange={(e) => set({ featured_image_id: e.target.value })} className="block w-full rounded border px-2 py-1">
-            <option value="">— none (fallback) —</option>
-            {media.data?.map((m) => <option key={m.id} value={m.id}>{(f.article_language === "en" ? m.alt_en : m.alt_es) || m.storage_path}</option>)}
-          </select>
-        </label>
+        {f.format === "analysis" && <p className="mt-3 text-xs text-muted-foreground">Analysis articles require a custom cover photo with alt text.</p>}
+        <CoverPhoto lang={f.article_language} value={f.featured_image_id} media={media.data as never} onChange={(v) => set({ featured_image_id: v })} />
         {altMissing && <p className="text-sm text-destructive">This image has no alt text in the article language.</p>}
+        {id && <p className="mt-1 text-xs text-muted-foreground">Click Save to keep the cover photo change.</p>}
         <label className="mt-3 block text-sm">Scheduled for
           <input type="datetime-local" value={f.scheduled_for} onChange={(e) => set({ scheduled_for: e.target.value })} className="block rounded border px-2 py-1" />
         </label>
