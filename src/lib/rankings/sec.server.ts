@@ -33,7 +33,13 @@ export async function syncCompany(db: Db, company: { id: string; sec_cik: string
     const facts = (await secFetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`, ua)) as CompanyFacts;
     const years = parseCompanyFacts(facts).filter((y) => y.fiscal_year >= new Date().getUTCFullYear() - 6);
     const { data: existing } = await db.from("company_financials").select("id,fiscal_year,accession_number,xbrl_concept,revenue_reported,origin,is_current").eq("company_id", company.id);
-    for (const y of years) {
+    const done = new Set<number>();
+    for (const y of [...years].reverse()) {
+      // Two periods for one fiscal year (already flagged fiscal_year_ambiguous): store only the latest-ending one, never two "current" rows.
+      if (done.has(y.fiscal_year)) continue;
+      done.add(y.fiscal_year);
+      const alt = years.filter((o) => o !== y && o.fiscal_year === y.fiscal_year);
+      if (alt.length) y.superseded = [...y.superseded, ...alt.map((o) => ({ accession_number: o.accession_number, filing_date: o.filing_date, revenue_reported: o.revenue_reported, form_type: `${o.form_type} period ${o.fiscal_year_start}..${o.fiscal_year_end}` }))];
       const cur = (existing ?? []).find((e: any) => e.fiscal_year === y.fiscal_year && e.is_current);
       if (cur && cur.origin === "manual") continue; // manual rows are editors' decisions
       if (cur && cur.accession_number === y.accession_number && Number(cur.revenue_reported) === y.revenue_reported) continue; // duplicate
