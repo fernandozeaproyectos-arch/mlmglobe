@@ -8,6 +8,7 @@ import { breadcrumb, seo } from "@/lib/public/seo";
 import { ArticleItem, Empty, EmptyState, Initials, PageHeader, Pager, PartnerLabel } from "@/components/site/Parts";
 import { InquiryForm, NewsletterForm } from "@/components/site/Forms";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
+import { RankingsHub } from "@/components/site/Rankings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const parent = getRouteApi("/$lang");
@@ -216,27 +217,10 @@ function SectionIndex() {
   }
 
   if (s === "rankings") {
-    const items = d.data.items as any[];
-    if (!items.length) {
-      return (
-        <>
-          <PageHeader title={L.rankings} kicker={L.coming_soon} intro={descFor(lang, s, d)} />
-          <EmptyState eyebrow={L.methodology} title={L.rankings_soon_text} text={L.empty_text}
-            actions={<><a className="btn-brand" href={path(lang, "companies")}>{L.companies}</a><a className="btn-outline" href={path(lang, "about")}>{L.how_we_work}</a></>} />
-        </>
-      );
-    }
     return (
       <>
         <PageHeader title={L.rankings} intro={descFor(lang, s, d)} />
-        <ul className="divide-y divide-divider border-y border-divider">
-          {items.map((r) => (
-            <li key={r.slug} className="py-5">
-              <a href={path(lang, "data", r.slug)} className="font-display text-2xl text-brand hover:text-burgundy">{lang !== "es" ? r.title_en : r.title_es}</a>
-              <p className="text-sm text-muted-foreground">{lang !== "es" ? r.methodology_name_en : r.methodology_name_es}{r.cutoff_date ? ` · ${L.cutoff}: ${r.cutoff_date}` : ""}</p>
-            </li>
-          ))}
-        </ul>
+        <RankingsHub lang={lang} editions={d.data.items as any[]} />
       </>
     );
   }
