@@ -14,7 +14,7 @@ async function fetchText(url: string) {
   } catch { return null; }
 }
 
-export async function autoPublish(db: Db, articleId: string): Promise<AutoResult> {
+export async function autoPublish(db: Db, articleId: string, opts: { publish?: boolean } = {}): Promise<AutoResult> {
   const log = (event_type: string, details: Record<string, unknown>) =>
     db.from("editorial_events").insert({ event_type, article_id: articleId, details } as never);
   const { data: a } = await db.from("articles").select("id,state,title,dek,body_html,editorial_risk,primary_source_id").eq("id", articleId).maybeSingle();
@@ -85,6 +85,10 @@ export async function autoPublish(db: Db, articleId: string): Promise<AutoResult
     if ((blockers as string[] | null)?.length) {
       await log("NEEDS_EDITORIAL_REVIEW", { reasons: blockers, state });
       return { outcome: "needs_editorial_review", reasons: blockers as string[], state };
+    }
+    if (opts.publish === false) {
+      await log("AUTO_CHECKS_PASSED", { state, manual_run: true });
+      return { outcome: "needs_editorial_review", reasons: [], state };
     }
     await move("published");
     await log("AUTO_PUBLISHED", { state });
