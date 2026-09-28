@@ -110,7 +110,7 @@ BEGIN
   IF t = 'blocked' THEN pass := pass + 1; ELSE fail := fail || ' 33_corr_read'; END IF;
   BEGIN SELECT count(*) INTO n FROM public.watch_signals; t := CASE WHEN n = 0 THEN 'blocked' ELSE 'read' END; EXCEPTION WHEN OTHERS THEN t := 'blocked'; END;
   IF t = 'blocked' THEN pass := pass + 1; ELSE fail := fail || ' 33_signals'; END IF;
-  SELECT count(*) INTO n FROM public.public_global_revenue WHERE company_slug LIKE 'test-b10-%';
+  SELECT count(*) INTO n FROM public.public_global_revenue WHERE period_label = 'FY2025';
   IF n = 4 THEN pass := pass + 1; ELSE fail := fail || ' 33_public_view(' || n || ')'; END IF;
   RESET ROLE;
 
