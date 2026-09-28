@@ -4,6 +4,7 @@ import { fmtDate, othersFor, path, t, type Lang, type Section } from "@/lib/publ
 import { breadcrumb, clip, publisher, seo, stripHtml } from "@/lib/public/seo";
 import { DefList, Initials, PageHeader, PartnerLabel, SectionTitle, SourceList } from "@/components/site/Parts";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
+import { FinancialBlock } from "@/components/site/Rankings";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Loaded = { section: Section; origin: string; data: any; alternate: Partial<Record<Lang, string>> | null };
@@ -165,6 +166,7 @@ function Detail() {
           <section className="mt-10"><SectionTitle>{L.current_people}</SectionTitle>
             <ul className="grid gap-3 sm:grid-cols-2">{d.people.map((p: any) => <li key={p.person_slug + p.role_title}><a className="font-medium hover:text-burgundy" href={path(lang, "people", p.person_slug)}>{p.full_name}</a><span className="block text-sm text-muted-foreground">{p.role_title}{p.end_date ? ` (–${p.end_date})` : ""}</span></li>)}</ul></section>
         )}
+        {d.financial && <FinancialBlock lang={lang} f={d.financial} />}
         {d.rankings.length > 0 && <section className="mt-10"><SectionTitle>{L.appearances}</SectionTitle><ul className="text-sm">{d.rankings.map((r: any) => <li key={r.edition_slug}>#{r.position} — <a className="hover:text-burgundy" href={path(lang, "data", r.edition_slug)}>{lang !== "es" ? r.edition.title_en : r.edition.title_es}</a></li>)}</ul></section>}
         {allEvidence.length > 0 && <section className="mt-10"><SectionTitle>{L.evidence}</SectionTitle><SourceList items={allEvidence} /></section>}
       </div>
