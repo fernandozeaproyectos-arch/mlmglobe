@@ -58,7 +58,7 @@ export async function syncCompany(db: Db, company: { id: string; sec_cik: string
 }
 
 /** Daily: companies with a CIK, skipping ones synced successfully in the last 20 hours (cache). */
-export async function syncDue(db: Db, opts: { force?: boolean; only?: string } = {}) {
+export async function syncDue(db: Db, opts: { force?: boolean; only?: string | undefined } = {}) {
   const ua = secUserAgent();
   if (!ua) return { skipped: "SEC contact email not configured" };
   let q = db.from("companies").select("id,sec_cik").not("sec_cik", "is", null);

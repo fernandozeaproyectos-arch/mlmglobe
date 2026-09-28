@@ -87,7 +87,7 @@ export function GlobalRevenueTable({ lang, d, sec }: { lang: Lang; d: any; sec: 
   );
 }
 
-export function IndustryMovesList({ lang, items, category }: { lang: Lang; items: any[]; category?: string }) {
+export function IndustryMovesList({ lang, items, category }: { lang: Lang; items: any[]; category?: string | undefined }) {
   const R = rt(lang); const base = rpath(lang, "industry-moves");
   return (
     <>
