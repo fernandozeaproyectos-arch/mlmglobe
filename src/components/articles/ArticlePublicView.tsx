@@ -39,15 +39,15 @@ export function ArticlePublicView(p: PublicArticleProps) {
       <h1 className="text-3xl font-semibold">{p.title}</h1>
       {p.dek && <p className="mt-2 text-lg">{p.dek}</p>}
       <p className="mt-2 text-sm">
-        {p.authorName ?? (es ? "Autor" : "Author")}
-        {fmt(p.publishedAt) && <> · {es ? "Publicado" : "Published"} {fmt(p.publishedAt)}</>}
-        {fmt(p.updatedAt) && <> · {es ? "Actualizado" : "Updated"} {fmt(p.updatedAt)}</>}
+        {p.authorName ?? (p.language !== "en" ? "Autor" : "Author")}
+        {fmt(p.publishedAt) && <> · {p.language !== "en" ? "Publicado" : "Published"} {fmt(p.publishedAt)}</>}
+        {fmt(p.updatedAt) && <> · {es ? "Actualizado" : p.language === "pt" ? "Atualizado" : "Updated"} {fmt(p.updatedAt)}</>}
       </p>
       {p.imageUrl && <img src={p.imageUrl} alt={p.imageAlt ?? ""} className="mt-4 max-w-full" />}
       <div className="prose mt-4" dangerouslySetInnerHTML={{ __html: p.bodyHtml }} />
       {p.citations.length > 0 && (
         <section className="mt-6">
-          <h2 className="font-semibold">{es ? "Fuentes" : "Sources"}</h2>
+          <h2 className="font-semibold">{es ? "Fuentes" : p.language === "pt" ? "Fontes" : "Sources"}</h2>
           <ul className="list-disc pl-5">
             {p.citations.map((c) => (
               <li key={c.url + c.role}><a className="underline" href={c.url} rel="noopener">{citationSentence(c, p.language)}</a></li>
@@ -57,7 +57,7 @@ export function ArticlePublicView(p: PublicArticleProps) {
       )}
       {p.corrections.length > 0 && (
         <section className="mt-6">
-          <h2 className="font-semibold">{es ? "Correcciones" : "Corrections"}</h2>
+          <h2 className="font-semibold">{es ? "Correcciones" : p.language === "pt" ? "Correções" : "Corrections"}</h2>
           <ul>{p.corrections.map((c) => <li key={c.corrected_at}><strong>{fmt(c.corrected_at)}:</strong> {c.correction_text}</li>)}</ul>
         </section>
       )}
