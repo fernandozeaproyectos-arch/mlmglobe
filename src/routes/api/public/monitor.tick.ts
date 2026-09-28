@@ -15,12 +15,31 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
           if (denied) return denied;
         }
         const { tick } = await import("@/lib/engine/monitor.server");
+        let result: Awaited<ReturnType<typeof tick>>;
         try {
-          return Response.json(await tick(supabaseAdmin));
+          result = await tick(supabaseAdmin);
         } catch (e) {
           console.error("monitor tick failed", (e as Error).message);
           return Response.json({ error: "tick failed" }, { status: 500 });
         }
+        // Automatic routine drafting: only after a completed check cycle, single-flight via the engine lease.
+        let autoDraft: unknown = { skipped: "check cycle did not run" };
+        if (!("skipped" in result)) {
+          const holder = crypto.randomUUID();
+          const { data: ok } = await supabaseAdmin.rpc("engine_acquire_lease" as never, { p_holder: holder, p_seconds: 600 } as never);
+          if (!ok) autoDraft = { skipped: "another run is in progress" };
+          else {
+            try {
+              const { autoDraftOnce } = await import("@/lib/engine/autodraft.server");
+              autoDraft = await autoDraftOnce(supabaseAdmin as never);
+            } catch (e) {
+              autoDraft = { error: (e as Error).message.slice(0, 200) };
+            } finally {
+              await supabaseAdmin.rpc("engine_release_lease" as never, { p_holder: holder } as never);
+            }
+          }
+        }
+        return Response.json({ ...result, autoDraft });
       },
     },
   },

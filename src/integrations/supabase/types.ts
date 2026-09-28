@@ -4322,6 +4322,19 @@ export type Database = {
         Args: { p_holder: string; p_seconds?: number }
         Returns: boolean
       }
+      engine_auto_create_draft: {
+        Args: {
+          p_author: string
+          p_body: string
+          p_dek: string
+          p_seo_description: string
+          p_seo_title: string
+          p_signal: string
+          p_slug: string
+          p_title: string
+        }
+        Returns: string
+      }
       engine_auto_verify: {
         Args: { p_article: string; p_notes: string }
         Returns: string

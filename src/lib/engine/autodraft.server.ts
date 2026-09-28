@@ -1,0 +1,111 @@
+// Automatic routine drafting (service role, called after the scheduled monitoring tick).
+// Hard limits: 1 attempt per hour, 24 per 24 h, one attempt per story ever, no retries.
+// Creates a DRAFT only; autoPublish then applies every existing safeguard unchanged.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { SYSTEM_PROMPT, buildPrompt, draftHtml, groundDraft, parseDraftJson } from "./grounding";
+import { LIMITS, SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
+
+type Db = SupabaseClient;
+const AUTHOR_SLUG = "mlm-globe-editorial";
+const HOURLY_MAX = 1;
+const DAILY_MAX = 24;
+
+class AiError extends Error { constructor(msg: string, public status: number) { super(msg); } }
+
+/** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
+export function isRealStory(headline: string, url: string | null) {
+  if (/^page changed:/i.test(headline.trim())) return false;
+  if (!url) return false;
+  try { const u = new URL(url); return u.pathname.replace(/\/+$/, "").length > 1; } catch { return false; }
+}
+
+async function streamDraft(prompt: string) {
+  const key = process.env["LOVABLE_API_KEY"];
+  if (!key) throw new AiError("AI is not configured for this project.", 401);
+  const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Lovable-API-Key": key, Authorization: `Bearer ${key}`, "X-Lovable-AIG-SDK": "fetch" },
+    body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, instructions: SYSTEM_PROMPT, input: prompt }),
+  });
+  if (!r.ok || !r.body) {
+    const t = await r.text().catch(() => "");
+    let m = t.slice(0, 300); try { const j = JSON.parse(t); m = j.error?.message ?? j.message ?? m; } catch { /* keep */ }
+    throw new AiError(`AI request failed (${r.status}): ${m}`, r.status);
+  }
+  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf("\n\n")) >= 0) {
+      const frame = buf.slice(0, i); buf = buf.slice(i + 2);
+      for (const line of frame.split("\n")) if (line.startsWith("data:")) {
+        const p = line.slice(5).trim(); if (!p || p === "[DONE]") continue;
+        let ev: { type?: string; delta?: string; message?: string };
+        try { ev = JSON.parse(p); } catch { continue; }
+        if (ev.type === "response.output_text.delta") out += ev.delta ?? "";
+        if (ev.type === "response.refusal.delta" || ev.type === "error") throw new AiError(ev.message ?? "The AI declined this request.", 200);
+      }
+    }
+  }
+  return parseDraftJson(out);
+}
+
+export async function autoDraftOnce(db: Db) {
+  const since = (ms: number) => new Date(Date.now() - ms).toISOString();
+  const count = async (ms: number) => (await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_ATTEMPT").gte("occurred_at", since(ms))).count ?? 0;
+  if ((await count(55 * 60_000)) >= HOURLY_MAX) return { skipped: "hourly limit reached" };
+  if ((await count(24 * 3600_000)) >= DAILY_MAX) return { skipped: "daily limit reached" };
+  // Credits/access pause: after a 401/402/403, wait 24 h before a single new attempt.
+  const { data: lastFail } = await db.from("editorial_events").select("occurred_at").eq("event_type", "AUTO_DRAFT_PAUSED").gte("occurred_at", since(24 * 3600_000)).limit(1);
+  if (lastFail?.length) return { skipped: "paused after AI credits/access error" };
+
+  const { data: author } = await db.from("authors").select("id").eq("slug", AUTHOR_SLUG).eq("active", true).maybeSingle();
+  if (!author) return { skipped: "MLM Globe Editorial author not active" };
+
+  const { data: cands } = await db.from("watch_signals")
+    .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,watchlist_items!inner(label,tier,kind,status,verification_status)")
+    .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
+    .is("article_id", null).is("draft_generated_at", null)
+    .order("relevance_score", { ascending: false }).order("observed_at", { ascending: false }).limit(50);
+  const { data: tried } = await db.from("editorial_events").select("signal_id").eq("event_type", "AUTO_DRAFT_ATTEMPT").not("signal_id", "is", null);
+  const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
+
+  type W = { label: string; tier: string; kind: string; status: string; verification_status: string };
+  for (const s of (cands ?? []) as unknown as { id: string; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; watchlist_items: W }[]) {
+    const w = s.watchlist_items;
+    if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
+    if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
+    if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal: left for editors (full documents not fetched in this phase)
+    const { data: evRows } = await db.from("source_evidence").select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
+    const records = [...((evRows ?? []) as unknown as EvidenceRecord[])];
+    const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
+    if (!records.some((r) => r.evidence_kind === "discovery_excerpt") && excerpt) records.push({ evidence_kind: "discovery_excerpt", authority: "discovery_only", url: s.url ?? "", canonical_url: s.url ?? "", title: s.headline, extraction_status: "ok", body_text: excerpt, content_format: "feed" } as EvidenceRecord);
+    if (!evidenceReadiness(records, false).generateAllowed) continue;
+    const source = evidencePackage(records).text;
+    if (source.length < 80) continue;
+
+    // Selected. Record the attempt BEFORE the AI call: counts toward limits and prevents any second attempt.
+    await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_ATTEMPT", signal_id: s.id, details: { headline: s.headline, source: w.label, relevance: s.relevance_score, ai_calls: 1, retries: 0 } } as never);
+    try {
+      const g = groundDraft(await streamDraft(buildPrompt({ language: "en", publication: w.label, url: s.url ?? "", headline: s.headline, text: source, maxChars: LIMITS.PACKAGE_CHARS })), `${s.headline} ${source} ${w.label}`);
+      const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
+      const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {
+        p_signal: s.id, p_author: author.id, p_title: g.title.slice(0, 200), p_dek: g.dek.slice(0, 400) || null,
+        p_body: draftHtml(g, "en"), p_slug: slug, p_seo_title: g.seo_title, p_seo_description: g.seo_description,
+      } as never);
+      if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
+      const articleId = id as unknown as string;
+      await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_CREATED", signal_id: s.id, article_id: articleId, details: { removed_paragraphs: g.removed, to_verify: g.open_questions.length } } as never);
+      const { autoPublish } = await import("./autopublish.server");
+      const auto = await autoPublish(db, articleId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
+      return { drafted: s.id, articleId, auto };
+    } catch (e) {
+      const status = e instanceof AiError ? e.status : 0;
+      const msg = (e as Error).message.slice(0, 300);
+      await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_FAILED", signal_id: s.id, details: { error: msg, status } } as never);
+      if ([401, 402, 403].includes(status)) await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_PAUSED", details: { status, error: msg } } as never);
+      return { failed: s.id, error: msg };
+    }
+  }
+  return { skipped: "no eligible routine story" };
+}
