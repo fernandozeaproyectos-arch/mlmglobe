@@ -5,7 +5,6 @@ DECLARE
   ed uuid := gen_random_uuid(); au uuid := gen_random_uuid();
   ca uuid := gen_random_uuid(); cb uuid := gen_random_uuid(); cc uuid := gen_random_uuid(); cd uuid := gen_random_uuid(); ce uuid := gen_random_uuid();
   pass int := 0; total int := 0; fail text := ''; n int; v record; pub1 uuid; pub2 uuid; x numeric; t text;
-  PROCEDURE_OK boolean;
 BEGIN
   INSERT INTO auth.users (id, instance_id, aud, role, email) VALUES
     (ed, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'editor@block10.test.invalid'),
