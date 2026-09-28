@@ -62,10 +62,10 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
       : s === "people" ? d.person.full_name : s === "authors" ? d.author.display_name
       : s === "markets" ? (lang !== "es" ? d.country.name_en : d.country.name_es) : (lang !== "es" ? d.edition.title_en : d.edition.title_es);
     const description = clip(
-      s === "companies" ? `${name}: ${lang !== "es" ? "sourced company profile — origin, status, official websites, markets and MLM Globe coverage." : "perfil documentado — origen, estado, sitios oficiales, mercados y cobertura de MLM Globe."}`
+      s === "companies" ? `${name}: ${lang === "pt" ? "perfil documentado — origem, situação, sites oficiais, mercados e cobertura da MLM Globe." : lang !== "es" ? "sourced company profile — origin, status, official websites, markets and MLM Globe coverage." : "perfil documentado — origen, estado, sitios oficiales, mercados y cobertura de MLM Globe."}`
       : s === "people" ? stripHtml(lang !== "es" ? d.person.biography_en : d.person.biography_es) || `${name} — ${L.person_types[d.person.person_type as keyof typeof L.person_types]}.`
       : s === "authors" ? stripHtml(lang !== "es" ? d.author.bio_en : d.author.bio_es) || `${name} — MLM Globe.`
-      : s === "markets" ? `${name}: ${lang !== "es" ? "direct selling company operations and coverage." : "operaciones de compañías de venta directa y cobertura."}`
+      : s === "markets" ? `${name}: ${lang === "pt" ? "operações de empresas de venda direta e cobertura." : lang !== "es" ? "direct selling company operations and coverage." : "operaciones de compañías de venta directa y cobertura."}`
       : (lang !== "es" ? d.edition.methodology_description_en : d.edition.methodology_description_es),
     );
     const ld: object[] = [breadcrumb(origin, [...crumbs, { name, path: self }])];

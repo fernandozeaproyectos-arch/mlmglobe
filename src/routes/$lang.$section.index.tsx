@@ -101,6 +101,17 @@ function descFor(lang: Lang, s: Section, d: Loaded) {
     newsletter: en ? "Sign up for the MLM Globe English-edition newsletter." : "Suscríbete al boletín de la edición en español de MLM Globe.",
     about: t(lang).about_text,
   };
+  if (lang === "pt") Object.assign(m, {
+    news: "Últimas notícias verificadas de venda direta e marketing multinível da edição em português da MLM Globe.",
+    companies: "Perfis de empresas de venda direta baseados em evidências: origem, situação, sites oficiais, mercados e cobertura.",
+    people: "Perfis de executivos, fundadores, líderes de campo e distribuidores respaldados por cobertura publicada da MLM Globe.",
+    markets: "Países com operações documentadas de empresas de venda direta e cobertura da MLM Globe.",
+    rankings: "Rankings e produtos de dados baseados em evidências da MLM Globe.",
+    partner: "Conteúdo de parceiro na MLM Globe: formatos comerciais identificados e separados da cobertura editorial, e contato comercial.",
+    search: "Busque notícias, empresas, pessoas e mercados na MLM Globe.",
+    authors: "Autores da MLM Globe e sua cobertura publicada.",
+    newsletter: "Inscreva-se na newsletter da edição em português da MLM Globe.",
+  });
   return m[s] ?? d.data?.page?.summary ?? t(lang).publication;
 }
 
