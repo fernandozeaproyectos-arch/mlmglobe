@@ -47,7 +47,7 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
       <header className="sticky top-0 z-40 border-b border-divider bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Wordmark lang={lang} settings={s} />
-          <nav aria-label={lang === "en" ? "Primary" : "Principal"} className="hidden lg:block">
+          <nav aria-label={lang !== "es" ? "Primary" : "Principal"} className="hidden lg:block">
             <ul className="flex items-center gap-7">
               {PRIMARY_NAV.filter((k) => k !== "home").map((k) => {
                 const href = navHref(lang, k);
@@ -77,7 +77,7 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
             </button>
           </div>
         </div>
-        <nav id="mobile-nav" aria-label={lang === "en" ? "Mobile" : "Móvil"} className={`border-t border-divider bg-background lg:hidden ${open ? "block" : "hidden"}`}
+        <nav id="mobile-nav" aria-label={lang !== "es" ? "Mobile" : "Móvil"} className={`border-t border-divider bg-background lg:hidden ${open ? "block" : "hidden"}`}
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}>
           <ul className="mx-auto max-w-7xl divide-y divide-divider px-4 sm:px-6">
             {[...PRIMARY_NAV.filter((k) => k !== "home"), "partner", "about", "contact", "search"].map((k) => {
@@ -93,15 +93,15 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4">
           <div>
             <img src={logoWhite.url} alt={s.wordmark_text} className="h-12 w-auto" width={144} height={48} loading="lazy" />
-            <p className="mt-1 text-xs uppercase tracking-[0.14em] opacity-80">{lang === "en" ? s.descriptor_en : s.descriptor_es}</p>
+            <p className="mt-1 text-xs uppercase tracking-[0.14em] opacity-80">{lang !== "es" ? s.descriptor_en : s.descriptor_es}</p>
             <p className="mt-4 max-w-xs text-sm opacity-90">{L.publication}</p>
           </div>
-          <nav aria-label={lang === "en" ? "Sections" : "Secciones"}>
+          <nav aria-label={lang !== "es" ? "Sections" : "Secciones"}>
             <ul className="space-y-2 text-sm">
               {PRIMARY_NAV.filter((k) => k !== "home").map((k) => <li key={k}><a className="hover:underline" href={navHref(lang, k)}>{L[k]}</a></li>)}
             </ul>
           </nav>
-          <nav aria-label={lang === "en" ? "Publication" : "Publicación"}>
+          <nav aria-label={lang !== "es" ? "Publication" : "Publicación"}>
             <ul className="space-y-2 text-sm">
               {inst.map((k) => <li key={k}><a className="hover:underline" href={path(lang, k)}>{L[k]}</a></li>)}
               {shell.hasAuthors && <li><a className="hover:underline" href={path(lang, "authors")}>{L.authors}</a></li>}

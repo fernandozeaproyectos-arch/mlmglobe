@@ -80,7 +80,7 @@ export const Route = createFileRoute("/$lang/$section/")({
     const self = path(lang, s);
     return seo({
       origin, lang, title, description, path: self, noindex: loaderData.noindex,
-      alternates: loaderData.alternate ? (lang === "en" ? { en: self, es: path(other, s) } : { en: path(other, s), es: self }) : null,
+      alternates: loaderData.alternate ? (lang !== "es" ? { en: self, es: path(other, s) } : { en: path(other, s), es: self }) : null,
       jsonLd: loaderData.noindex ? [] : [breadcrumb(origin, [{ name: L.home, path: `/${lang}` }, { name: L[s], path: self }])],
     });
   },
@@ -199,7 +199,7 @@ function SectionIndex() {
         <PageHeader title={L.markets} intro={descFor(lang, s, d)} />
         {items.length ? (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {items.map((c) => <li key={c.iso_code}><a className="card-link flex items-center justify-between gap-3" href={path(lang, "markets", lang === "en" ? c.slug_en : c.slug_es)}><span className="font-display text-lg text-brand">{lang === "en" ? c.name_en : c.name_es}</span><span className="rounded bg-surface px-2 py-0.5 text-xs font-bold text-muted-foreground">{c.iso_code}</span></a></li>)}
+            {items.map((c) => <li key={c.iso_code}><a className="card-link flex items-center justify-between gap-3" href={path(lang, "markets", lang !== "es" ? c.slug_en : c.slug_es)}><span className="font-display text-lg text-brand">{lang !== "es" ? c.name_en : c.name_es}</span><span className="rounded bg-surface px-2 py-0.5 text-xs font-bold text-muted-foreground">{c.iso_code}</span></a></li>)}
           </ul>
         ) : <Empty lang={lang} />}
       </>
@@ -223,8 +223,8 @@ function SectionIndex() {
         <ul className="divide-y divide-divider border-y border-divider">
           {items.map((r) => (
             <li key={r.slug} className="py-5">
-              <a href={path(lang, "data", r.slug)} className="font-display text-2xl text-brand hover:text-burgundy">{lang === "en" ? r.title_en : r.title_es}</a>
-              <p className="text-sm text-muted-foreground">{lang === "en" ? r.methodology_name_en : r.methodology_name_es}{r.cutoff_date ? ` · ${L.cutoff}: ${r.cutoff_date}` : ""}</p>
+              <a href={path(lang, "data", r.slug)} className="font-display text-2xl text-brand hover:text-burgundy">{lang !== "es" ? r.title_en : r.title_es}</a>
+              <p className="text-sm text-muted-foreground">{lang !== "es" ? r.methodology_name_en : r.methodology_name_es}{r.cutoff_date ? ` · ${L.cutoff}: ${r.cutoff_date}` : ""}</p>
             </li>
           ))}
         </ul>
@@ -263,8 +263,8 @@ function SectionIndex() {
   if (s === "search") {
     const r = d.data;
     const typeLabel: Record<string, string> = { article: L.type_article, company: L.type_company, person: L.type_person, market: L.type_market };
-    const hrefFor = (k: string, x: any) => k === "article" ? path(lang, "news", x.slug) : k === "company" ? path(lang, "companies", x.slug) : k === "person" ? path(lang, "people", x.slug) : path(lang, "markets", lang === "en" ? x.slug_en : x.slug_es);
-    const nameFor = (k: string, x: any) => k === "article" ? x.title : k === "company" ? (x.trade_name ?? x.legal_name) : k === "person" ? x.full_name : (lang === "en" ? x.name_en : x.name_es);
+    const hrefFor = (k: string, x: any) => k === "article" ? path(lang, "news", x.slug) : k === "company" ? path(lang, "companies", x.slug) : k === "person" ? path(lang, "people", x.slug) : path(lang, "markets", lang !== "es" ? x.slug_en : x.slug_es);
+    const nameFor = (k: string, x: any) => k === "article" ? x.title : k === "company" ? (x.trade_name ?? x.legal_name) : k === "person" ? x.full_name : (lang !== "es" ? x.name_en : x.name_es);
     const groups = r.groups ? Object.entries(r.groups as Record<string, any[]>).filter(([, v]) => v.length) : [];
     return (
       <>
@@ -311,9 +311,9 @@ function SectionIndex() {
   // Institutional pages.
   const page = d.data?.page;
   const contacts = s === "contact" ? ([
-    [lang === "en" ? "Editorial" : "Redacción", shell.settings.contact_editorial],
+    [lang !== "es" ? "Editorial" : "Redacción", shell.settings.contact_editorial],
     [L["corrections-policy"].split(" ")[0] === "Corrections" ? "Corrections" : "Correcciones", shell.settings.contact_corrections],
-    [lang === "en" ? "Partnerships" : "Alianzas comerciales", shell.settings.contact_partnerships],
+    [lang !== "es" ? "Partnerships" : "Alianzas comerciales", shell.settings.contact_partnerships],
   ].filter(([, v]) => v) as [string, string][]) : [];
   return (
     <div className="grid gap-12 lg:grid-cols-12">
