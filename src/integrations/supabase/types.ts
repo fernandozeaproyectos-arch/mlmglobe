@@ -882,6 +882,7 @@ export type Database = {
           legal_name: string
           origin_country_id: string | null
           parent_company_id: string | null
+          sec_cik: string | null
           slug: string
           status: Database["public"]["Enums"]["company_status"]
           trade_name: string | null
@@ -901,6 +902,7 @@ export type Database = {
           legal_name: string
           origin_country_id?: string | null
           parent_company_id?: string | null
+          sec_cik?: string | null
           slug: string
           status?: Database["public"]["Enums"]["company_status"]
           trade_name?: string | null
@@ -920,6 +922,7 @@ export type Database = {
           legal_name?: string
           origin_country_id?: string | null
           parent_company_id?: string | null
+          sec_cik?: string | null
           slug?: string
           status?: Database["public"]["Enums"]["company_status"]
           trade_name?: string | null
@@ -1299,6 +1302,124 @@ export type Database = {
           },
         ]
       }
+      company_financials: {
+        Row: {
+          accession_number: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          currency_reported: string | null
+          filing_date: string | null
+          fiscal_year: number
+          fiscal_year_end: string
+          fiscal_year_start: string | null
+          form_type: string | null
+          fx_method: string | null
+          fx_rate: number | null
+          fx_source: string | null
+          id: string
+          is_current: boolean
+          notes: string | null
+          origin: string
+          reporting_basis: string
+          retrieved_at: string
+          revenue_reported: number | null
+          revenue_usd: number | null
+          review_reason: string | null
+          review_status: string
+          source_id: string | null
+          source_quality: string
+          source_url: string | null
+          taxonomy: string | null
+          updated_at: string
+          xbrl_concept: string | null
+        }
+        Insert: {
+          accession_number?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          currency_reported?: string | null
+          filing_date?: string | null
+          fiscal_year: number
+          fiscal_year_end: string
+          fiscal_year_start?: string | null
+          form_type?: string | null
+          fx_method?: string | null
+          fx_rate?: number | null
+          fx_source?: string | null
+          id?: string
+          is_current?: boolean
+          notes?: string | null
+          origin?: string
+          reporting_basis?: string
+          retrieved_at?: string
+          revenue_reported?: number | null
+          revenue_usd?: number | null
+          review_reason?: string | null
+          review_status?: string
+          source_id?: string | null
+          source_quality: string
+          source_url?: string | null
+          taxonomy?: string | null
+          updated_at?: string
+          xbrl_concept?: string | null
+        }
+        Update: {
+          accession_number?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency_reported?: string | null
+          filing_date?: string | null
+          fiscal_year?: number
+          fiscal_year_end?: string
+          fiscal_year_start?: string | null
+          form_type?: string | null
+          fx_method?: string | null
+          fx_rate?: number | null
+          fx_source?: string | null
+          id?: string
+          is_current?: boolean
+          notes?: string | null
+          origin?: string
+          reporting_basis?: string
+          retrieved_at?: string
+          revenue_reported?: number | null
+          revenue_usd?: number | null
+          review_reason?: string | null
+          review_status?: string
+          source_id?: string | null
+          source_quality?: string
+          source_url?: string | null
+          taxonomy?: string | null
+          updated_at?: string
+          xbrl_concept?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_financials_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_financials_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_financials_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_markets: {
         Row: {
           company_id: string
@@ -1383,6 +1504,54 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_official_accounts: {
+        Row: {
+          company_id: string
+          created_at: string
+          handle_or_url: string
+          id: string
+          platform: string
+          verification_status: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          handle_or_url: string
+          id?: string
+          platform: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          handle_or_url?: string
+          id?: string
+          platform?: string
+          verification_status?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_official_accounts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_official_accounts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
             referencedColumns: ["id"]
           },
         ]
@@ -1475,6 +1644,72 @@ export type Database = {
           },
         ]
       }
+      correction_requests: {
+        Row: {
+          company_id: string | null
+          decision_note: string | null
+          evidence_url: string | null
+          field: string
+          id: string
+          old_value: string | null
+          proposed_value: string
+          request_date: string
+          requester_email: string
+          requester_name: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          company_id?: string | null
+          decision_note?: string | null
+          evidence_url?: string | null
+          field: string
+          id?: string
+          old_value?: string | null
+          proposed_value: string
+          request_date?: string
+          requester_email: string
+          requester_name: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string | null
+          decision_note?: string | null
+          evidence_url?: string | null
+          field?: string
+          id?: string
+          old_value?: string | null
+          proposed_value?: string
+          request_date?: string
+          requester_email?: string
+          requester_name?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "correction_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "correction_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       countries: {
         Row: {
           created_at: string
@@ -1510,6 +1745,57 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      digital_metrics_snapshots: {
+        Row: {
+          captured_at: string
+          collection_method: string
+          company_id: string
+          created_by: string | null
+          id: string
+          period_end: string
+          period_start: string
+          source: string
+          visits: number | null
+        }
+        Insert: {
+          captured_at?: string
+          collection_method?: string
+          company_id: string
+          created_by?: string | null
+          id?: string
+          period_end: string
+          period_start: string
+          source: string
+          visits?: number | null
+        }
+        Update: {
+          captured_at?: string
+          collection_method?: string
+          company_id?: string
+          created_by?: string | null
+          id?: string
+          period_end?: string
+          period_start?: string
+          source?: string
+          visits?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "digital_metrics_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "digital_metrics_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       editorial_activity_log: {
         Row: {
@@ -1882,6 +2168,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      methodology_versions: {
+        Row: {
+          created_at: string
+          description_en: string
+          description_es: string
+          effective_date: string
+          id: string
+          ranking_type: string
+          version: string
+        }
+        Insert: {
+          created_at?: string
+          description_en: string
+          description_es: string
+          effective_date: string
+          id?: string
+          ranking_type: string
+          version: string
+        }
+        Update: {
+          created_at?: string
+          description_en?: string
+          description_es?: string
+          effective_date?: string
+          id?: string
+          ranking_type?: string
+          version?: string
+        }
+        Relationships: []
       }
       metric_definitions: {
         Row: {
@@ -2812,6 +3128,187 @@ export type Database = {
           },
         ]
       }
+      ranking_snapshots: {
+        Row: {
+          calculated_at: string
+          company_id: string
+          details: Json
+          id: string
+          is_new: boolean
+          methodology_version_id: string
+          period_label: string
+          previous_rank: number | null
+          publication_id: string
+          published_at: string
+          published_by: string | null
+          rank: number
+          rank_change: number | null
+          ranking_type: string
+          score_or_value: number
+        }
+        Insert: {
+          calculated_at?: string
+          company_id: string
+          details?: Json
+          id?: string
+          is_new?: boolean
+          methodology_version_id: string
+          period_label: string
+          previous_rank?: number | null
+          publication_id: string
+          published_at?: string
+          published_by?: string | null
+          rank: number
+          rank_change?: number | null
+          ranking_type: string
+          score_or_value: number
+        }
+        Update: {
+          calculated_at?: string
+          company_id?: string
+          details?: Json
+          id?: string
+          is_new?: boolean
+          methodology_version_id?: string
+          period_label?: string
+          previous_rank?: number | null
+          publication_id?: string
+          published_at?: string
+          published_by?: string | null
+          rank?: number
+          rank_change?: number | null
+          ranking_type?: string
+          score_or_value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ranking_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ranking_snapshots_methodology_version_id_fkey"
+            columns: ["methodology_version_id"]
+            isOneToOne: false
+            referencedRelation: "methodology_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      search_interest_snapshots: {
+        Row: {
+          captured_at: string
+          collection_method: string
+          company_id: string
+          created_by: string | null
+          id: string
+          period: string
+          query: string
+          raw_index: number | null
+          region: string
+          source: string
+        }
+        Insert: {
+          captured_at?: string
+          collection_method?: string
+          company_id: string
+          created_by?: string | null
+          id?: string
+          period: string
+          query: string
+          raw_index?: number | null
+          region?: string
+          source: string
+        }
+        Update: {
+          captured_at?: string
+          collection_method?: string
+          company_id?: string
+          created_by?: string | null
+          id?: string
+          period?: string
+          query?: string
+          raw_index?: number | null
+          region?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "search_interest_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "search_interest_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sec_sync_runs: {
+        Row: {
+          cik: string | null
+          company_id: string | null
+          finished_at: string | null
+          id: string
+          message: string | null
+          rows_needs_review: number
+          rows_new: number
+          started_at: string
+          status: string
+        }
+        Insert: {
+          cik?: string | null
+          company_id?: string | null
+          finished_at?: string | null
+          id?: string
+          message?: string | null
+          rows_needs_review?: number
+          rows_new?: number
+          started_at?: string
+          status: string
+        }
+        Update: {
+          cik?: string | null
+          company_id?: string | null
+          finished_at?: string | null
+          id?: string
+          message?: string | null
+          rows_needs_review?: number
+          rows_new?: number
+          started_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sec_sync_runs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sec_sync_runs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       signal_evidence: {
         Row: {
           created_at: string
@@ -2930,6 +3427,50 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_metrics_snapshots: {
+        Row: {
+          account_id: string
+          captured_at: string
+          collection_method: string
+          created_by: string | null
+          followers: number | null
+          id: string
+          source: string
+          subscribers: number | null
+          total_views: number | null
+        }
+        Insert: {
+          account_id: string
+          captured_at?: string
+          collection_method?: string
+          created_by?: string | null
+          followers?: number | null
+          id?: string
+          source: string
+          subscribers?: number | null
+          total_views?: number | null
+        }
+        Update: {
+          account_id?: string
+          captured_at?: string
+          collection_method?: string
+          created_by?: string | null
+          followers?: number | null
+          id?: string
+          source?: string
+          subscribers?: number | null
+          total_views?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_metrics_snapshots_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "company_official_accounts"
             referencedColumns: ["id"]
           },
         ]
@@ -3731,6 +4272,75 @@ export type Database = {
       }
     }
     Views: {
+      global_revenue_preview: {
+        Row: {
+          accession_number: string | null
+          company_id: string | null
+          company_slug: string | null
+          created_at: string | null
+          created_by: string | null
+          currency_reported: string | null
+          data_status: string | null
+          eligible: boolean | null
+          filing_date: string | null
+          fiscal_year: number | null
+          fiscal_year_end: string | null
+          fiscal_year_start: string | null
+          form_type: string | null
+          fx_method: string | null
+          fx_rate: number | null
+          fx_source: string | null
+          growth_pct: number | null
+          growth_status: string | null
+          id: string | null
+          ineligible_reasons: string[] | null
+          is_current: boolean | null
+          is_public: boolean | null
+          legal_name: string | null
+          notes: string | null
+          origin: string | null
+          prev_fiscal_year: number | null
+          prev_revenue_reported: number | null
+          preview_rank: number | null
+          reporting_basis: string | null
+          retrieved_at: string | null
+          revenue_reported: number | null
+          revenue_usd: number | null
+          review_reason: string | null
+          review_status: string | null
+          sec_cik: string | null
+          source_id: string | null
+          source_quality: string | null
+          source_url: string | null
+          taxonomy: string | null
+          trade_name: string | null
+          updated_at: string | null
+          xbrl_concept: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_financials_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_financials_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_financials_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       internal_companies_needing_regularization: {
         Row: {
           id: string | null
@@ -4049,6 +4659,24 @@ export type Database = {
           slug: string | null
           title: string | null
           updated_at: string | null
+        }
+        Relationships: []
+      }
+      public_global_revenue: {
+        Row: {
+          company_slug: string | null
+          details: Json | null
+          fiscal_year: number | null
+          is_new: boolean | null
+          legal_name: string | null
+          methodology_version: string | null
+          period_label: string | null
+          previous_rank: number | null
+          published_at: string | null
+          rank: number | null
+          rank_change: number | null
+          revenue_usd: number | null
+          trade_name: string | null
         }
         Relationships: []
       }
@@ -4448,6 +5076,10 @@ export type Database = {
           error: string
           published: boolean
         }[]
+      }
+      publish_global_revenue: {
+        Args: { p_fiscal_year: number }
+        Returns: string
       }
       ranking_edition_blockers: {
         Args: { p_edition_id: string }
