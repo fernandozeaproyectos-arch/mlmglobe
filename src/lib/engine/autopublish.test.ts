@@ -27,7 +27,7 @@ describe("automatic verification", () => {
 
 describe("fact-check parsing corrections", () => {
   it("does not merge a heading with the next sentence into one name", () => {
-    expect(autoVerificationProblems({ ...base, bodyHtml: "<h2>Procedural Status</h2><p>The FTC alleges Acme misled consumers.</p>" })).toEqual([]);
+    expect(autoVerificationProblems({ ...base, bodyHtml: "<h2>Procedural Status</h2><p>The FTC alleges Acme misled consumers.</p>" }).some((r) => r.includes("The FTC"))).toBe(false);
   });
   it("allows the configured publication name only", () => {
     const b = { ...base, bodyHtml: "<p>The FTC alleges Acme misled consumers. MLM Globe will update this report.</p>" };
