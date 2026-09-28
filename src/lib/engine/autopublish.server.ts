@@ -27,8 +27,12 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
     ? await db.from("sources").select("tier,verification_status,publication_name").eq("id", a.primary_source_id).maybeSingle()
     : { data: null };
   const { data: sig } = await db.from("watch_signals").select("id").eq("article_id", articleId).maybeSingle();
-  const { data: ev } = sig ? await db.from("source_evidence").select("body_text").eq("signal_id", sig.id) : { data: [] };
-  const evidence = ((ev ?? []) as { body_text: string | null }[]).map((r) => r.body_text ?? "").join("\n\n");
+  const { data: ev } = sig ? await db.from("source_evidence").select("body_text,evidence_kind").eq("signal_id", sig.id) : { data: [] };
+  const evRows = (ev ?? []) as { body_text: string | null; evidence_kind?: string }[];
+  const evidence = evRows.map((r) => r.body_text ?? "").join("\n\n");
+  // Company-response search: the announcement itself, not court filings (a complaint or order recounts the party's past
+  // conduct and marketing claims; it cannot contain the company's public response to the action). Fact checks still use all evidence.
+  const announcement = evRows.filter((r) => r.evidence_kind !== "related_document").map((r) => r.body_text ?? "").join("\n\n");
   const reasons: string[] = [];
   const { data: site } = await db.from("site_settings").select("wordmark_text").maybeSingle();
   const selfNames = [(site as { wordmark_text?: string } | null)?.wordmark_text ?? ""].filter(Boolean);
@@ -43,8 +47,8 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   for (const s of (subs ?? []) as unknown as { company_id: string; companies: { legal_name: string; trade_name: string | null } | null }[]) {
     if ((existing ?? []).some((r) => r.company_id === s.company_id)) continue;
     const names = [s.companies?.legal_name ?? "", s.companies?.trade_name ?? ""].filter(Boolean);
-    const searched = ["stored evidence package"];
-    const stmt = findCompanyStatement(evidence, names);
+    const searched = ["stored evidence package (announcement; court filings excluded from the response search)"];
+    const stmt = findCompanyStatement(announcement, names);
     if (stmt) { reasons.push(`company_statement_in_evidence_needs_attribution — sentence in saved evidence: "${stmt}" — ${explainCompanyStatement(stmt, names)}`); continue; }
     const { data: doms } = await db.from("company_domains").select("normalized_domain").eq("company_id", s.company_id).neq("status", "rejected");
     let possible = false;
