@@ -74,7 +74,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     const ld: object[] = [breadcrumb(origin, [...crumbs, { name, path: self }])];
     if (s === "companies") ld.push({ "@context": "https://schema.org", "@type": "Organization", name, ...(d.company.legal_name ? { legalName: d.company.legal_name } : {}), ...(d.company.founded_year ? { foundingDate: String(d.company.founded_year) } : {}), url: `${origin}${self}` });
     if (s === "people" || s === "authors") ld.push({ "@context": "https://schema.org", "@type": "Person", name, url: `${origin}${self}` });
-    return seo({ origin, lang, title: `${name} | MLM Globe`, description, path: self, ogType: s === "people" || s === "authors" ? "profile" : "website", alternates, jsonLd: ld, noindex: s === "companies" && coMinimal(d) });
+    return seo({ origin, lang, title: `${name} | MLM Globe`, description, path: self, ogType: s === "people" || s === "authors" ? "profile" : "website", alternates, jsonLd: ld, noindex: s === "companies" && coMinimal(d), keepCanonical: true });
   },
   component: Detail,
   notFoundComponent: NotFoundBody,
