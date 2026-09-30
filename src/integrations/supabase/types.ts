@@ -873,8 +873,10 @@ export type Database = {
           category: string | null
           created_at: string
           created_by: string | null
+          external_id: number | null
           founded_year: number | null
           id: string
+          import_batch_id: string | null
           internal_notes: string | null
           is_public: boolean
           last_reviewed_at: string | null
@@ -893,8 +895,10 @@ export type Database = {
           category?: string | null
           created_at?: string
           created_by?: string | null
+          external_id?: number | null
           founded_year?: number | null
           id?: string
+          import_batch_id?: string | null
           internal_notes?: string | null
           is_public?: boolean
           last_reviewed_at?: string | null
@@ -913,8 +917,10 @@ export type Database = {
           category?: string | null
           created_at?: string
           created_by?: string | null
+          external_id?: number | null
           founded_year?: number | null
           id?: string
+          import_batch_id?: string | null
           internal_notes?: string | null
           is_public?: boolean
           last_reviewed_at?: string | null
@@ -970,6 +976,64 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_aliases: {
+        Row: {
+          alias_key: string
+          alias_name: string
+          alias_type: string | null
+          batch_id: string | null
+          company_id: string
+          created_at: string
+          former_record_id: number | null
+          id: string
+          resolution_note: string | null
+        }
+        Insert: {
+          alias_key: string
+          alias_name: string
+          alias_type?: string | null
+          batch_id?: string | null
+          company_id: string
+          created_at?: string
+          former_record_id?: number | null
+          id?: string
+          resolution_note?: string | null
+        }
+        Update: {
+          alias_key?: string
+          alias_name?: string
+          alias_type?: string | null
+          batch_id?: string | null
+          company_id?: string
+          created_at?: string
+          former_record_id?: number | null
+          id?: string
+          resolution_note?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_aliases_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "company_import_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_aliases_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_aliases_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
             referencedColumns: ["id"]
           },
         ]
@@ -1420,6 +1484,85 @@ export type Database = {
           },
         ]
       }
+      company_import_batches: {
+        Row: {
+          counts: Json
+          created_at: string
+          file_name: string
+          id: string
+        }
+        Insert: {
+          counts?: Json
+          created_at?: string
+          file_name: string
+          id?: string
+        }
+        Update: {
+          counts?: Json
+          created_at?: string
+          file_name?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      company_import_records: {
+        Row: {
+          batch_id: string
+          canonical_id: number
+          company_id: string
+          conflicts: Json
+          created_at: string
+          match_type: string
+          needs_review: boolean
+          publication_eligibility: string | null
+          raw: Json
+        }
+        Insert: {
+          batch_id: string
+          canonical_id: number
+          company_id: string
+          conflicts?: Json
+          created_at?: string
+          match_type: string
+          needs_review?: boolean
+          publication_eligibility?: string | null
+          raw: Json
+        }
+        Update: {
+          batch_id?: string
+          canonical_id?: number
+          company_id?: string
+          conflicts?: Json
+          created_at?: string
+          match_type?: string
+          needs_review?: boolean
+          publication_eligibility?: string | null
+          raw?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_import_records_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "company_import_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_import_records_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_import_records_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company_markets: {
         Row: {
           company_id: string
@@ -1640,6 +1783,67 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_sources: {
+        Row: {
+          batch_id: string | null
+          company_id: string
+          created_at: string
+          domain: string | null
+          id: string
+          position: number | null
+          source_key: string
+          source_quality: string | null
+          source_role: string | null
+          url: string
+        }
+        Insert: {
+          batch_id?: string | null
+          company_id: string
+          created_at?: string
+          domain?: string | null
+          id?: string
+          position?: number | null
+          source_key: string
+          source_quality?: string | null
+          source_role?: string | null
+          url: string
+        }
+        Update: {
+          batch_id?: string | null
+          company_id?: string
+          created_at?: string
+          domain?: string | null
+          id?: string
+          position?: number | null
+          source_key?: string
+          source_quality?: string | null
+          source_role?: string | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_sources_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "company_import_batches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_sources_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_sources_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
             referencedColumns: ["id"]
           },
         ]
