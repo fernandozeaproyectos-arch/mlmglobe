@@ -5299,6 +5299,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      evidence_url_key: { Args: { p: string }; Returns: string }
       fact_value_matches_type: {
         Args: {
           p_type: Database["public"]["Enums"]["company_fact_value_type"]
@@ -5309,6 +5310,16 @@ export type Database = {
       fail_article_verification: {
         Args: { p_article: string; p_reason: string }
         Returns: string
+      }
+      import_company_evidence: {
+        Args: {
+          p_authorizer: string
+          p_batch: string
+          p_facts: Json
+          p_file: string
+          p_sources: Json
+        }
+        Returns: Json
       }
       is_commercial_metric_text: { Args: { p: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
@@ -5453,6 +5464,7 @@ export type Database = {
         }
         Returns: string
       }
+      rollback_company_evidence: { Args: { p_batch: string }; Returns: Json }
       sanitize_html: { Args: { p: string }; Returns: string }
       set_article_primary_source: {
         Args: { p_article_id: string; p_source_id: string }
