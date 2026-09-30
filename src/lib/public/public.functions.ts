@@ -18,6 +18,12 @@ function one(r: { data: any; error: any }): Row | null {
   return r.data ?? null;
 }
 const uniq = <T,>(a: T[]) => [...new Set(a)];
+/** Public company names via the capped lookup (24 slugs per call). */
+export async function companyNames(db: any, slugs: string[]): Promise<Row[]> {
+  const all = uniq(slugs.filter(Boolean)); const out: Row[] = [];
+  for (let i = 0; i < all.length; i += 24) out.push(...must<Row[]>(await db.rpc("company_names", { p_slugs: all.slice(i, i + 24) })));
+  return out;
+}
 
 /* ------------------------------------------------------------ shell */
 export const getShell = createServerFn({ method: "GET" })
@@ -44,7 +50,7 @@ export const getHome = createServerFn({ method: "GET" })
     if (recentSlugs.length) {
       const links = must<Row[]>(await db.from("public_article_companies").select("company_slug").eq("article_language", lang).in("article_slug", recentSlugs));
       const cs = uniq(links.map((l) => l.company_slug)).slice(0, 6);
-      if (cs.length) companies = must<Row[]>(await db.from("public_companies").select("slug,legal_name,trade_name,category,origin_country_iso").in("slug", cs));
+      if (cs.length) companies = await companyNames(db, cs);
     }
     const people = must<Row[]>(await db.from("public_people").select("slug,full_name,person_type,country_iso").limit(6));
     const mk = must<Row[]>(await db.from("public_company_markets").select("iso_code,name_en,name_es").limit(500));
@@ -102,7 +108,7 @@ async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es" 
     db.from("public_article_translations").select("*").or(`and(source_language.eq.${lang},source_slug.eq.${slug}),and(target_language.eq.${lang},target_slug.eq.${slug})`),
   ]);
   const cSlugs = must<Row[]>(comps).map((c) => c.company_slug);
-  const companies = cSlugs.length ? must<Row[]>(await db.from("public_companies").select("slug,legal_name,trade_name").in("slug", cSlugs)) : [];
+  const companies = cSlugs.length ? await companyNames(db, cSlugs) : [];
   const tr = must<Row[]>(trans)[0];
   const counterpart = tr ? (tr.source_language === lang ? { lang: tr.target_language, slug: tr.target_slug } : { lang: tr.source_language, slug: tr.source_slug }) : null;
   return {
@@ -154,18 +160,15 @@ export const listCompanies = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ page: z.number().int().min(1).max(500).default(1), letter: z.string().regex(/^[a-z#]$/).optional() }).parse(d))
   .handler(async ({ data: { page, letter } }) => {
     const db = publicDb();
-    let q = db.from("public_companies").select("slug,legal_name,trade_name,category,origin_country_iso,status", { count: "exact" })
-      .order("legal_name").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-    if (letter && letter !== "#") q = q.ilike("legal_name", `${letter}%`);
-    const r = await q;
-    return { items: must<Row[]>(r), total: r.count ?? 0, page, pageSize: PAGE_SIZE };
+    const items = must<Row[]>(await db.rpc("company_directory", { p_page: page, p_letter: letter ?? null }));
+    return { items, total: Number(items[0]?.total ?? 0), page, pageSize: 24 };
   });
 
 export const getCompany = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ lang: LangZ, slug: SlugZ }).parse(d))
   .handler(async ({ data: { lang, slug } }) => {
     const db = publicDb();
-    const c = one(await db.from("public_companies").select("*").eq("slug", slug).maybeSingle());
+    const c = (must<Row[]>(await db.rpc("company_profile", { p_slug: slug }))[0] ?? null);
     if (!c) return null;
     const [facts, evidence, domains, markets, people, links, entries] = await Promise.all([
       db.from("public_company_facts").select("*").eq("company_slug", slug).order("display_order"),
@@ -182,7 +185,7 @@ export const getCompany = createServerFn({ method: "GET" })
     const en = must<Row[]>(entries);
     const eds = en.length ? must<Row[]>(await db.from("public_rankings").select("slug,title_en,title_es").in("slug", en.map((e) => e.edition_slug))) : [];
     const origin = c.origin_country_iso ? one(await db.from("public_countries").select("*").eq("iso_code", c.origin_country_iso).maybeSingle()) : null;
-    const parent = c.parent_company_slug ? one(await db.from("public_companies").select("slug,legal_name,trade_name").eq("slug", c.parent_company_slug).maybeSingle()) : null;
+    const parent = c.parent_company_slug ? ((await companyNames(db, [c.parent_company_slug]))[0] ?? null) : null;
     return {
       company: c, facts: must<Row[]>(facts), evidence: must<Row[]>(evidence), domains: must<Row[]>(domains), markets: must<Row[]>(markets),
       people: must<Row[]>(people), articles, rankings: en.map((e) => ({ ...e, edition: eds.find((x) => x.slug === e.edition_slug) })).filter((e) => e.edition),
@@ -275,7 +278,7 @@ export const getEdition = createServerFn({ method: "GET" })
     const ps = en.filter((x) => x.person_slug).map((x) => x.person_slug);
     const is = en.filter((x) => x.country_iso).map((x) => x.country_iso);
     const [comps, people, countries] = await Promise.all([
-      cs.length ? db.from("public_companies").select("slug,legal_name,trade_name").in("slug", cs) : Promise.resolve({ data: [], error: null }),
+      companyNames(db, cs).then((data) => ({ data, error: null })),
       ps.length ? db.from("public_people").select("slug,full_name").in("slug", ps) : Promise.resolve({ data: [], error: null }),
       is.length ? db.from("public_countries").select("*").in("iso_code", is) : Promise.resolve({ data: [], error: null }),
     ]);
@@ -329,7 +332,7 @@ export const searchSite = createServerFn({ method: "GET" })
     const LIMIT = 10;
     const [arts, comps, ppl, mkts] = await Promise.all([
       want("article") ? db.from("public_editorial_articles").select("slug,title,published_at").eq("article_language", lang).or(`title.ilike.${like},dek.ilike.${like}`).order("published_at", { ascending: false }).limit(LIMIT) : null,
-      want("company") ? db.from("public_companies").select("slug,legal_name,trade_name").or(`legal_name.ilike.${like},trade_name.ilike.${like}`).limit(LIMIT) : null,
+      want("company") ? db.rpc("company_search", { p_q: term }) : null,
       want("person") ? db.from("public_people").select("slug,full_name,person_type").ilike("full_name", like).limit(LIMIT) : null,
       want("market") ? activeCountries(db, lang).then((cs) => cs.filter((c) => (lang !== "es" ? c.name_en : c.name_es).toLowerCase().includes(term.toLowerCase())).slice(0, LIMIT)) : null,
     ]);
