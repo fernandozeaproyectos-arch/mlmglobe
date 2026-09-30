@@ -1563,6 +1563,27 @@ export type Database = {
           },
         ]
       }
+      company_import_staging: {
+        Row: {
+          created_at: string
+          id: number
+          j: Json
+          kind: string
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          j: Json
+          kind: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          j?: Json
+          kind?: string
+        }
+        Relationships: []
+      }
       company_markets: {
         Row: {
           company_id: string
