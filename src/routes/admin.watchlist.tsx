@@ -67,7 +67,7 @@ function CompanySearch({ item }: { item: Item }) {
   const [co, setCo] = useState("");
   const companies = useQuery({ queryKey: ["co-names"], queryFn: () => must(supabase.from("companies").select("id,legal_name,trade_name").order("legal_name")) });
   const c = companies.data?.find((x) => x.id === co);
-  const href = c && item.query_template ? item.query_template.replace("{query}", encodeURIComponent(c.trade_name || c.legal_name)) : null;
+  const href = c && item.query_template ? item.query_template.replace("{query}", encodeURIComponent(c.trade_name || c.legal_name || "")) : null;
   return (
     <span className="ml-2 text-xs">
       <select aria-label="Company to search" value={co} onChange={(e) => setCo(e.target.value)} className="rounded border"><option value="">Search for company…</option>{companies.data?.map((x) => <option key={x.id} value={x.id}>{x.trade_name || x.legal_name}</option>)}</select>

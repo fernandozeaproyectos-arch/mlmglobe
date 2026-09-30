@@ -119,5 +119,5 @@ export const secSuggestCiks = createServerFn({ method: "POST" })
     await editorOnly(context);
     const { data: companies } = await context.supabase.from("companies").select("id,legal_name,trade_name");
     const { suggestCiks } = await import("./sec.server");
-    return JSON.parse(JSON.stringify(await suggestCiks(companies ?? [])));
+    return JSON.parse(JSON.stringify(await suggestCiks((companies ?? []).map((c) => ({ ...c, legal_name: c.legal_name ?? "" })))));
   });
