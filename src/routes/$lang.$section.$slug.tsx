@@ -72,7 +72,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
       : (lang !== "es" ? d.edition.methodology_description_en : d.edition.methodology_description_es),
     );
     const ld: object[] = [breadcrumb(origin, [...crumbs, { name, path: self }])];
-    if (s === "companies") ld.push({ "@context": "https://schema.org", "@type": "Organization", name, legalName: d.company.legal_name, ...(d.company.founded_year ? { foundingDate: String(d.company.founded_year) } : {}), url: `${origin}${self}` });
+    if (s === "companies") ld.push({ "@context": "https://schema.org", "@type": "Organization", name, ...(d.company.legal_name ? { legalName: d.company.legal_name } : {}), ...(d.company.founded_year ? { foundingDate: String(d.company.founded_year) } : {}), url: `${origin}${self}` });
     if (s === "people" || s === "authors") ld.push({ "@context": "https://schema.org", "@type": "Person", name, url: `${origin}${self}` });
     return seo({ origin, lang, title: `${name} | MLM Globe`, description, path: self, ogType: s === "people" || s === "authors" ? "profile" : "website", alternates, jsonLd: ld });
   },
@@ -150,7 +150,7 @@ function Detail() {
         <div className="grid gap-12 lg:grid-cols-12"><div className="min-w-0 space-y-2 lg:col-span-8 lg:order-2">
         {d.articles.length > 0 && <section><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
         </div><aside className="lg:col-span-4 lg:order-1"><DefList rows={[
-          ...(c.trade_name && c.trade_name !== c.legal_name ? [[L.legal_name, c.legal_name] as [string, any]] : []),
+          ...(c.trade_name && c.legal_name && c.trade_name !== c.legal_name ? [[L.legal_name, c.legal_name] as [string, any]] : []),
           [L.status, L.company_status[c.status as keyof typeof L.company_status]],
           ...(d.origin ? [[L.origin, <a key="o" className="hover:text-burgundy" href={path(lang, "markets", lang !== "es" ? d.origin.slug_en : d.origin.slug_es)}>{lang !== "es" ? d.origin.name_en : d.origin.name_es}</a>] as [string, any]] : []),
           ...(c.founded_year ? [[L.founded, String(c.founded_year)] as [string, any]] : []),

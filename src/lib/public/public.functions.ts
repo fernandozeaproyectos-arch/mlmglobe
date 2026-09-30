@@ -53,7 +53,7 @@ export const getHome = createServerFn({ method: "GET" })
       if (cs.length) companies = await companyNames(db, cs);
     }
     const people = must<Row[]>(await db.from("public_people").select("slug,full_name,person_type,country_iso").limit(6));
-    const mk = must<Row[]>(await db.from("public_company_markets").select("iso_code,name_en,name_es").limit(500));
+    const mk = must<Row[]>(await db.rpc("market_countries"));
     const ac = must<Row[]>(await db.from("public_article_countries").select("iso_code,name_en,name_es,slug_en,slug_es").eq("article_language", lang).limit(500));
     const countries = must<Row[]>(await db.from("public_countries").select("iso_code,name_en,name_es,slug_en,slug_es")
       .in("iso_code", uniq([...mk, ...ac].map((m) => m.iso_code)).slice(0, 200)));
@@ -170,12 +170,10 @@ export const getCompany = createServerFn({ method: "GET" })
     const db = publicDb();
     const c = (must<Row[]>(await db.rpc("company_profile", { p_slug: slug }))[0] ?? null);
     if (!c) return null;
-    const [facts, evidence, domains, markets, people, links, entries] = await Promise.all([
-      db.from("public_company_facts").select("*").eq("company_slug", slug).order("display_order"),
-      db.from("public_company_fact_evidence").select("*").eq("company_slug", slug),
-      db.from("public_company_domains").select("normalized_domain,domain_type").eq("company_slug", slug),
-      db.from("public_company_markets").select("*").eq("company_slug", slug).order("name_en"),
-      db.from("public_company_people").select("*").eq("company_slug", slug),
+    const rel = one(await db.rpc("company_related", { p_slug: slug })) ?? {};
+    const wrap = (v: any) => ({ data: Array.isArray(v) ? v : [], error: null });
+    const [facts, evidence, domains, markets, people] = [wrap(rel.facts), wrap(rel.evidence), wrap(rel.domains), wrap(rel.markets), wrap(rel.people)];
+    const [links, entries] = await Promise.all([
       db.from("public_article_companies").select("article_slug").eq("article_language", lang).eq("company_slug", slug).limit(50),
       db.from("public_ranking_entries").select("edition_slug,position,score").eq("company_slug", slug),
     ]);
@@ -211,7 +209,7 @@ export const getPerson = createServerFn({ method: "GET" })
     const p = one(await db.from("public_people").select("*").eq("slug", slug).maybeSingle());
     if (!p) return null;
     const [roles, links, entries] = await Promise.all([
-      db.from("public_company_people").select("*").eq("person_slug", slug),
+      db.rpc("person_companies", { p_person_slug: slug }),
       db.from("public_article_people").select("article_slug").eq("article_language", lang).eq("person_slug", slug).limit(50),
       db.from("public_ranking_entries").select("edition_slug,position,score").eq("person_slug", slug),
     ]);
@@ -230,7 +228,7 @@ export const getPerson = createServerFn({ method: "GET" })
 
 /* ------------------------------------------------------------ markets */
 async function activeCountries(db: ReturnType<typeof publicDb>, lang: "en" | "es" | "pt") {
-  const mk = must<Row[]>(await db.from("public_company_markets").select("iso_code").limit(2000));
+  const mk = must<Row[]>(await db.rpc("market_countries"));
   const ac = must<Row[]>(await db.from("public_article_countries").select("iso_code").eq("article_language", lang).limit(2000));
   const isos = uniq([...mk, ...ac].map((r) => r.iso_code));
   if (!isos.length) return [];
@@ -247,7 +245,7 @@ export const getMarket = createServerFn({ method: "GET" })
     const db = publicDb();
     const c = one(await db.from("public_countries").select("*").eq(lang !== "es" ? "slug_en" : "slug_es", slug).maybeSingle());
     if (!c) return null;
-    const ops = must<Row[]>(await db.from("public_company_markets").select("*").eq("iso_code", c.iso_code));
+    const ops = must<Row[]>(await db.rpc("market_companies", { p_iso: c.iso_code }));
     const links = must<Row[]>(await db.from("public_article_countries").select("article_slug").eq("article_language", lang).eq("iso_code", c.iso_code).limit(50));
     if (!ops.length && !links.length) return null; // no eligible public activity: not a public market page
     const comps = await companyNames(db, ops.map((o: Row) => o.company_slug));

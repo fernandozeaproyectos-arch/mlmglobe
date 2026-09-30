@@ -5191,6 +5191,7 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: string[]
       }
+      company_related: { Args: { p_slug: string }; Returns: Json }
       company_search: {
         Args: { p_q: string }
         Returns: {
@@ -5324,6 +5325,37 @@ export type Database = {
       is_safe_html: { Args: { p: string }; Returns: boolean }
       is_valid_bcp47: { Args: { p: string }; Returns: boolean }
       is_valid_hostname: { Args: { p: string }; Returns: boolean }
+      market_companies: {
+        Args: { p_iso: string }
+        Returns: {
+          company_slug: string | null
+          entry_date: string | null
+          exit_date: string | null
+          iso_code: string | null
+          name_en: string | null
+          name_es: string | null
+          operation_type: string | null
+          source_date: string | null
+          source_publication: string | null
+          source_title: string | null
+          source_url: string | null
+          status: Database["public"]["Enums"]["market_status"] | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "public_company_markets"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      market_countries: {
+        Args: never
+        Returns: {
+          iso_code: string
+          name_en: string
+          name_es: string
+        }[]
+      }
       media_publication_problems: {
         Args: {
           p_alt_override?: string
@@ -5338,6 +5370,28 @@ export type Database = {
       participant_kind: {
         Args: { p_company: string; p_country: string; p_person: string }
         Returns: string
+      }
+      person_companies: {
+        Args: { p_person_slug: string }
+        Returns: {
+          company_slug: string | null
+          end_date: string | null
+          full_name: string | null
+          person_slug: string | null
+          rank_title: string | null
+          role_title: string | null
+          source_date: string | null
+          source_publication: string | null
+          source_title: string | null
+          source_url: string | null
+          start_date: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "public_company_people"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       person_public_eligible: {
         Args: { p_person_id: string }
