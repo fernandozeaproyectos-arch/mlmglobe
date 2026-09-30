@@ -1,0 +1,1 @@
+GRANT SELECT (id, slug, is_public) ON public.companies TO anon;
