@@ -1,3 +1,4 @@
+import { companyNames } from "@/lib/public/public.functions";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -43,7 +44,7 @@ export const getIndustryMoves = createServerFn({ method: "GET" })
       db.from("public_article_sources").select("*").eq("article_language", lang).in("article_slug", slugs),
     ]);
     const cs = [...new Set(must<Row[]>(comps).map((c) => c.company_slug))];
-    const names = cs.length ? must<Row[]>(await db.from("public_companies").select("slug,legal_name,trade_name").in("slug", cs)) : [];
+    const names = await companyNames(db, cs);
     const seen = new Set<string>(); const perCompany = new Map<string, number>(); const items: Row[] = [];
     for (const a of arts) {
       const cat = must<Row[]>(topics).filter((t) => t.article_slug === a.slug).map((t) => MOVE_TOPICS[t.slug_en]).find(Boolean);
