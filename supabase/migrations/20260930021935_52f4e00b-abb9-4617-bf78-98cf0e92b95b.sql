@@ -1,0 +1,1 @@
+ALTER TABLE public.companies ALTER COLUMN legal_name DROP NOT NULL, ALTER COLUMN status DROP NOT NULL;

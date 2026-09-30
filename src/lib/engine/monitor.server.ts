@@ -27,7 +27,7 @@ const rpc = (db: Admin, fn: string, args: Record<string, unknown>) => db.rpc(fn 
 export async function recordDetections(db: Admin, itemId: string, runId: string, items: Item[], channel: "monitor" | "n8n", hash: string | null = null) {
   const ref = await reference(db);
   const { data: src } = await db.from("watchlist_items").select("label").eq("id", itemId).maybeSingle();
-  const rows = items.map((i) => toDetection(i, ref.cos, ref.doms, ref.ctry, channel, src?.label ?? "")).filter(Boolean);
+  const rows = items.map((i) => toDetection(i, ref.cos.map((c) => ({ ...c, legal_name: c.legal_name ?? "" })), ref.doms, ref.ctry, channel, src?.label ?? "")).filter(Boolean);
   const { data, error } = await rpc(db, "engine_record_run", { p_item: itemId, p_run: runId, p_items: rows, p_content_hash: hash });
   if (error) throw new Error(error.message);
   return data as { items_found: number; new_items: number; duplicates: number; irrelevant_items: number };
