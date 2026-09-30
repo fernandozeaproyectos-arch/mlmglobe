@@ -5299,6 +5299,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      evidence_url_key: { Args: { p: string }; Returns: string }
       fact_value_matches_type: {
         Args: {
           p_type: Database["public"]["Enums"]["company_fact_value_type"]
