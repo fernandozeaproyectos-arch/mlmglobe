@@ -218,7 +218,7 @@ export const getPerson = createServerFn({ method: "GET" })
     const aSlugs = must<Row[]>(links).map((l) => l.article_slug);
     const articles = aSlugs.length ? must<Row[]>(await db.from("public_editorial_articles").select("slug,title,format,published_at").eq("article_language", lang).in("slug", aSlugs).order("published_at", { ascending: false }).limit(10)) : [];
     const rs = must<Row[]>(roles);
-    const comps = rs.length ? must<Row[]>(await db.from("public_companies").select("slug,legal_name,trade_name").in("slug", rs.map((r) => r.company_slug))) : [];
+    const comps = await companyNames(db, rs.map((r: Row) => r.company_slug));
     const en = must<Row[]>(entries);
     const eds = en.length ? must<Row[]>(await db.from("public_rankings").select("slug,title_en,title_es").in("slug", en.map((e) => e.edition_slug))) : [];
     const country = p.country_iso ? one(await db.from("public_countries").select("*").eq("iso_code", p.country_iso).maybeSingle()) : null;
@@ -250,7 +250,7 @@ export const getMarket = createServerFn({ method: "GET" })
     const ops = must<Row[]>(await db.from("public_company_markets").select("*").eq("iso_code", c.iso_code));
     const links = must<Row[]>(await db.from("public_article_countries").select("article_slug").eq("article_language", lang).eq("iso_code", c.iso_code).limit(50));
     if (!ops.length && !links.length) return null; // no eligible public activity: not a public market page
-    const comps = ops.length ? must<Row[]>(await db.from("public_companies").select("slug,legal_name,trade_name").in("slug", uniq(ops.map((o) => o.company_slug)))) : [];
+    const comps = await companyNames(db, ops.map((o: Row) => o.company_slug));
     const articles = links.length ? must<Row[]>(await db.from("public_editorial_articles").select("slug,title,format,published_at").eq("article_language", lang).in("slug", links.map((l) => l.article_slug)).order("published_at", { ascending: false }).limit(10)) : [];
     const people = must<Row[]>(await db.from("public_people").select("slug,full_name,person_type").eq("country_iso", c.iso_code).limit(12));
     return { country: c, operations: ops.map((o) => ({ ...o, company: comps.find((x) => x.slug === o.company_slug) ?? null })), articles, people };
