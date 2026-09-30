@@ -74,7 +74,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
     const ld: object[] = [breadcrumb(origin, [...crumbs, { name, path: self }])];
     if (s === "companies") ld.push({ "@context": "https://schema.org", "@type": "Organization", name, ...(d.company.legal_name ? { legalName: d.company.legal_name } : {}), ...(d.company.founded_year ? { foundingDate: String(d.company.founded_year) } : {}), url: `${origin}${self}` });
     if (s === "people" || s === "authors") ld.push({ "@context": "https://schema.org", "@type": "Person", name, url: `${origin}${self}` });
-    return seo({ origin, lang, title: `${name} | MLM Globe`, description, path: self, ogType: s === "people" || s === "authors" ? "profile" : "website", alternates, jsonLd: ld });
+    return seo({ origin, lang, title: `${name} | MLM Globe`, description, path: self, ogType: s === "people" || s === "authors" ? "profile" : "website", alternates, jsonLd: ld, noindex: s === "companies" && coMinimal(d) });
   },
   component: Detail,
   notFoundComponent: NotFoundBody,
@@ -82,6 +82,11 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
 });
 
 const cName = (c: any) => c?.trade_name ?? c?.legal_name;
+const coInitials = (n: string) => { const w = n.split(/[^A-Za-z0-9]+/).filter(Boolean); if (!w.length) return "?"; return (w[0].length === 2 ? w[0] : w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+/** Public, evidence-backed data points beyond trade name and website. */
+const coExtras = (d: any) => d.facts.filter((f: any) => !["trade_name", "legal_name", "website", "official_website"].includes(f.field_key)).length
+  + (d.origin ? 1 : 0) + (d.company.founded_year ? 1 : 0) + (d.parent ? 1 : 0) + d.markets.length + d.people.length + (d.financial ? 1 : 0) + d.rankings.length;
+const coMinimal = (d: any) => { const x = coExtras(d); return !(x >= 2 || (d.articles.length >= 1 && x >= 1)); };
 
 function ArticleList({ lang, items }: { lang: Lang; items: any[] }) {
   if (!items.length) return null;
@@ -144,9 +149,32 @@ function Detail() {
     const c = d.company;
     const ev = (key: string) => d.evidence.filter((e: any) => e.field_key === key);
     const allEvidence = d.evidence.filter((e: any, i: number, arr: any[]) => arr.findIndex((x) => x.url === e.url) === i);
+    const avatar = <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand font-display text-lg text-brand-foreground">{coInitials(cName(c) ?? "?")}</span>;
+    if (coMinimal(d)) {
+      const site = d.domains.find((x: any) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(x.normalized_domain ?? ""));
+      const siteUrl = site ? `https://${site.normalized_domain}` : null;
+      const norm = (u?: string) => (u ?? "").replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "").toLowerCase();
+      const srcs = allEvidence.filter((e: any) => e.url);
+      const T = lang === "es" ? { visit: "Visitar sitio oficial", src: "Fuente verificada", same: "Sitio oficial de la compañía", review: "La información adicional de esta compañía está en revisión editorial." }
+        : lang === "pt" ? { visit: "Visitar site oficial", src: "Fonte verificada", same: "Site oficial da empresa", review: "Informações adicionais sobre esta empresa estão em revisão editorial." }
+        : { visit: "Visit official website", src: "Verified source", same: "Company official website", review: "Additional company details are under editorial review." };
+      return (
+        <div className="max-w-3xl">
+          <PageHeader compact title={cName(c)} intro={c.category} kicker={L.companies} aside={avatar} />
+          {siteUrl && <a className="inline-flex items-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-burgundy" href={siteUrl} target="_blank" rel="noopener noreferrer">{T.visit} ↗</a>}
+          {srcs.length > 0 && (
+            <p className="mt-4 text-sm text-muted-foreground"><span className="font-semibold uppercase tracking-[0.1em] text-xs">{T.src}:</span>{" "}
+              {srcs.map((e: any, i: number) => <span key={e.url}>{i > 0 && " · "}<a className="underline hover:text-burgundy" href={e.url} target="_blank" rel="noopener noreferrer">{siteUrl && norm(e.url) === norm(siteUrl) ? T.same : (e.publication_name ?? e.source_publication ?? norm(e.url))}</a></span>)}
+            </p>
+          )}
+          <p className="mt-6 text-sm italic text-muted-foreground">{T.review}</p>
+          {d.articles.length > 0 && <section className="mt-8"><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
+        </div>
+      );
+    }
     return (
       <div>
-        <PageHeader title={cName(c)} intro={c.category} kicker={L.companies} aside={<Initials name={cName(c) ?? "?"} />} />
+        <PageHeader title={cName(c)} intro={c.category} kicker={L.companies} aside={avatar} />
         <div className="grid gap-12 lg:grid-cols-12"><div className="min-w-0 space-y-2 lg:col-span-8 lg:order-2">
         {d.articles.length > 0 && <section><SectionTitle>{L.coverage}</SectionTitle><ArticleList lang={lang} items={d.articles} /></section>}
         </div><aside className="lg:col-span-4 lg:order-1"><DefList rows={[

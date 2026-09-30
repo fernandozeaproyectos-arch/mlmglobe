@@ -5,9 +5,9 @@ import isotype from "@/assets/mlm-isotype.png.asset.json";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Section/page masthead: burgundy eyebrow, large blue headline, supporting intro. */
-export function PageHeader({ title, intro, kicker, aside }: { title: string; intro?: string | null; kicker?: ReactNode; aside?: ReactNode }) {
+export function PageHeader({ title, intro, kicker, aside, compact }: { title: string; intro?: string | null; kicker?: ReactNode; aside?: ReactNode; compact?: boolean }) {
   return (
-    <header className="relative mb-10 border-b border-divider pb-8 pt-2">
+    <header className={`relative border-b border-divider pt-2 ${compact ? "mb-5 pb-5" : "mb-10 pb-8"}`}>
       <span aria-hidden="true" className="absolute left-0 top-0 h-1 w-14 bg-burgundy" />
       <div className="flex flex-col gap-6 pt-6 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0 max-w-3xl">
