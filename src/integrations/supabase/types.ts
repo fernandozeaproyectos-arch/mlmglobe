@@ -881,12 +881,12 @@ export type Database = {
           is_public: boolean
           last_reviewed_at: string | null
           last_reviewed_by: string | null
-          legal_name: string
+          legal_name: string | null
           origin_country_id: string | null
           parent_company_id: string | null
           sec_cik: string | null
           slug: string
-          status: Database["public"]["Enums"]["company_status"]
+          status: Database["public"]["Enums"]["company_status"] | null
           trade_name: string | null
           updated_at: string
           updated_by: string | null
@@ -903,12 +903,12 @@ export type Database = {
           is_public?: boolean
           last_reviewed_at?: string | null
           last_reviewed_by?: string | null
-          legal_name: string
+          legal_name?: string | null
           origin_country_id?: string | null
           parent_company_id?: string | null
           sec_cik?: string | null
           slug: string
-          status?: Database["public"]["Enums"]["company_status"]
+          status?: Database["public"]["Enums"]["company_status"] | null
           trade_name?: string | null
           updated_at?: string
           updated_by?: string | null
@@ -925,12 +925,12 @@ export type Database = {
           is_public?: boolean
           last_reviewed_at?: string | null
           last_reviewed_by?: string | null
-          legal_name?: string
+          legal_name?: string | null
           origin_country_id?: string | null
           parent_company_id?: string | null
           sec_cik?: string | null
           slug?: string
-          status?: Database["public"]["Enums"]["company_status"]
+          status?: Database["public"]["Enums"]["company_status"] | null
           trade_name?: string | null
           updated_at?: string
           updated_by?: string | null
