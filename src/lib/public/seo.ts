@@ -10,6 +10,7 @@ export type SeoInput = {
   path: string; // self path, e.g. /en/news
   alternates?: Alternates | null; // other-language public counterparts (self is added automatically)
   noindex?: boolean;
+  keepCanonical?: boolean;
   ogType?: "website" | "article" | "profile";
   image?: string | null;
   largePreview?: boolean;
@@ -35,7 +36,7 @@ export function seo(i: SeoInput) {
     meta.push({ property: "og:image", content: i.image }, { name: "twitter:image", content: i.image });
   }
   const links: Record<string, string>[] = [];
-  if (!i.noindex) links.push({ rel: "canonical", href: url });
+  if (!i.noindex || i.keepCanonical) links.push({ rel: "canonical", href: url });
   const alt: Alternates = { ...(i.alternates ?? {}), [i.lang]: i.path };
   const present = LANGS.filter((l) => alt[l]);
   if (!i.noindex && i.alternates && present.length > 1) {
