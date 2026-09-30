@@ -21,7 +21,7 @@ async function impact(key: string) {
       supabase.rpc("company_fact_raw_value", { p_company_id: c.id, p_field_key: key }),
       supabase.rpc("company_fact_has_evidence", { p_company_id: c.id, p_field_key: key }),
     ]);
-    if (raw.data === null || !ev.data) fails.push(c.legal_name);
+    if (raw.data === null || !ev.data) fails.push(c.legal_name ?? c.id);
   }
   return fails;
 }
