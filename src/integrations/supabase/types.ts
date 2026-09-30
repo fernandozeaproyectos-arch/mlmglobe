@@ -5127,6 +5127,18 @@ export type Database = {
         Args: { p_check_id: string }
         Returns: undefined
       }
+      company_directory: {
+        Args: { p_letter?: string; p_page?: number }
+        Returns: {
+          category: string
+          legal_name: string
+          origin_country_iso: string
+          slug: string
+          status: string
+          total: number
+          trade_name: string
+        }[]
+      }
       company_fact_evidenced_value: {
         Args: { p_company_id: string; p_field_key: string }
         Returns: Json
@@ -5146,9 +5158,46 @@ export type Database = {
           depth: number
         }[]
       }
+      company_names: {
+        Args: { p_slugs: string[] }
+        Returns: {
+          category: string
+          legal_name: string
+          origin_country_iso: string
+          slug: string
+          trade_name: string
+        }[]
+      }
+      company_profile: {
+        Args: { p_slug: string }
+        Returns: {
+          category: string | null
+          founded_year: number | null
+          legal_name: string | null
+          origin_country_iso: string | null
+          parent_company_slug: string | null
+          slug: string | null
+          status: string | null
+          trade_name: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "public_companies"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       company_publication_blockers: {
         Args: { p_company_id: string }
         Returns: string[]
+      }
+      company_search: {
+        Args: { p_q: string }
+        Returns: {
+          legal_name: string
+          slug: string
+          trade_name: string
+        }[]
       }
       complete_article_verification: {
         Args: { p_article: string; p_notes: string }
