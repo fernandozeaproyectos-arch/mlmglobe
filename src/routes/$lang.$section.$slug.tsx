@@ -82,7 +82,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
 });
 
 const cName = (c: any) => c?.trade_name ?? c?.legal_name;
-const coInitials = (n: string) => { const w = n.split(/[^A-Za-z0-9]+/).filter(Boolean); if (!w.length) return "?"; return (w[0].length === 2 ? w[0] : w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); };
+const coInitials = (n: string) => { const w: string[] = n.split(/[^A-Za-z0-9]+/).filter(Boolean); const a = w[0] ?? "", b = w[1] ?? ""; if (!a) return "?"; return (a.length === 2 ? a : b ? a.charAt(0) + b.charAt(0) : a.slice(0, 2)).toUpperCase(); };
 /** Public, evidence-backed data points beyond trade name and website. */
 const coExtras = (d: any) => d.facts.filter((f: any) => !["trade_name", "legal_name", "website", "official_website"].includes(f.field_key)).length
   + (d.origin ? 1 : 0) + (d.company.founded_year ? 1 : 0) + (d.parent ? 1 : 0) + d.markets.length + d.people.length + (d.financial ? 1 : 0) + d.rankings.length;
