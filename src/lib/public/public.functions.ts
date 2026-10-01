@@ -177,7 +177,7 @@ export const getCompany = createServerFn({ method: "GET" })
       db.from("public_article_companies").select("article_slug").eq("article_language", lang).eq("company_slug", slug).limit(50),
       db.from("public_ranking_entries").select("edition_slug,position,score").eq("company_slug", slug),
     ]);
-    const fin = must<Row[]>(await db.from("public_global_revenue").select("fiscal_year,rank,revenue_usd,details").eq("company_slug", slug).order("fiscal_year", { ascending: false }).limit(1))[0] ?? null;
+    const fin = must<Row[]>(await (db as any).rpc("public_revenue_ranking", { p_slug: slug }))[0] ?? null;
     const aSlugs = must<Row[]>(links).map((l) => l.article_slug);
     const articles = aSlugs.length ? must<Row[]>(await db.from("public_editorial_articles").select("slug,title,format,published_at").eq("article_language", lang).in("slug", aSlugs).order("published_at", { ascending: false }).limit(10)) : [];
     const en = must<Row[]>(entries);

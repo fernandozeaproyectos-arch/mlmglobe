@@ -17,7 +17,7 @@ export const getGlobalRevenue = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ year: z.number().int().min(1950).max(2100).optional(), sec: z.boolean().optional() }).parse(d))
   .handler(async ({ data }) => {
     const db = publicDb();
-    const all = must<Row[]>(await db.from("public_global_revenue").select("*").order("fiscal_year", { ascending: false }).order("rank"));
+    const all = must<Row[]>(await (db as any).rpc("public_revenue_ranking", {}));
     const years = [...new Set(all.map((r) => r.fiscal_year as number))];
     const year = data.year && years.includes(data.year) ? data.year : years[0] ?? null;
     const rows = all.filter((r) => r.fiscal_year === year).filter((r) => !data.sec || r.details?.sec_filed === true);
