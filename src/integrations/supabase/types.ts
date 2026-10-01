@@ -5317,7 +5317,7 @@ export type Database = {
         Returns: undefined
       }
       company_directory: {
-        Args: { p_letter?: string; p_page?: number }
+        Args: { p_letter?: string; p_page?: number; p_q?: string }
         Returns: {
           category: string
           legal_name: string
