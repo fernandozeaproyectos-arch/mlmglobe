@@ -4,6 +4,7 @@ import { othersFor, path, t, type Lang } from "@/lib/public/i18n";
 import { seo } from "@/lib/public/seo";
 import { ArticleItem, Chip, EmptyState, Initials, PartnerLabel, SectionTitle } from "@/components/site/Parts";
 import isotype from "@/assets/mlm-isotype.png.asset.json";
+import { fmtMoney } from "@/lib/rankings/text";
 import { NewsletterForm } from "@/components/site/Forms";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
 

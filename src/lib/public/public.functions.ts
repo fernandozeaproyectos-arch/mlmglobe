@@ -47,7 +47,7 @@ export const getHome = createServerFn({ method: "GET" })
       .eq("article_language", lang).order("published_at", { ascending: false }).limit(13));
     // Home editorial blocks: reuse existing topics/formats only.
     const sel = "slug,title,dek,format,author_name,published_at,image_alt,image_path,image_width,image_height";
-    const RES: Record<string, string[]> = {
+    const RES: Record<"en" | "es" | "pt", string[]> = {
       en: ["how-to-read-direct-selling-earnings-rankings", "income-claims-checklist-network-marketers"],
       es: ["como-leer-resultados-venta-directa-rankings-ingresos", "verificaciones-afirmaciones-ingresos-network-marketing"],
       pt: ["como-ler-resultados-venda-direta-rankings-receita", "verificacoes-alegacoes-renda-network-marketing"],
