@@ -5519,7 +5519,7 @@ export type Database = {
         | "interview"
         | "profile"
         | "release"
-      article_language: "en" | "es" | "pt"
+      article_language: "en" | "es" | "pt" | "de" | "fr"
       article_nature: "editorial" | "partner"
       article_state:
         | "draft"
@@ -5809,7 +5809,7 @@ export const Constants = {
         "profile",
         "release",
       ],
-      article_language: ["en", "es", "pt"],
+      article_language: ["en", "es", "pt", "de", "fr"],
       article_nature: ["editorial", "partner"],
       article_state: [
         "draft",
