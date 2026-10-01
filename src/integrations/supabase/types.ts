@@ -3755,6 +3755,140 @@ export type Database = {
           },
         ]
       }
+      social_packages: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          article_id: string
+          attempts: number
+          caption: string
+          created_at: string
+          feed_path: string | null
+          hashtags: string[]
+          id: string
+          ig_feed_id: string | null
+          ig_permalink: string | null
+          ig_story_id: string | null
+          last_error: string | null
+          posted_at: string | null
+          public_url: string
+          status: string
+          story_path: string | null
+          updated_at: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          article_id: string
+          attempts?: number
+          caption: string
+          created_at?: string
+          feed_path?: string | null
+          hashtags?: string[]
+          id?: string
+          ig_feed_id?: string | null
+          ig_permalink?: string | null
+          ig_story_id?: string | null
+          last_error?: string | null
+          posted_at?: string | null
+          public_url: string
+          status?: string
+          story_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          article_id?: string
+          attempts?: number
+          caption?: string
+          created_at?: string
+          feed_path?: string | null
+          hashtags?: string[]
+          id?: string
+          ig_feed_id?: string | null
+          ig_permalink?: string | null
+          ig_story_id?: string | null
+          last_error?: string | null
+          posted_at?: string | null
+          public_url?: string
+          status?: string
+          story_path?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_packages_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_packages_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: true
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_post_log: {
+        Row: {
+          action: string
+          created_at: string
+          detail: Json
+          id: string
+          package_id: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: Json
+          id?: string
+          package_id?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: Json
+          id?: string
+          package_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_post_log_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "social_packages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_settings: {
+        Row: {
+          auto_post: boolean
+          consecutive_failures: number
+          id: number
+          paused: boolean
+          updated_at: string
+        }
+        Insert: {
+          auto_post?: boolean
+          consecutive_failures?: number
+          id?: number
+          paused?: boolean
+          updated_at?: string
+        }
+        Update: {
+          auto_post?: boolean
+          consecutive_failures?: number
+          id?: number
+          paused?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       source_evidence: {
         Row: {
           authority: Database["public"]["Enums"]["evidence_authority"]
