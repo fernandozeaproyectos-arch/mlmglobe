@@ -22,7 +22,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
       case "news": case "partner":
         data = await getArticle({ data: { lang, slug, partner: section === "partner" } });
         if (data && "redirectTo" in data) throw redirect({ href: path(lang, section, data.redirectTo), statusCode: 301 });
-        if (data?.counterpart) alternate = { [data.counterpart.lang as Lang]: path(data.counterpart.lang, section, data.counterpart.slug) };
+        if (data?.counterparts?.length) alternate = Object.fromEntries(data.counterparts.filter((c: { lang: string }) => ["en", "es", "pt"].includes(c.lang)).map((c: { lang: string; slug: string }) => [c.lang, path(c.lang as Lang, section, c.slug)]));
         break;
       case "companies": data = await getCompany({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
       case "people": data = await getPerson({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
@@ -114,7 +114,7 @@ function Detail() {
           {a.author_name && <>{L.by} {a.author_slug ? <a className="text-brand hover:text-burgundy" href={path(lang, "authors", a.author_slug)}>{a.author_name}</a> : a.author_name} · </>}
           {L.published} <time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
-          {alternate && Object.keys(alternate).length > 0 && <> · {L.read_in} {Object.entries(alternate).map(([l, h]) => <a key={l} className="text-brand underline" href={h} hrefLang={l}>{t(l as Lang).other_lang}</a>)}</>}
+          {alternate && Object.keys(alternate).length > 0 && <> · {L.read_in} {Object.entries(alternate).map(([l, h], i) => <span key={l}>{i > 0 && ", "}<a className="text-brand underline" href={h} hrefLang={l}>{({ en: "English", es: "Español", pt: "Português" } as Record<string, string>)[l] ?? l}</a></span>)}</>}
         </p>
         {a.image_path && (
           <figure className="mt-8">
