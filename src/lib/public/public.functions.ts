@@ -109,11 +109,19 @@ async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es" 
   ]);
   const cSlugs = must<Row[]>(comps).map((c) => c.company_slug);
   const companies = cSlugs.length ? await companyNames(db, cSlugs) : [];
-  const tr = must<Row[]>(trans)[0];
-  const counterpart = tr ? (tr.source_language === lang ? { lang: tr.target_language, slug: tr.target_slug } : { lang: tr.source_language, slug: tr.source_slug }) : null;
+  // Whole translation group: find the source (original) article, then every published translation of it.
+  const direct = must<Row[]>(trans);
+  const asTarget = direct.find((t) => t.target_language === lang && t.target_slug === slug);
+  const root = asTarget ? { lang: asTarget.source_language, slug: asTarget.source_slug } : { lang, slug };
+  const group = asTarget
+    ? must<Row[]>(await db.from("public_article_translations").select("*").eq("source_language", root.lang).eq("source_slug", root.slug))
+    : direct.filter((t) => t.source_language === lang && t.source_slug === slug);
+  const counterparts: { lang: string; slug: string }[] = [];
+  if (asTarget) counterparts.push(root);
+  for (const t of group) if (!(t.target_language === lang && t.target_slug === slug)) counterparts.push({ lang: t.target_language, slug: t.target_slug });
   return {
     sources: must<Row[]>(sources), topics: must<Row[]>(topics), companies, people: must<Row[]>(people),
-    countries: must<Row[]>(countries), corrections: must<Row[]>(corrections), counterpart,
+    countries: must<Row[]>(countries), corrections: must<Row[]>(corrections), counterparts,
   };
 }
 

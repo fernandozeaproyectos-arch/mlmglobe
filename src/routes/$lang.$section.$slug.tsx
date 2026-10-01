@@ -22,7 +22,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
       case "news": case "partner":
         data = await getArticle({ data: { lang, slug, partner: section === "partner" } });
         if (data && "redirectTo" in data) throw redirect({ href: path(lang, section, data.redirectTo), statusCode: 301 });
-        if (data?.counterpart) alternate = { [data.counterpart.lang as Lang]: path(data.counterpart.lang, section, data.counterpart.slug) };
+        if (data?.counterparts?.length) alternate = Object.fromEntries(data.counterparts.filter((c: { lang: string }) => ["en", "es", "pt"].includes(c.lang)).map((c: { lang: string; slug: string }) => [c.lang, path(c.lang as Lang, section, c.slug)]));
         break;
       case "companies": data = await getCompany({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
       case "people": data = await getPerson({ data: { lang, slug } }); if (data) alternate = othersFor(lang, (l) => path(l, section, slug)); break;
