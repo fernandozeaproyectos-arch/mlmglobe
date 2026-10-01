@@ -1,7 +1,8 @@
 // Server-only Instagram posting. Never posts unless: article published, public link answers 200,
 // package approved by an admin, both images present, not already posted, service not paused.
 type Admin = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const GRAPH = "https://graph.facebook.com/v21.0";
+// IGAA… tokens come from "Instagram API with Instagram Login" and use graph.instagram.com.
+const GRAPH = "https://graph.instagram.com/v21.0";
 const MAX_FAILURES = 3;
 
 function creds() {
