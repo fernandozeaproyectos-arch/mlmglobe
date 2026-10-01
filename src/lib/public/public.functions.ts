@@ -154,13 +154,13 @@ export const getArticle = createServerFn({ method: "GET" })
         for (const r of recent) if (related.length < 4 && !related.some((x) => x.slug === r.slug)) related.push(r);
       }
     }
-    // Counterpart only when the translated article is itself public.
-    let counterpart = extras.counterpart;
-    if (counterpart) {
-      const ok = one(await db.from(view).select("slug").eq("article_language", counterpart.lang).eq("slug", counterpart.slug).maybeSingle());
-      if (!ok) counterpart = null;
+    // Counterparts only when the translated article is itself public in the same view.
+    let counterparts = extras.counterparts;
+    if (counterparts.length) {
+      const ok = must<Row[]>(await db.from(view).select("article_language,slug").in("slug", counterparts.map((c) => c.slug)));
+      counterparts = counterparts.filter((c) => ok.some((o) => o.article_language === c.lang && o.slug === c.slug));
     }
-    return { article: a, ...extras, counterpart, related };
+    return { article: a, ...extras, counterparts, related };
   });
 
 /* ------------------------------------------------------------ companies */
