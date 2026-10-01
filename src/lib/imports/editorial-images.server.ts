@@ -1,6 +1,5 @@
 // Server-only: secure download, validation, storage and variants for editorial-batch images.
-// Mirrors the editor's browser pipeline (src/lib/media-upload.ts): same buckets, paths, sizes, center-crop and WebP.
-import { PhotonImage, SamplingFilter, crop, resize } from "@cf-wasm/photon";
+// Stores only the original (no resizing on the server); sizes are made later in the admin browser (Phase 1B-b).
 
 type Admin = any; // service-role Supabase client (passed in by the caller after the admin check)
 
@@ -87,27 +86,6 @@ export async function sha256(b: Uint8Array) {
   return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 
-/** Same geometry as makeVariant() in media-upload.ts: cap width, keep or force ratio, center crop. */
-export function makeVariants(bytes: Uint8Array) {
-  const img = PhotonImage.new_from_byteslice(bytes);
-  const W = img.get_width(), H = img.get_height();
-  try {
-    if (Math.min(W, H) < LIMITS.minSide || Math.max(W, H) > LIMITS.maxSide) throw new Error(`unsupported dimensions ${W}x${H}`);
-    const out: Record<string, { bytes: Uint8Array; width: number; height: number }> = {};
-    for (const [k, [w, h]] of Object.entries(SIZES)) {
-      const tw = Math.min(w, W), th = h ? Math.round((tw * h) / w) : Math.round((H * tw) / W);
-      const sr = W / H, tr = tw / th;
-      const sw = sr > tr ? H * tr : W, sh = sr > tr ? H : W / tr;
-      const x = Math.round((W - sw) / 2), y = Math.round((H - sh) / 2);
-      const c = crop(img, x, y, Math.round(x + sw), Math.round(y + sh));
-      const r = resize(c, tw, th, SamplingFilter.Lanczos3);
-      out[k] = { bytes: r.get_bytes_webp(), width: tw, height: th };
-      c.free(); r.free();
-    }
-    return { width: W, height: H, variants: out };
-  } finally { img.free(); }
-}
-
 function validateSpec(s: ImageSpec) {
   for (const k of ["direct_image_url", "source_page_url", "photographer_name", "provider_name", "license_name", "license_url", "alt_text_en", "alt_text_es", "alt_text_pt"] as const)
     if (typeof s?.[k] !== "string" || !s[k].trim()) throw new Error(`image.${k} is required`);
@@ -135,7 +113,6 @@ export async function prepareImage(admin: Admin, s: ImageSpec, batchId: string, 
   const byHash = await findExisting(admin, "content_sha256", hash);
   if (byHash) return { media_id: byHash, created: false, reused_by: "file_fingerprint" as const, downloaded: true };
 
-  const v = makeVariants(bytes); // decoding also proves the file is a real image
   const id = crypto.randomUUID();
   const ext = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : "webp";
   const orig = `${id}/original.${ext}`;
@@ -144,17 +121,9 @@ export async function prepareImage(admin: Admin, s: ImageSpec, batchId: string, 
     const up = await admin.storage.from(ORIGINALS).upload(orig, bytes, { contentType: mime });
     if (up.error) throw new Error(up.error.message);
     uploaded.push([ORIGINALS, orig]);
-    const variants: Record<string, { path: string; width: number; height: number }> = {};
-    for (const [k, x] of Object.entries(v.variants)) {
-      const path = `${id}/${k}.webp`;
-      const r = await admin.storage.from(VARIANTS).upload(path, x.bytes, { contentType: "image/webp" });
-      if (r.error) throw new Error(r.error.message);
-      uploaded.push([VARIANTS, path]);
-      variants[k] = { path, width: x.width, height: x.height };
-    }
     const { error } = await admin.from("media_assets").insert({
-      id, storage_path: variants["article"]!.path, original_path: orig, mime_type: mime, width: v.width, height: v.height, variants,
-      rights_status: "rights_not_confirmed", // declared in the manifest, not independently verified
+      id, storage_path: orig, original_path: orig, mime_type: mime, variants: {},
+      processing_status: "image_processing_pending", rights_status: "rights_not_confirmed",
       image_source: page, credit: `${s.photographer_name.trim()} / ${s.provider_name.trim()}`,
       rights_basis: `${s.license_name.trim()} — ${s.license_url.trim()} (declared in import manifest; not independently verified)`,
       rights_internal_notes: `Editorial import batch ${batchId}. Provider: ${s.provider_name.trim()}. Direct file: ${s.direct_image_url}`,
