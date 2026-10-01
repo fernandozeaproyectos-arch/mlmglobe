@@ -55,7 +55,7 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
   const nav = useNavigate();
   const bundle = useQuery({ queryKey: ["article", id], queryFn: () => loadArticleBundle(id!), enabled: !!id });
   const authors = useQuery({ queryKey: ["ref-authors"], queryFn: () => must(supabase.from("authors").select("id,display_name,active,profile_id").eq("active", true).order("display_name")) });
-  const media = useQuery({ queryKey: ["ref-media"], queryFn: () => must(supabase.from("media_assets").select("id,storage_path,alt_en,alt_es,alt_pt").order("created_at", { ascending: false }).limit(200)) });
+  const media = useQuery({ queryKey: ["ref-media"], queryFn: () => must(supabase.from("media_assets").select("id,storage_path,alt_en,alt_es,alt_pt,processing_status,original_path,credit,image_source,rights_basis").order("created_at", { ascending: false }).limit(200)) });
   const [f, setF] = useState<Form | null>(id ? null : {
     article_language: "en", title: "", slug: "", slugTouched: false, dek: "", body_html: "", format: "",
     nature: role === "commercial" ? "partner" : null, partner_type: null, author_id: "", featured_image_id: "", scheduled_for: "",
@@ -176,7 +176,7 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
           </select>
         </label>
         {f.format === "analysis" && <p className="mt-3 text-xs text-muted-foreground">Analysis articles require a custom cover photo with alt text.</p>}
-        <CoverPhoto lang={f.article_language} value={f.featured_image_id} media={media.data as never} onChange={(v) => set({ featured_image_id: v })} />
+        <CoverPhoto isAdmin={role === "admin"} isDraft={!a || a.state === "draft"} lang={f.article_language} value={f.featured_image_id} media={media.data as never} onChange={(v) => set({ featured_image_id: v })} />
         {altMissing && <p className="text-sm text-destructive">This image has no alt text in the article language.</p>}
         {id && <p className="mt-1 text-xs text-muted-foreground">Click Save to keep the cover photo change.</p>}
         <label className="mt-3 block text-sm">Scheduled for

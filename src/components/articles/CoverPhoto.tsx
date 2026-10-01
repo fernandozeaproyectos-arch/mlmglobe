@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { dbMessage } from "@/lib/articles";
 import { MIME, RIGHTS, emptyMeta, previewUrl, uploadMedia, type MediaMeta } from "@/lib/media-upload";
+import { PendingPhoto } from "./PendingPhoto";
 
-type Media = { id: string; storage_path: string; alt_en: string | null; alt_es: string | null; alt_pt?: string | null };
+type Media = { id: string; storage_path: string; alt_en: string | null; alt_es: string | null; alt_pt?: string | null; processing_status?: string; original_path?: string | null; credit?: string | null; image_source?: string | null; rights_basis?: string | null };
 
 /** Upload or pick the article's cover photo. Image-rights rules are still enforced by the database at publication. */
-export function CoverPhoto({ lang, value, media, onChange }: {
-  lang: "en" | "es" | "pt" | "de" | "fr"; value: string; media: Media[] | undefined; onChange: (id: string) => void;
+export function CoverPhoto({ lang, value, media, onChange, isAdmin = false, isDraft = false }: {
+  isAdmin?: boolean; isDraft?: boolean; lang: "en" | "es" | "pt" | "de" | "fr"; value: string; media: Media[] | undefined; onChange: (id: string) => void;
 }) {
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
@@ -19,7 +20,7 @@ export function CoverPhoto({ lang, value, media, onChange }: {
   const cur = media?.find((x) => x.id === value);
   const altKey = `alt_${lang === "de" || lang === "fr" ? "en" : lang}` as const;
 
-  useEffect(() => { let on = true; setUrl(null); if (cur) previewUrl(cur.storage_path).then((u) => on && setUrl(u)); return () => { on = false; }; }, [cur?.storage_path]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true; setUrl(null); if (cur && cur.processing_status !== "image_processing_pending") previewUrl(cur.storage_path).then((u) => on && setUrl(u)); return () => { on = false; }; }, [cur?.storage_path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function go() {
     setErr(null);
@@ -41,6 +42,7 @@ export function CoverPhoto({ lang, value, media, onChange }: {
   return (
     <section className="mt-3 rounded border p-3" aria-label="Cover photo">
       <h3 className="font-semibold">Cover photo</h3>
+      {cur?.processing_status === "image_processing_pending" && <PendingPhoto media={cur as never} canAct={isAdmin && isDraft} />}
       {cur ? (
         <div className="mt-2 flex flex-wrap items-start gap-3">
           {url ? <img src={url} alt={cur[altKey] ?? ""} className="h-32 w-auto rounded border object-cover" /> : <div className="h-32 w-48 rounded border bg-muted" />}
