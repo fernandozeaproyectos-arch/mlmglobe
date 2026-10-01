@@ -181,10 +181,10 @@ export const getArticle = createServerFn({ method: "GET" })
 
 /* ------------------------------------------------------------ companies */
 export const listCompanies = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ page: z.number().int().min(1).max(500).default(1), letter: z.string().regex(/^[a-z#]$/).optional() }).parse(d))
-  .handler(async ({ data: { page, letter } }) => {
+  .inputValidator((d) => z.object({ page: z.number().int().min(1).max(500).default(1), letter: z.string().regex(/^[a-z#]$/).optional(), q: z.string().max(100).optional() }).parse(d))
+  .handler(async ({ data: { page, letter, q } }) => {
     const db = publicDb();
-    const items = must<Row[]>(await db.rpc("company_directory", { p_page: page, p_letter: letter ?? null }));
+    const items = must<Row[]>(await db.rpc("company_directory", { p_page: page, p_letter: letter ?? null, p_q: q?.trim() || null } as any));
     return { items, total: Number(items[0]?.total ?? 0), page, pageSize: 24 };
   });
 
