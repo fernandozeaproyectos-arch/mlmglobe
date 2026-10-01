@@ -31,6 +31,7 @@ import { Route as AdminPeopleRouteImport } from './routes/admin.people'
 import { Route as AdminRankingsRouteImport } from './routes/admin.rankings'
 import { Route as AdminReviewRouteImport } from './routes/admin.review'
 import { Route as AdminSignalsRouteImport } from './routes/admin.signals'
+import { Route as AdminSocialRouteImport } from './routes/admin.social'
 import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -44,6 +45,7 @@ import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id
 import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
 import { Route as ApiPublicIngestRouteImport } from './routes/api/public/ingest'
 import { Route as ApiPublicMonitorTickRouteImport } from './routes/api/public/monitor.tick'
+import { Route as ApiPublicSocialTickRouteImport } from './routes/api/public/social.tick'
 import { Route as ApiPublicCoverLangSlugRouteImport } from './routes/api/public/cover.$lang.$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -156,6 +158,11 @@ const AdminSignalsRoute = AdminSignalsRouteImport.update({
   path: '/signals',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSocialRoute = AdminSocialRouteImport.update({
+  id: '/social',
+  path: '/social',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSourcesRoute = AdminSourcesRouteImport.update({
   id: '/sources',
   path: '/sources',
@@ -221,6 +228,11 @@ const ApiPublicMonitorTickRoute = ApiPublicMonitorTickRouteImport.update({
   path: '/api/public/monitor/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSocialTickRoute = ApiPublicSocialTickRouteImport.update({
+  id: '/api/public/social/tick',
+  path: '/api/public/social/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCoverLangSlugRoute = ApiPublicCoverLangSlugRouteImport.update({
   id: '/api/public/cover/$lang/$slug',
   path: '/api/public/cover/$lang/$slug',
@@ -248,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/review': typeof AdminReviewRoute
   '/admin/signals': typeof AdminSignalsRoute
+  '/admin/social': typeof AdminSocialRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -263,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/social/tick': typeof ApiPublicSocialTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRoutesByTo {
@@ -282,6 +296,7 @@ export interface FileRoutesByTo {
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/review': typeof AdminReviewRoute
   '/admin/signals': typeof AdminSignalsRoute
+  '/admin/social': typeof AdminSocialRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -297,6 +312,7 @@ export interface FileRoutesByTo {
   '/$lang/$section': typeof LangSectionIndexRoute
   '/admin/articles': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/social/tick': typeof ApiPublicSocialTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRoutesById {
@@ -321,6 +337,7 @@ export interface FileRoutesById {
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/review': typeof AdminReviewRoute
   '/admin/signals': typeof AdminSignalsRoute
+  '/admin/social': typeof AdminSocialRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -336,6 +353,7 @@ export interface FileRoutesById {
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/social/tick': typeof ApiPublicSocialTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRouteTypes {
@@ -361,6 +379,7 @@ export interface FileRouteTypes {
     | '/admin/rankings'
     | '/admin/review'
     | '/admin/signals'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
@@ -376,6 +395,7 @@ export interface FileRouteTypes {
     | '/$lang/$section/'
     | '/admin/articles/'
     | '/api/public/monitor/tick'
+    | '/api/public/social/tick'
     | '/api/public/cover/$lang/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -395,6 +415,7 @@ export interface FileRouteTypes {
     | '/admin/rankings'
     | '/admin/review'
     | '/admin/signals'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
@@ -410,6 +431,7 @@ export interface FileRouteTypes {
     | '/$lang/$section'
     | '/admin/articles'
     | '/api/public/monitor/tick'
+    | '/api/public/social/tick'
     | '/api/public/cover/$lang/$slug'
   id:
     | '__root__'
@@ -433,6 +455,7 @@ export interface FileRouteTypes {
     | '/admin/rankings'
     | '/admin/review'
     | '/admin/signals'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
@@ -448,6 +471,7 @@ export interface FileRouteTypes {
     | '/$lang/$section/'
     | '/admin/articles/'
     | '/api/public/monitor/tick'
+    | '/api/public/social/tick'
     | '/api/public/cover/$lang/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -460,6 +484,7 @@ export interface RootRouteChildren {
   FeedsFileRoute: typeof FeedsFileRoute
   ApiPublicIngestRoute: typeof ApiPublicIngestRoute
   ApiPublicMonitorTickRoute: typeof ApiPublicMonitorTickRoute
+  ApiPublicSocialTickRoute: typeof ApiPublicSocialTickRoute
   ApiPublicCoverLangSlugRoute: typeof ApiPublicCoverLangSlugRoute
 }
 
@@ -619,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSignalsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/social': {
+      id: '/admin/social'
+      path: '/social'
+      fullPath: '/admin/social'
+      preLoaderRoute: typeof AdminSocialRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/sources': {
       id: '/admin/sources'
       path: '/sources'
@@ -710,6 +742,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMonitorTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/social/tick': {
+      id: '/api/public/social/tick'
+      path: '/api/public/social/tick'
+      fullPath: '/api/public/social/tick'
+      preLoaderRoute: typeof ApiPublicSocialTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cover/$lang/$slug': {
       id: '/api/public/cover/$lang/$slug'
       path: '/api/public/cover/$lang/$slug'
@@ -779,6 +818,7 @@ interface AdminRouteChildren {
   AdminRankingsRoute: typeof AdminRankingsRoute
   AdminReviewRoute: typeof AdminReviewRoute
   AdminSignalsRoute: typeof AdminSignalsRoute
+  AdminSocialRoute: typeof AdminSocialRoute
   AdminSourcesRoute: typeof AdminSourcesRoute
   AdminTopicsRoute: typeof AdminTopicsRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -801,6 +841,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRankingsRoute: AdminRankingsRoute,
   AdminReviewRoute: AdminReviewRoute,
   AdminSignalsRoute: AdminSignalsRoute,
+  AdminSocialRoute: AdminSocialRoute,
   AdminSourcesRoute: AdminSourcesRoute,
   AdminTopicsRoute: AdminTopicsRoute,
   AdminUsersRoute: AdminUsersRoute,
@@ -819,6 +860,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedsFileRoute: FeedsFileRoute,
   ApiPublicIngestRoute: ApiPublicIngestRoute,
   ApiPublicMonitorTickRoute: ApiPublicMonitorTickRoute,
+  ApiPublicSocialTickRoute: ApiPublicSocialTickRoute,
   ApiPublicCoverLangSlugRoute: ApiPublicCoverLangSlugRoute,
 }
 export const routeTree = rootRouteImport
