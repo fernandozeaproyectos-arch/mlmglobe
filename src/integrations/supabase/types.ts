@@ -5254,6 +5254,7 @@ export type Database = {
         }
         Returns: string
       }
+      editorial_import_article_fp: { Args: { p_id: string }; Returns: string }
       engine_acquire_lease: {
         Args: { p_holder: string; p_seconds?: number }
         Returns: boolean
