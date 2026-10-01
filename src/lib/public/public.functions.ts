@@ -43,8 +43,24 @@ export const getHome = createServerFn({ method: "GET" })
   .handler(async ({ data: { lang } }) => {
     const db = publicDb();
     const articles = must<Row[]>(await db.from("public_editorial_articles")
-      .select("slug,title,dek,format,author_name,author_slug,published_at,image_alt")
+      .select("slug,title,dek,format,author_name,author_slug,published_at,image_alt,image_path,image_width,image_height")
       .eq("article_language", lang).order("published_at", { ascending: false }).limit(13));
+    // Home editorial blocks: reuse existing topics/formats only.
+    const sel = "slug,title,dek,format,author_name,published_at,image_alt,image_path,image_width,image_height";
+    const RES: Record<string, string[]> = {
+      en: ["how-to-read-direct-selling-earnings-rankings", "income-claims-checklist-network-marketers"],
+      es: ["como-leer-resultados-venta-directa-rankings-ingresos", "verificaciones-afirmaciones-ingresos-network-marketing"],
+      pt: ["como-ler-resultados-venda-direta-rankings-receita", "verificacoes-alegacoes-renda-network-marketing"],
+    };
+    const mv = must<Row[]>(await db.from("public_article_topics").select("article_slug").eq("article_language", lang).eq(lang !== "es" ? "slug_en" : "slug_es", lang !== "es" ? "executive-moves" : "movimientos-ejecutivos"));
+    const moves = mv.length ? must<Row[]>(await db.from("public_editorial_articles").select(sel).eq("article_language", lang).in("slug", mv.map((m) => m.article_slug)).order("published_at", { ascending: false }).limit(3)) : [];
+    const resources = must<Row[]>(await db.from("public_editorial_articles").select(sel).eq("article_language", lang).in("slug", RES[lang]).order("published_at", { ascending: false }).limit(3));
+    const analysis = must<Row[]>(await db.from("public_editorial_articles").select(sel).eq("article_language", lang).eq("format", "analysis").not("slug", "in", `(${RES[lang].join(",")})`).order("published_at", { ascending: false }).limit(3));
+    const rev = must<Row[]>(await (db as any).rpc("public_revenue_ranking", {}));
+    const fy = rev.length ? Math.max(...rev.map((r) => r.fiscal_year as number)) : null;
+    const revenueTop = rev.filter((r) => r.fiscal_year === fy).sort((a, b) => a.rank - b.rank).slice(0, 3)
+      .map((r) => ({ rank: r.rank, name: r.trade_name ?? r.legal_name, company_slug: r.company_slug ?? null, revenue_usd: r.revenue_usd }));
+
     const recentSlugs = articles.map((a) => a.slug);
     let companies: Row[] = [];
     if (recentSlugs.length) {
