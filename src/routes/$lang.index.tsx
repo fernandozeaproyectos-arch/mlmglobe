@@ -54,7 +54,20 @@ function Home() {
           </div>
         </section>
       ) : (
-...
+        <section className="relative overflow-hidden rounded-md bg-brand px-6 py-14 text-brand-foreground sm:px-12 sm:py-20">
+          <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-[26rem] w-[26rem] opacity-10 brightness-0 invert" />
+          <span aria-hidden="true" className="absolute left-0 top-0 h-1.5 w-28 bg-burgundy" />
+          <div className="relative max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">{lang === "en" ? s0.descriptor_en : lang === "es" ? s0.descriptor_es : L.descriptor}</p>
+            <p className="font-display mt-4 text-3xl leading-tight sm:text-5xl">{L.home_empty_title}</p>
+            <p className="mt-5 max-w-2xl text-lg opacity-90">{L.home_empty_text}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a className="btn-light" href={path(lang, "companies")}>{L.companies}</a>
+              <a className="btn-light" href={path(lang, "markets")}>{L.markets}</a>
+              <a className="rounded-md border border-brand-foreground/60 px-4 py-2 text-sm font-semibold hover:bg-brand-foreground/10" href={path(lang, "about")}>{L.how_we_work}</a>
+            </div>
+          </div>
+        </section>
       )}
 
       {tertiary.length > 0 && (
