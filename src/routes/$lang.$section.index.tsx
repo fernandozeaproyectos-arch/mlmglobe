@@ -32,11 +32,11 @@ export const Route = createFileRoute("/$lang/$section/")({
     const section = (context as { section: Section }).section;
     const origin = ((await parentMatchPromise) as any)?.loaderData?.origin ?? "";
     const page = deps.page ?? 1;
-    const filtered = !!(deps.topic || deps.format || deps.country || deps.letter || (deps.type && deps.type !== "all") || page > 1);
+    const filtered = !!(deps.topic || deps.format || deps.country || deps.letter || (section === "companies" && deps.q) || (deps.type && deps.type !== "all") || page > 1);
     const alt = othersFor(lang, (l) => path(l, section));
     switch (section) {
       case "news": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listNews({ data: { lang, page, topic: deps.topic, format: deps.format, country: deps.country } }) };
-      case "companies": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listCompanies({ data: { page, letter: deps.letter } }) };
+      case "companies": return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listCompanies({ data: { page, letter: deps.letter, q: deps.q?.slice(0, 100) } }) };
       case "people": {
         const type = deps.type && !["all", "article", "company", "person", "market"].includes(deps.type) ? (deps.type as any) : undefined;
         return { section, origin, alternate: alt, filtered, noindex: filtered, data: await listPeople({ data: { page, type } }) };
@@ -155,6 +155,11 @@ function SectionIndex() {
     return (
       <>
         <PageHeader title={L.companies} intro={descFor(lang, s, d)} />
+        <form role="search" action={base} method="get" className="mb-4 flex w-full max-w-xl items-center gap-2">
+          <input type="search" name="q" defaultValue={search.q ?? ""} maxLength={100} placeholder={lang === "es" ? "Buscar empresas..." : "Search companies..."} aria-label={lang === "es" ? "Buscar empresas" : "Search companies"} className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base" />
+          <button type="submit" className="h-11 rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground">{lang === "es" ? "Buscar" : "Search"}</button>
+          {search.q ? <a href={base} className="text-sm text-brand underline">{lang === "es" ? "Limpiar" : "Clear"}</a> : null}
+        </form>
         {r.items.length > 0 || search.letter ? (
           <nav aria-label="A–Z" className="mb-8 flex flex-wrap gap-1 rounded-md bg-surface p-3 text-sm font-semibold [&>a]:grid [&>a]:h-8 [&>a]:min-w-8 [&>a]:place-items-center [&>a]:rounded [&>a]:px-2 [&>a:hover]:bg-background">
             <a href={base} className={!search.letter ? "font-semibold text-brand" : "text-brand"}>{L.all}</a>
@@ -173,8 +178,8 @@ function SectionIndex() {
               </li>
             ))}
           </ul>
-        ) : <Empty lang={lang} />}
-        <Pager lang={lang} page={r.page} total={r.total} pageSize={r.pageSize} hrefFor={(p) => qs({ letter: search.letter, page: p })} />
+        ) : search.q ? <p className="py-10 text-muted-foreground">{lang === "es" ? "No se encontraron empresas." : "No companies found."}</p> : <Empty lang={lang} />}
+        <Pager lang={lang} page={r.page} total={r.total} pageSize={r.pageSize} hrefFor={(p) => qs({ letter: search.letter, q: search.q, page: p })} />
       </>
     );
   }
