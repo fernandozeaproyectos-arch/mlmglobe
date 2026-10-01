@@ -35,6 +35,7 @@ import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
 import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
+import { Route as ApiEditorialImportCheckRouteImport } from './routes/api/editorial-import-check'
 import { Route as FeedsFileRouteImport } from './routes/feeds.$file'
 import { Route as LangSectionIndexRouteImport } from './routes/$lang.$section.index'
 import { Route as LangSectionSlugRouteImport } from './routes/$lang.$section.$slug'
@@ -176,6 +177,11 @@ const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
   path: '/watchlist',
   getParentRoute: () => AdminRoute,
 } as any)
+const ApiEditorialImportCheckRoute = ApiEditorialImportCheckRouteImport.update({
+  id: '/api/editorial-import-check',
+  path: '/api/editorial-import-check',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedsFileRoute = FeedsFileRouteImport.update({
   id: '/feeds/$file',
   path: '/feeds/$file',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
+  '/api/editorial-import-check': typeof ApiEditorialImportCheckRoute
   '/feeds/$file': typeof FeedsFileRoute
   '/$lang/': typeof LangIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
+  '/api/editorial-import-check': typeof ApiEditorialImportCheckRoute
   '/feeds/$file': typeof FeedsFileRoute
   '/$lang': typeof LangIndexRoute
   '/admin': typeof AdminIndexRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
+  '/api/editorial-import-check': typeof ApiEditorialImportCheckRoute
   '/feeds/$file': typeof FeedsFileRoute
   '/$lang/': typeof LangIndexRoute
   '/admin/': typeof AdminIndexRoute
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
     | '/admin/topics'
     | '/admin/users'
     | '/admin/watchlist'
+    | '/api/editorial-import-check'
     | '/feeds/$file'
     | '/$lang/'
     | '/admin/'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/admin/topics'
     | '/admin/users'
     | '/admin/watchlist'
+    | '/api/editorial-import-check'
     | '/feeds/$file'
     | '/$lang'
     | '/admin'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/admin/topics'
     | '/admin/users'
     | '/admin/watchlist'
+    | '/api/editorial-import-check'
     | '/feeds/$file'
     | '/$lang/'
     | '/admin/'
@@ -457,6 +469,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiEditorialImportCheckRoute: typeof ApiEditorialImportCheckRoute
   FeedsFileRoute: typeof FeedsFileRoute
   ApiPublicIngestRoute: typeof ApiPublicIngestRoute
   ApiPublicMonitorTickRoute: typeof ApiPublicMonitorTickRoute
@@ -647,6 +660,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWatchlistRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/api/editorial-import-check': {
+      id: '/api/editorial-import-check'
+      path: '/api/editorial-import-check'
+      fullPath: '/api/editorial-import-check'
+      preLoaderRoute: typeof ApiEditorialImportCheckRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feeds/$file': {
       id: '/feeds/$file'
       path: '/feeds/$file'
@@ -816,6 +836,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiEditorialImportCheckRoute: ApiEditorialImportCheckRoute,
   FeedsFileRoute: FeedsFileRoute,
   ApiPublicIngestRoute: ApiPublicIngestRoute,
   ApiPublicMonitorTickRoute: ApiPublicMonitorTickRoute,
