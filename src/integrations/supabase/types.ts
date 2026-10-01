@@ -2345,6 +2345,7 @@ export type Database = {
           caption_en: string | null
           caption_es: string | null
           caption_pt: string | null
+          content_sha256: string | null
           created_at: string
           created_by: string | null
           credit: string | null
@@ -2369,6 +2370,7 @@ export type Database = {
           caption_en?: string | null
           caption_es?: string | null
           caption_pt?: string | null
+          content_sha256?: string | null
           created_at?: string
           created_by?: string | null
           credit?: string | null
@@ -2393,6 +2395,7 @@ export type Database = {
           caption_en?: string | null
           caption_es?: string | null
           caption_pt?: string | null
+          content_sha256?: string | null
           created_at?: string
           created_by?: string | null
           credit?: string | null
