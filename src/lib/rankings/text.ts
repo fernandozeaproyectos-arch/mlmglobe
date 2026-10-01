@@ -1,7 +1,7 @@
 import type { Lang } from "@/lib/public/i18n";
 
 const en = {
-  gr_title: "MLMGlobe Global Revenue", gr_sub: "Documented revenue data from global direct selling companies.",
+  gr_title: "Publicly Reported Revenue Ranking", gr_sub: "This ranking compares consolidated FY2025 revenue for direct selling companies whose annual results are available in SEC filings (10-K) and reported in USD. No estimates are included. It is not a comprehensive ranking of the global direct selling industry and does not represent the full MLMGlobe universe. Companies without comparable USD figures are excluded.",
   gr_count: (n: number, y: number | string) => `${n} ${n === 1 ? "company" : "companies"} with documented ${y} revenue data`,
   gr_none: "No revenue data has been published yet. Companies appear only after documented revenue passes review.",
   im_title: "MLMGlobe Industry Moves", im_sub: "Verified corporate developments across the global direct selling industry.",
@@ -19,7 +19,7 @@ const en = {
   sources: (n: number) => `${n} ${n === 1 ? "source" : "sources"}`,
 };
 const es: typeof en = {
-  gr_title: "MLMGlobe Ingresos Globales", gr_sub: "Datos de ingresos documentados de compañías globales de venta directa.",
+  gr_title: "Ranking de ingresos públicamente reportados", gr_sub: "Este ranking compara los ingresos consolidados FY2025 de compañías de venta directa cuyos resultados anuales están disponibles en documentos presentados ante la SEC (10-K) y reportados en USD. No incluye estimaciones. No es un ranking completo de la industria global de venta directa ni representa el universo completo de MLMGlobe. Se excluyen las compañías que no cuentan con cifras comparables en USD.",
   gr_count: (n, y) => `${n} ${n === 1 ? "compañía" : "compañías"} con ingresos ${y} documentados`,
   gr_none: "Aún no se han publicado datos de ingresos. Las compañías aparecen solo cuando sus ingresos documentados superan la revisión.",
   im_title: "MLMGlobe Movimientos de la Industria", im_sub: "Novedades corporativas verificadas en la industria global de la venta directa.",

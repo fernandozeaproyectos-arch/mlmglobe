@@ -71,9 +71,9 @@ export function GlobalRevenueTable({ lang, d, sec }: { lang: Lang; d: any; sec: 
             <th className="hidden md:table-cell">{R.status}</th><th className="hidden md:table-cell">{R.source}</th>
           </tr></thead>
           <tbody>{d.rows.map((r: any) => (
-            <tr key={r.company_slug} className="border-b border-divider">
+            <tr key={r.rank + (r.company_slug ?? r.trade_name)} className="border-b border-divider">
               <td className="py-2 font-semibold">{r.rank}<RankChange lang={lang} r={r} /></td>
-              <td><a className="hover:text-burgundy" href={path(lang, "companies", r.company_slug)}>{r.trade_name ?? r.legal_name}</a></td>
+              <td>{r.company_slug ? <a className="hover:text-burgundy" href={path(lang, "companies", r.company_slug)}>{r.trade_name ?? r.legal_name}</a> : r.trade_name}</td>
               <td className="text-right">{fmtMoney(r.revenue_usd, "USD", lang)}</td>
               <td className="hidden text-right md:table-cell">{fmtMoney(r.details.revenue_reported, r.details.currency_reported, lang)}</td>
               <td className="text-right">{fmtGrowth(r.details.growth_pct)}</td>
