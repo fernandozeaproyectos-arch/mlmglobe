@@ -2354,6 +2354,7 @@ export type Database = {
           image_source: string | null
           mime_type: string
           original_path: string | null
+          processing_status: string
           rights_basis: string
           rights_internal_notes: string | null
           rights_status: Database["public"]["Enums"]["image_rights_status"]
@@ -2379,6 +2380,7 @@ export type Database = {
           image_source?: string | null
           mime_type: string
           original_path?: string | null
+          processing_status?: string
           rights_basis: string
           rights_internal_notes?: string | null
           rights_status?: Database["public"]["Enums"]["image_rights_status"]
@@ -2404,6 +2406,7 @@ export type Database = {
           image_source?: string | null
           mime_type?: string
           original_path?: string | null
+          processing_status?: string
           rights_basis?: string
           rights_internal_notes?: string | null
           rights_status?: Database["public"]["Enums"]["image_rights_status"]
