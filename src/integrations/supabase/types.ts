@@ -5613,7 +5613,13 @@ export type Database = {
         | "other"
       placement_key: "home_partner" | "article_footer" | "partner_index"
       ranking_state: "draft" | "in_review" | "published" | "archived"
-      response_status: "requested" | "received" | "declined" | "no_response"
+      response_status:
+        | "requested"
+        | "received"
+        | "declined"
+        | "no_response"
+        | "not_required"
+        | "satisfied_by_existing_company_statement"
       signal_priority: "routine" | "elevated" | "immediate"
       signal_status: "new" | "triaged" | "discarded" | "converted"
       source_role:
@@ -5914,7 +5920,14 @@ export const Constants = {
       ],
       placement_key: ["home_partner", "article_footer", "partner_index"],
       ranking_state: ["draft", "in_review", "published", "archived"],
-      response_status: ["requested", "received", "declined", "no_response"],
+      response_status: [
+        "requested",
+        "received",
+        "declined",
+        "no_response",
+        "not_required",
+        "satisfied_by_existing_company_statement",
+      ],
       signal_priority: ["routine", "elevated", "immediate"],
       signal_status: ["new", "triaged", "discarded", "converted"],
       source_role: [
