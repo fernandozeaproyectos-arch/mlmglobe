@@ -1,0 +1,1 @@
+ALTER FUNCTION public.confirm_pending_media(uuid, jsonb, int, int, text) SECURITY INVOKER;

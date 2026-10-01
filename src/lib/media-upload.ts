@@ -66,3 +66,34 @@ export async function previewUrl(path: string) {
   const { data } = await supabase.storage.from(VARIANTS).createSignedUrl(path, 600);
   return data?.signedUrl ?? null;
 }
+
+/** Phase 1B-b: makes the three sizes of an imported (pending) photo in the browser with the same makeVariant()
+ *  as uploads, then confirms rights through the admin-only database action. Partial files are removed on failure. */
+export async function preparePendingMedia(mediaId: string, originalPath: string, note: string) {
+  const { data: blob, error } = await supabase.storage.from(ORIGINALS).download(originalPath);
+  if (error || !blob) throw error ?? new Error("Could not read the original.");
+  const bmp = await createImageBitmap(blob);
+  const uploaded: string[] = [];
+  const variants: Record<string, { path: string; width: number; height: number }> = {};
+  try {
+    for (const [k, [w, h]] of Object.entries(SIZES)) {
+      const v = await makeVariant(bmp, w, h);
+      const path = `${mediaId}/${k}.webp`;
+      const r = await supabase.storage.from(VARIANTS).upload(path, v.blob, { contentType: "image/webp", upsert: true });
+      if (r.error) throw r.error;
+      uploaded.push(path);
+      variants[k] = { path, width: v.w, height: v.h };
+    }
+    const { error: e } = await supabase.rpc("confirm_pending_media" as never, { p_media: mediaId, p_variants: variants, p_width: bmp.width, p_height: bmp.height, p_note: note } as never);
+    if (e) throw e;
+  } catch (e) {
+    if (uploaded.length) await supabase.storage.from(VARIANTS).remove(uploaded);
+    throw e;
+  }
+}
+
+/** Short-lived private URL of an original (admin review only). */
+export async function originalUrl(path: string) {
+  const { data } = await supabase.storage.from(ORIGINALS).createSignedUrl(path, 600);
+  return data?.signedUrl ?? null;
+}

@@ -2356,6 +2356,9 @@ export type Database = {
           original_path: string | null
           processing_status: string
           rights_basis: string
+          rights_confirmation_note: string | null
+          rights_confirmed_at: string | null
+          rights_confirmed_by: string | null
           rights_internal_notes: string | null
           rights_status: Database["public"]["Enums"]["image_rights_status"]
           storage_path: string
@@ -2382,6 +2385,9 @@ export type Database = {
           original_path?: string | null
           processing_status?: string
           rights_basis: string
+          rights_confirmation_note?: string | null
+          rights_confirmed_at?: string | null
+          rights_confirmed_by?: string | null
           rights_internal_notes?: string | null
           rights_status?: Database["public"]["Enums"]["image_rights_status"]
           storage_path: string
@@ -2408,6 +2414,9 @@ export type Database = {
           original_path?: string | null
           processing_status?: string
           rights_basis?: string
+          rights_confirmation_note?: string | null
+          rights_confirmed_at?: string | null
+          rights_confirmed_by?: string | null
           rights_internal_notes?: string | null
           rights_status?: Database["public"]["Enums"]["image_rights_status"]
           storage_path?: string
@@ -2420,6 +2429,13 @@ export type Database = {
           {
             foreignKeyName: "media_assets_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "media_assets_rights_confirmed_by_fkey"
+            columns: ["rights_confirmed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -5242,6 +5258,16 @@ export type Database = {
       complete_article_verification: {
         Args: { p_article: string; p_notes: string }
         Returns: string
+      }
+      confirm_pending_media: {
+        Args: {
+          p_height: number
+          p_media: string
+          p_note: string
+          p_variants: Json
+          p_width: number
+        }
+        Returns: undefined
       }
       content_fingerprint: {
         Args: {
