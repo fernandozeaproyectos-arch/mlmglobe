@@ -14,18 +14,20 @@ export const Route = createFileRoute("/sitemap.xml")({
         const urls: { loc: string; lastmod?: string }[] = [];
         const add = (p: string, lastmod?: string | null) => urls.push({ loc: `${origin}${p}`, ...(lastmod ? { lastmod } : {}) });
         const langs: Lang[] = ["en", "es", "pt"];
-        const [arts, partner, comps, people, ranks, inst] = await Promise.all([
+        const [arts, partner, comps, people, ranks, inst, rev] = await Promise.all([
           db.from("public_editorial_articles").select("article_language,slug,updated_at,published_at").limit(5000),
           db.from("public_partner_articles").select("article_language,slug,updated_at,published_at").limit(5000),
           db.from("public_companies").select("slug").limit(5000),
           db.from("public_people").select("slug").limit(5000),
           db.from("public_rankings").select("slug,published_at").limit(1000),
           db.from("public_institutional_pages").select("page_language,page_key").limit(100),
+          (db as any).rpc("public_revenue_ranking", {}),
         ]);
         for (const l of langs) {
           add(`/${l}`);
           for (const s of ["news", "companies", "people", "markets", "partner", "about", "newsletter"] as const) add(path(l, s));
-          if ((ranks.data ?? []).length) add(path(l, "rankings"));
+          if ((ranks.data ?? []).length || (rev.data ?? []).length) add(path(l, "rankings"));
+          if (l !== "pt" && (rev.data ?? []).length) add(`${path(l, "rankings")}/global-revenue`);
           for (const c of (comps.data ?? []) as any[]) add(path(l, "companies", c.slug));
           for (const p of (people.data ?? []) as any[]) add(path(l, "people", p.slug));
           for (const r of (ranks.data ?? []) as any[]) add(path(l, "data", r.slug), r.published_at);

@@ -5408,6 +5408,20 @@ export type Database = {
         Args: { p_person_id: string }
         Returns: boolean
       }
+      public_revenue_ranking: {
+        Args: { p_slug?: string; p_year?: number }
+        Returns: {
+          company_slug: string
+          details: Json
+          fiscal_year: number
+          is_new: boolean
+          methodology_version: string
+          rank: number
+          rank_change: number
+          revenue_usd: number
+          trade_name: string
+        }[]
+      }
       publish_due_articles: {
         Args: { p_limit?: number }
         Returns: {
