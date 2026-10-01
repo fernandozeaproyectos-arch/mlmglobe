@@ -45,37 +45,35 @@ function Home() {
       <h1 className="sr-only">{`MLM Globe — ${L.descriptor}`}</h1>
       {lead ? (
         <section aria-label={lang !== "es" ? "Lead stories" : "Historias principales"} className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-8"><ArticleItem lang={lang} a={lead} size="lg" /></div>
-          <div className="lg:col-span-4 lg:border-l lg:border-divider lg:pl-8">
+          <div className="min-w-0 lg:col-span-8"><ArticleItem lang={lang} a={lead} size="lg" withImage priority /></div>
+          <div className="min-w-0 lg:col-span-4 lg:border-l lg:border-divider lg:pl-8">
             <p className="eyebrow mb-4">{L.latest}</p>
             {secondary.length > 0 ? (
-              <div className="divide-y divide-divider">{secondary.map((a) => <div key={a.slug} className="py-5 first:pt-0"><ArticleItem lang={lang} a={a} size="md" /></div>)}</div>
+              <div className="divide-y divide-divider">{secondary.map((a) => <div key={a.slug} className="py-5 first:pt-0"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
             ) : <p className="text-sm text-muted-foreground">{L.empty_text}</p>}
           </div>
         </section>
       ) : (
-        <section className="relative overflow-hidden rounded-md bg-brand px-6 py-14 text-brand-foreground sm:px-12 sm:py-20">
-          <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-[26rem] w-[26rem] opacity-10 brightness-0 invert" />
-          <span aria-hidden="true" className="absolute left-0 top-0 h-1.5 w-28 bg-burgundy" />
-          <div className="relative max-w-3xl">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] opacity-80">{lang === "en" ? s0.descriptor_en : lang === "es" ? s0.descriptor_es : L.descriptor}</p>
-            <p className="font-display mt-4 text-3xl leading-tight sm:text-5xl">{L.home_empty_title}</p>
-            <p className="mt-5 max-w-2xl text-lg opacity-90">{L.home_empty_text}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <a className="btn-light" href={path(lang, "companies")}>{L.companies}</a>
-              <a className="btn-light" href={path(lang, "markets")}>{L.markets}</a>
-              <a className="rounded-md border border-brand-foreground/60 px-4 py-2 text-sm font-semibold hover:bg-brand-foreground/10" href={path(lang, "about")}>{L.how_we_work}</a>
-            </div>
-          </div>
-        </section>
+...
       )}
 
       {tertiary.length > 0 && (
         <section>
           <SectionTitle href={path(lang, "news")} more={`${L.news} →`}>{L.news}</SectionTitle>
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{tertiary.map((a) => <div key={a.slug} className="border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" /></div>)}</div>
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{tertiary.map((a) => <div key={a.slug} className="h-full border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
         </section>
       )}
+
+      {([
+        ["Industry Moves", "Movimientos de la industria", "Movimentos da indústria", d.moves],
+        [L.formats_map.analysis, L.formats_map.analysis, L.formats_map.analysis, d.analysis],
+        ["Resources", "Recursos", "Recursos", d.resources],
+      ] as const).map(([en, es, pt, items]) => items.length > 0 && (
+        <section key={en}>
+          <SectionTitle>{lang === "es" ? es : lang === "pt" ? pt : en}</SectionTitle>
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">{items.map((a) => <div key={a.slug} className="h-full border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
+        </section>
+      ))}
 
       {latestList.length > 0 && (
         <section className="grid gap-10 lg:grid-cols-12">
