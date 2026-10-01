@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
+import { Instagram, Mail } from "lucide-react";
 import { LANGS, PRIMARY_NAV, INSTITUTIONAL, PAGE_KEY, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import type { PublicSettings } from "@/lib/public/db.server";
 import logoColor from "@/assets/mlm-logo-color.png.asset.json";
@@ -112,12 +113,20 @@ export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; sh
             </ul>
           </nav>
           <div className="text-sm">
-            {contacts.length > 0 && (
-              <>
-                <p className="font-semibold">{L.footer_contact}</p>
-                <ul className="mt-2 space-y-1">{contacts.map((c) => <li key={c}><a className="hover:underline" href={`mailto:${c}`}>{c}</a></li>)}</ul>
-              </>
-            )}
+            <p className="font-semibold">{L.footer_contact}</p>
+            <ul className="mt-2 space-y-2">
+              <li>
+                <a className="inline-flex items-center gap-2 hover:underline" href="https://www.instagram.com/mlmglobe/" target="_blank" rel="me noopener noreferrer" aria-label="Instagram @mlmglobe">
+                  <Instagram className="h-4 w-4" aria-hidden="true" />@mlmglobe
+                </a>
+              </li>
+              <li>
+                <a className="inline-flex items-center gap-2 hover:underline" href="mailto:hello@mlmglobe.com">
+                  <Mail className="h-4 w-4" aria-hidden="true" />hello@mlmglobe.com
+                </a>
+              </li>
+              {contacts.filter((c) => c.toLowerCase() !== "hello@mlmglobe.com").map((c) => <li key={c}><a className="hover:underline" href={`mailto:${c}`}>{c}</a></li>)}
+            </ul>
             {s.social_links.length > 0 && (
               <ul className="mt-4 flex flex-wrap gap-3">
                 {s.social_links.map((l) => <li key={l.url}><a className="hover:underline" href={l.url} rel="me noopener">{l.label}</a></li>)}
