@@ -197,7 +197,7 @@ export async function deleteMedia(admin: Admin, mediaId: string) {
 async function readBatch(admin: Admin, batchId: string) {
   const { data, error } = await admin.from("editorial_import_batches").select("*").eq("batch_id", batchId).maybeSingle();
   if (error) throw new Error(error.message);
-  return data as { status: string; log: Record<string, any> } | null;
+  return data as { status: string; log: any } | null;
 }
 
 /** Image step + existing import_editorial_batch. A failed image rejects only its story. Repeats never download. */
