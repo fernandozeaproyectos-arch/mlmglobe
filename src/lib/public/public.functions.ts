@@ -76,7 +76,7 @@ export const getHome = createServerFn({ method: "GET" })
     const rankings = must<Row[]>(await db.from("public_rankings").select("slug,title_en,title_es,cutoff_date,published_at").order("published_at", { ascending: false }).limit(3));
     const partner = must<Row[]>(await db.from("public_partner_articles").select("slug,title,dek,partner_type,published_at").eq("article_language", lang).order("published_at", { ascending: false }).limit(3));
     const placements = must<Row[]>(await db.from("public_sponsorship_placements").select("*").eq("placement", "home_partner").eq("article_language", lang).limit(3));
-    return { articles, companies, people, markets: countries.slice(0, 12), rankings, partner, placements };
+    return { articles, companies, people, markets: countries.slice(0, 12), rankings, partner, placements, moves, analysis, resources, revenueFy: fy, revenueTop };
   });
 
 /* ------------------------------------------------------------ news */
