@@ -4,15 +4,13 @@ import { LANGS, PRIMARY_NAV, INSTITUTIONAL, PAGE_KEY, path, t, type Lang, type S
 import type { PublicSettings } from "@/lib/public/db.server";
 import logoColor from "@/assets/mlm-logo-color.png.asset.json";
 import logoWhite from "@/assets/mlm-logo-white.png.asset.json";
-import isotype from "@/assets/mlm-isotype.png.asset.json";
 
 export type ShellData = { settings: PublicSettings; origin: string; publishedPages: string[]; hasAuthors: boolean };
 
 export function Wordmark({ lang, settings }: { lang: Lang; settings: PublicSettings }) {
   return (
     <Link to="/$lang" params={{ lang }} className="inline-flex shrink-0 items-center" aria-label={`${settings.wordmark_text} — ${t(lang).home}`}>
-      <img src={isotype.url} alt="" className="h-9 w-9 object-contain sm:hidden" width={36} height={36} />
-      <img src={logoColor.url} alt={settings.wordmark_text} className="hidden h-10 w-auto sm:block" width={130} height={43} />
+      <img src={logoColor.url} alt={settings.wordmark_text} className="h-8 w-auto object-contain sm:h-10" width={130} height={43} />
     </Link>
   );
 }
