@@ -50,20 +50,28 @@ function Meta({ lang, a }: { lang: Lang; a: any }) {
 }
 
 /** Editorial story unit. Sizes create hierarchy: lead (dominant), md (supporting), sm (secondary list). */
-export function ArticleItem({ lang, a, size = "md" }: { lang: Lang; a: any; size?: "lg" | "md" | "sm" }) {
+export function ArticleItem({ lang, a, size = "md", withImage = false, priority = false }: { lang: Lang; a: any; size?: "lg" | "md" | "sm"; withImage?: boolean; priority?: boolean }) {
   const L = t(lang);
   const fmt = L.formats_map[a.format as keyof typeof L.formats_map] ?? "";
   const href = path(lang, "news", a.slug);
+  const img = withImage && a.image_path ? `/api/public/cover/${lang}/${a.slug}` : null;
   if (size === "lg") {
     return (
       <article className="group">
         <a href={href} className="block overflow-hidden rounded-md bg-brand">
           <div className="relative flex aspect-[16/9] items-end p-6 sm:p-10">
-            <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 opacity-10 invert brightness-0 sm:h-96 sm:w-96" />
+            {img ? (
+              <>
+                <img src={img} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+                <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand via-brand/60 to-transparent" />
+              </>
+            ) : (
+              <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 opacity-10 invert brightness-0 sm:h-96 sm:w-96" />
+            )}
             <span aria-hidden="true" className="absolute left-0 top-0 h-1.5 w-24 bg-burgundy" />
-            <div className="relative max-w-2xl">
+            <div className="relative min-w-0 max-w-2xl">
               {fmt && <p className="mb-3 inline-block rounded-sm bg-burgundy px-2 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-foreground">{fmt}</p>}
-              <h3 className="font-display text-3xl leading-tight text-brand-foreground group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4 sm:text-5xl">{a.title}</h3>
+              <h3 className="font-display text-2xl leading-tight text-brand-foreground group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4 sm:text-5xl">{a.title}</h3>
             </div>
           </div>
         </a>
@@ -77,9 +85,14 @@ export function ArticleItem({ lang, a, size = "md" }: { lang: Lang; a: any; size
   }
   const cls = size === "md" ? "text-2xl" : "text-lg";
   return (
-    <article className="group">
+    <article className="group min-w-0">
+      {withImage && (
+        <a href={href} className="mb-3 block aspect-[16/9] overflow-hidden rounded-sm bg-surface" tabIndex={-1} aria-hidden="true">
+          {img && <img src={img} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform group-hover:scale-105" />}
+        </a>
+      )}
       {fmt && <p className="eyebrow">{fmt}</p>}
-      <h3 className={`font-display mt-1.5 leading-snug text-brand ${cls}`}>
+      <h3 className={`font-display mt-1.5 break-words leading-snug text-brand ${cls}`}>
         <a href={href} className="group-hover:text-burgundy">{a.title}</a>
       </h3>
       {size !== "sm" && a.dek && <p className="mt-2 text-base leading-relaxed text-muted-foreground">{a.dek}</p>}

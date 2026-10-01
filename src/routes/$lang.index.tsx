@@ -4,6 +4,7 @@ import { othersFor, path, t, type Lang } from "@/lib/public/i18n";
 import { seo } from "@/lib/public/seo";
 import { ArticleItem, Chip, EmptyState, Initials, PartnerLabel, SectionTitle } from "@/components/site/Parts";
 import isotype from "@/assets/mlm-isotype.png.asset.json";
+import { fmtMoney } from "@/lib/rankings/text";
 import { NewsletterForm } from "@/components/site/Forms";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
 
@@ -45,11 +46,11 @@ function Home() {
       <h1 className="sr-only">{`MLM Globe — ${L.descriptor}`}</h1>
       {lead ? (
         <section aria-label={lang !== "es" ? "Lead stories" : "Historias principales"} className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-8"><ArticleItem lang={lang} a={lead} size="lg" /></div>
-          <div className="lg:col-span-4 lg:border-l lg:border-divider lg:pl-8">
+          <div className="min-w-0 lg:col-span-8"><ArticleItem lang={lang} a={lead} size="lg" withImage priority /></div>
+          <div className="min-w-0 lg:col-span-4 lg:border-l lg:border-divider lg:pl-8">
             <p className="eyebrow mb-4">{L.latest}</p>
             {secondary.length > 0 ? (
-              <div className="divide-y divide-divider">{secondary.map((a) => <div key={a.slug} className="py-5 first:pt-0"><ArticleItem lang={lang} a={a} size="md" /></div>)}</div>
+              <div className="divide-y divide-divider">{secondary.map((a) => <div key={a.slug} className="py-5 first:pt-0"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
             ) : <p className="text-sm text-muted-foreground">{L.empty_text}</p>}
           </div>
         </section>
@@ -73,9 +74,20 @@ function Home() {
       {tertiary.length > 0 && (
         <section>
           <SectionTitle href={path(lang, "news")} more={`${L.news} →`}>{L.news}</SectionTitle>
-          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{tertiary.map((a) => <div key={a.slug} className="border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" /></div>)}</div>
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">{tertiary.map((a) => <div key={a.slug} className="h-full border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
         </section>
       )}
+
+      {([
+        ["Industry Moves", "Movimientos de la industria", "Movimentos da indústria", d.moves],
+        [L.formats_map.analysis, L.formats_map.analysis, L.formats_map.analysis, d.analysis],
+        ["Resources", "Recursos", "Recursos", d.resources],
+      ] as const).map(([en, es, pt, items]) => items.length > 0 && (
+        <section key={en}>
+          <SectionTitle>{lang === "es" ? es : lang === "pt" ? pt : en}</SectionTitle>
+          <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">{items.map((a) => <div key={a.slug} className="h-full border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
+        </section>
+      ))}
 
       {latestList.length > 0 && (
         <section className="grid gap-10 lg:grid-cols-12">
@@ -133,10 +145,21 @@ function Home() {
 
       <section>
         <SectionTitle href={path(lang, "rankings")} more={`${L.rankings} →`}>{L.rankings_data}</SectionTitle>
-        {d.rankings.length > 0 ? (
-          <ul className="grid gap-4 sm:grid-cols-3">
-            {d.rankings.map((r) => <li key={r.slug}><a className="card-link h-full" href={path(lang, "data", r.slug)}><span className="eyebrow">{L.rankings}</span><span className="font-display mt-2 block text-xl text-brand">{lang !== "es" ? r.title_en : r.title_es}</span></a></li>)}
-          </ul>
+        {d.revenueTop.length > 0 ? (
+          <div className="rounded-md border border-divider bg-card p-6 sm:p-8">
+            <p className="eyebrow">{L.rankings}</p>
+            <p className="font-display mt-2 text-2xl text-brand sm:text-3xl">{lang === "es" ? `Ranking de ingresos públicamente reportados — FY${d.revenueFy}` : lang === "pt" ? `Ranking de receitas publicamente reportadas — FY${d.revenueFy}` : `Publicly Reported Revenue Ranking — FY${d.revenueFy}`}</p>
+            <ol className="mt-5 divide-y divide-divider">
+              {d.revenueTop.map((r) => (
+                <li key={r.rank} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 py-3">
+                  <span className="font-display text-2xl text-burgundy">{r.rank}</span>
+                  <span className="truncate font-semibold">{r.company_slug ? <a className="hover:text-burgundy" href={path(lang, "companies", r.company_slug)}>{r.name}</a> : r.name}</span>
+                  <span className="text-right text-sm tabular-nums">{fmtMoney(r.revenue_usd, "USD", lang)}</span>
+                </li>
+              ))}
+            </ol>
+            <a className="btn-brand mt-5" href={`${path(lang, "rankings")}/global-revenue`}>{lang === "es" ? "Ver ranking completo" : lang === "pt" ? "Ver ranking completo" : "View full ranking"} →</a>
+          </div>
         ) : (
           <EmptyState eyebrow={L.coming_soon} title={L.rankings_soon_text} />
         )}
