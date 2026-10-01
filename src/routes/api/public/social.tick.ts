@@ -6,9 +6,10 @@ export const Route = createFileRoute("/api/public/social/tick")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const denied = await authenticateCronRequest(request);
-        if (denied) return denied;
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const token = /^Bearer (\S+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+        const { data: okToken } = token ? await supabaseAdmin.rpc("engine_verify_token", { p_token: token }) : { data: false };
+        if (!okToken) { const denied = await authenticateCronRequest(request); if (denied) return denied; }
         const { socialTick } = await import("@/lib/social/instagram.server");
         return Response.json(await socialTick(supabaseAdmin));
       },

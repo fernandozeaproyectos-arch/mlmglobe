@@ -79,7 +79,9 @@ export async function socialTick(db: Admin) {
   if (!s?.auto_post) return { skipped: "automatic posting is off" };
   if (s.paused) return { skipped: "paused after errors" };
   if (!process.env["INSTAGRAM_ACCESS_TOKEN"]) return { skipped: "Instagram not connected" };
-  const { data } = await db.from("social_packages").select("id").eq("status", "approved").order("approved_at").limit(1);
-  if (!data?.length) return { skipped: "nothing approved" };
+  const { data } = await db.from("social_packages").select("id, articles!inner(published_at)").eq("status", "approved").order("published_at", { referencedTable: "articles", ascending: false }).limit(50);
+  const next = (data ?? []).sort((a: any, b: any) => String(b.articles?.published_at).localeCompare(String(a.articles?.published_at)))[0];
+  if (!next) return { skipped: "nothing approved" };
+  data![0] = next;
   try { return { posted: await postPackage(db, data[0].id) }; } catch (e) { return { error: (e as Error).message }; }
 }

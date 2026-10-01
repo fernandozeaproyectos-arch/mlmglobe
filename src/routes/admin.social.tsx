@@ -52,6 +52,22 @@ function Social({ uid }: { uid: string }) {
         </div>
       )}
       <button disabled={!!busy} className="mb-4 rounded border bg-primary px-3 py-1.5 text-primary-foreground" onClick={() => run("gen", async () => { const r = await gen(); setMsg(`Created ${r.created}; skipped (photo not ready/rights not confirmed): ${r.skipped.length}`); }, "")}>Create packages for published articles</button>
+      <button disabled={!!busy || !pk.data} className="mb-4 ml-2 rounded border px-3 py-1.5" onClick={() => run("all", async () => {
+        const todo = (pk.data ?? []).filter((p) => p.articles?.article_language === "en" && (p.status === "needs_images" || p.status === "ready"));
+        let ok = 0; const bad: string[] = [];
+        for (const p of todo) {
+          try {
+            const photo = p.articles?.media_assets?.variants?.article?.path as string | undefined;
+            if (!photo) throw new Error("no photo");
+            const r = p.status === "ready" && p.feed_path ? {} : await makeSocialImages(p.id, photo, p.articles.title);
+            await upd(p.id, { ...r, status: "ready" });
+            await upd(p.id, { status: "approved", approved_by: uid, approved_at: new Date().toISOString() });
+            ok++;
+          } catch { bad.push(p.articles?.title ?? p.id); }
+        }
+        setMsg(`Prepared and approved ${ok} English stories for the schedule.${bad.length ? ` Skipped: ${bad.join("; ")}` : ""}`);
+      }, "")}>Prepare all (English) for the schedule</button>
+      <p className="mb-3 text-xs text-muted-foreground">Schedule: 08:00, 12:30 and 19:30 Mexico City time, newest story first, one per time. Runs only when "Post approved packages automatically" is on.</p>
       {msg && <p role="status" className="mb-3 text-sm">{msg}</p>}
       {pk.isLoading ? <Loading /> : pk.error ? <ErrorState error={pk.error} /> : !pk.data?.length ? <Empty>No packages yet.</Empty> : (
         <ul className="space-y-4">
