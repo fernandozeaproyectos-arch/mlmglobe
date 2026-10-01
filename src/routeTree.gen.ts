@@ -31,6 +31,7 @@ import { Route as AdminPeopleRouteImport } from './routes/admin.people'
 import { Route as AdminRankingsRouteImport } from './routes/admin.rankings'
 import { Route as AdminReviewRouteImport } from './routes/admin.review'
 import { Route as AdminSignalsRouteImport } from './routes/admin.signals'
+import { Route as AdminSocialRouteImport } from './routes/admin.social'
 import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
@@ -157,6 +158,11 @@ const AdminSignalsRoute = AdminSignalsRouteImport.update({
   path: '/signals',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSocialRoute = AdminSocialRouteImport.update({
+  id: '/social',
+  path: '/social',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSourcesRoute = AdminSourcesRouteImport.update({
   id: '/sources',
   path: '/sources',
@@ -254,6 +260,7 @@ export interface FileRoutesByFullPath {
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/review': typeof AdminReviewRoute
   '/admin/signals': typeof AdminSignalsRoute
+  '/admin/social': typeof AdminSocialRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -289,6 +296,7 @@ export interface FileRoutesByTo {
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/review': typeof AdminReviewRoute
   '/admin/signals': typeof AdminSignalsRoute
+  '/admin/social': typeof AdminSocialRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -329,6 +337,7 @@ export interface FileRoutesById {
   '/admin/rankings': typeof AdminRankingsRoute
   '/admin/review': typeof AdminReviewRoute
   '/admin/signals': typeof AdminSignalsRoute
+  '/admin/social': typeof AdminSocialRoute
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
@@ -370,6 +379,7 @@ export interface FileRouteTypes {
     | '/admin/rankings'
     | '/admin/review'
     | '/admin/signals'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
@@ -405,6 +415,7 @@ export interface FileRouteTypes {
     | '/admin/rankings'
     | '/admin/review'
     | '/admin/signals'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
@@ -444,6 +455,7 @@ export interface FileRouteTypes {
     | '/admin/rankings'
     | '/admin/review'
     | '/admin/signals'
+    | '/admin/social'
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
@@ -632,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSignalsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/social': {
+      id: '/admin/social'
+      path: '/social'
+      fullPath: '/admin/social'
+      preLoaderRoute: typeof AdminSocialRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/sources': {
       id: '/admin/sources'
       path: '/sources'
@@ -799,6 +818,7 @@ interface AdminRouteChildren {
   AdminRankingsRoute: typeof AdminRankingsRoute
   AdminReviewRoute: typeof AdminReviewRoute
   AdminSignalsRoute: typeof AdminSignalsRoute
+  AdminSocialRoute: typeof AdminSocialRoute
   AdminSourcesRoute: typeof AdminSourcesRoute
   AdminTopicsRoute: typeof AdminTopicsRoute
   AdminUsersRoute: typeof AdminUsersRoute
@@ -821,6 +841,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminRankingsRoute: AdminRankingsRoute,
   AdminReviewRoute: AdminReviewRoute,
   AdminSignalsRoute: AdminSignalsRoute,
+  AdminSocialRoute: AdminSocialRoute,
   AdminSourcesRoute: AdminSourcesRoute,
   AdminTopicsRoute: AdminTopicsRoute,
   AdminUsersRoute: AdminUsersRoute,

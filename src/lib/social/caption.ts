@@ -10,7 +10,9 @@ export function tagOf(name: string) {
 
 export function buildCaption(a: { lang: string; title: string; dek: string | null; url: string; topics: string[] }) {
   if (!["en", "es", "pt"].includes(a.lang)) throw new Error("only en/es/pt");
-  const hashtags = [...new Set([...BASE_TAGS, ...a.topics.map(tagOf).filter(Boolean)])].slice(0, 30);
+  const seen = new Set<string>();
+  const hashtags = [...BASE_TAGS, ...a.topics.map(tagOf).filter(Boolean)]
+    .filter((h) => !seen.has(h.toLowerCase()) && seen.add(h.toLowerCase())).slice(0, 30);
   const body = [a.title.trim(), a.dek?.trim(), `${READ[a.lang]}: ${a.url.replace(/^https:\/\//, "")}`].filter(Boolean).join("\n\n");
   const caption = `${body}\n\n${hashtags.map((h) => `#${h}`).join(" ")}`.slice(0, 2200);
   return { caption, hashtags };
