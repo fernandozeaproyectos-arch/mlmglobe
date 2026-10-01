@@ -86,6 +86,7 @@ function Social({ uid }: { uid: string }) {
                   )}
                   {p.status === "ready" && <button disabled={!!busy} className="rounded border px-2" onClick={() => run(p.id, () => upd(p.id, { status: "approved", approved_by: uid, approved_at: new Date().toISOString() }), "Approved.")}>Approve</button>}
                   {p.status === "approved" && <button disabled={!!busy} className="rounded border px-2" onClick={() => run(p.id, () => upd(p.id, { status: "ready", approved_by: null, approved_at: null }), "Approval removed.")}>Remove approval</button>}
+                  {(p.status === "needs_images" || p.status === "ready") && photo && <button disabled={!!busy || !conn.data?.connected} className="rounded border bg-primary px-2 text-primary-foreground" onClick={() => run(p.id, async () => { const r = p.feed_path ? {} : await makeSocialImages(p.id, photo, p.articles.title); await upd(p.id, { ...r, status: "ready" }); await upd(p.id, { status: "approved", approved_by: uid, approved_at: new Date().toISOString() }); await post({ data: { id: p.id } }); }, "Posted to Instagram.")}>Make images, approve and post now</button>}
                   {(p.status === "approved" || p.status === "failed") && p.approved_by && <button disabled={!!busy || !conn.data?.connected} className="rounded border bg-primary px-2 text-primary-foreground" onClick={() => run(p.id, () => post({ data: { id: p.id } }), "Posted to Instagram.")}>Post now</button>}
                 </div>
               </li>
