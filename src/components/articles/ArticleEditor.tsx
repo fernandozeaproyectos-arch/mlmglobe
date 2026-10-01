@@ -44,7 +44,7 @@ export function RichText({ initial, onChange, label }: { initial: string; onChan
 }
 
 type Form = {
-  article_language: "en" | "es" | "pt"; title: string; slug: string; slugTouched: boolean; dek: string; body_html: string;
+  article_language: "en" | "es" | "pt" | "de" | "fr"; title: string; slug: string; slugTouched: boolean; dek: string; body_html: string;
   format: Format | ""; nature: Nature | null; partner_type: PartnerType | null; author_id: string;
   featured_image_id: string; scheduled_for: string;
 };
@@ -125,8 +125,8 @@ export function ArticleEditor({ id, profile }: { id: string | null; profile: Pro
       <Box title="Article">
         <div className="grid gap-3 md:grid-cols-2">
           <label className="block text-sm">Language
-            <select disabled={!!id} value={f.article_language} onChange={(e) => set({ article_language: e.target.value as "en" | "es" | "pt" })} className="block w-full rounded border px-2 py-1">
-              <option value="en">English</option><option value="es">Spanish</option><option value="pt">Portuguese</option>
+            <select disabled={!!id} value={f.article_language} onChange={(e) => set({ article_language: e.target.value as "en" | "es" | "pt" | "de" | "fr" })} className="block w-full rounded border px-2 py-1">
+              <option value="en">English</option><option value="es">Spanish</option><option value="pt">Portuguese</option><option value="de">German</option><option value="fr">French</option>
             </select>
           </label>
           <label className="block text-sm">Author

@@ -4,7 +4,7 @@
  */
 export type PublicCitation = { publication_name: string; source_title: string | null; url: string; role: string; tier: string };
 export type PublicArticleProps = {
-  language: "en" | "es" | "pt";
+  language: "en" | "es" | "pt" | "de" | "fr";
   title: string;
   dek: string | null;
   bodyHtml: string;
@@ -18,8 +18,10 @@ export type PublicArticleProps = {
   corrections: { corrected_at: string; correction_text: string }[];
 };
 
-export function citationSentence(c: PublicCitation, lang: "en" | "es" | "pt") {
+export function citationSentence(c: PublicCitation, lang: "en" | "es" | "pt" | "de" | "fr") {
   const t = c.source_title ? `“${c.source_title}”` : "";
+  if (lang === "de") return `Laut ${c.publication_name}${t ? `, in ${t}` : ""}.`;
+  if (lang === "fr") return `Selon ${c.publication_name}${t ? `, dans ${t}` : ""}.`;
   if (lang === "pt") return `Segundo ${c.publication_name}${t ? `, em ${t}` : ""}.`;
   return lang === "es"
     ? `Según ${c.publication_name}${t ? `, en ${t}` : ""}.`

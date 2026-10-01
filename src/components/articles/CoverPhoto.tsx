@@ -7,7 +7,7 @@ type Media = { id: string; storage_path: string; alt_en: string | null; alt_es: 
 
 /** Upload or pick the article's cover photo. Image-rights rules are still enforced by the database at publication. */
 export function CoverPhoto({ lang, value, media, onChange }: {
-  lang: "en" | "es" | "pt"; value: string; media: Media[] | undefined; onChange: (id: string) => void;
+  lang: "en" | "es" | "pt" | "de" | "fr"; value: string; media: Media[] | undefined; onChange: (id: string) => void;
 }) {
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
@@ -17,7 +17,7 @@ export function CoverPhoto({ lang, value, media, onChange }: {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
   const cur = media?.find((x) => x.id === value);
-  const altKey = `alt_${lang}` as const;
+  const altKey = `alt_${lang === "de" || lang === "fr" ? "en" : lang}` as const;
 
   useEffect(() => { let on = true; setUrl(null); if (cur) previewUrl(cur.storage_path).then((u) => on && setUrl(u)); return () => { on = false; }; }, [cur?.storage_path]); // eslint-disable-line react-hooks/exhaustive-deps
 
