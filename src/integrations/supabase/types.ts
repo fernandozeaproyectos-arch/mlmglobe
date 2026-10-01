@@ -2090,6 +2090,39 @@ export type Database = {
         }
         Relationships: []
       }
+      editorial_import_batches: {
+        Row: {
+          authorized_by: string
+          batch_id: string
+          created_at: string
+          log: Json
+          name: string
+          payload_hash: string
+          rolled_back_at: string | null
+          status: string
+        }
+        Insert: {
+          authorized_by: string
+          batch_id: string
+          created_at?: string
+          log?: Json
+          name: string
+          payload_hash: string
+          rolled_back_at?: string | null
+          status?: string
+        }
+        Update: {
+          authorized_by?: string
+          batch_id?: string
+          created_at?: string
+          log?: Json
+          name?: string
+          payload_hash?: string
+          rolled_back_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       editorial_settings: {
         Row: {
           created_at: string
@@ -5321,6 +5354,7 @@ export type Database = {
         }
         Returns: Json
       }
+      import_editorial_batch: { Args: { p: Json }; Returns: Json }
       is_commercial_metric_text: { Args: { p: string }; Returns: boolean }
       is_http_url: { Args: { p: string }; Returns: boolean }
       is_link_array: { Args: { p: Json }; Returns: boolean }
@@ -5479,6 +5513,7 @@ export type Database = {
         Returns: string
       }
       rollback_company_evidence: { Args: { p_batch: string }; Returns: Json }
+      rollback_editorial_batch: { Args: { p_batch_id: string }; Returns: Json }
       sanitize_html: { Args: { p: string }; Returns: string }
       set_article_primary_source: {
         Args: { p_article_id: string; p_source_id: string }
