@@ -101,9 +101,9 @@ function Detail({ id }: { id: string }) {
     queryFn: async () => {
       const [h, al, ir, dom] = await Promise.all([
         must(supabase.from("company_verification_attempts" as never).select("*").eq("company_id", id).order("checked_at", { ascending: false })),
-        must(supabase.from("company_aliases").select("alias").eq("company_id", id)),
+        must(supabase.from("company_aliases").select("alias_name").eq("company_id", id)),
         must(supabase.from("company_import_records" as never).select("publication_eligibility,needs_review").eq("company_id", id)),
-        must(supabase.from("company_domains").select("domain,status").eq("company_id", id)),
+        must(supabase.from("company_domains").select("normalized_domain,status").eq("company_id", id)),
       ]);
       return { h, al, ir, dom } as any;
     },
@@ -113,9 +113,9 @@ function Detail({ id }: { id: string }) {
   const { h, al, ir, dom } = q.data;
   return (
     <div className="space-y-2">
-      <p><strong>Aliases:</strong> {al.map((a: any) => a.alias).join(", ") || "none"}</p>
+      <p><strong>Aliases:</strong> {al.map((a: any) => a.alias_name).join(", ") || "none"}</p>
       <p><strong>Import/review flags:</strong> {ir.map((r: any) => `${r.publication_eligibility ?? "—"}${r.needs_review ? " · needs review" : ""}`).join("; ") || "none"}</p>
-      <p><strong>Web addresses:</strong> {dom.map((x: any) => `${x.domain} (${x.status})`).join(", ") || "none"}</p>
+      <p><strong>Web addresses:</strong> {dom.map((x: any) => `${x.normalized_domain} (${x.status})`).join(", ") || "none"}</p>
       <p className="font-semibold">Verification history (read-only, newest first)</p>
       {h.length === 0 && <p>No attempts yet.</p>}
       {h.map((a: any) => (
