@@ -66,7 +66,8 @@ export async function autoDraftOnce(db: Db) {
     .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,watchlist_items!inner(label,tier,kind,status,verification_status)")
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
-    .order("relevance_score", { ascending: false }).order("observed_at", { ascending: false }).limit(50);
+    // Newest real announcement first (priority only; dates are never changed), then relevance.
+    .order("observed_at", { ascending: false, nullsFirst: false }).order("relevance_score", { ascending: false }).limit(50);
   const { data: tried } = await db.from("editorial_events").select("signal_id").eq("event_type", "AUTO_DRAFT_ATTEMPT").not("signal_id", "is", null);
   const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
 
