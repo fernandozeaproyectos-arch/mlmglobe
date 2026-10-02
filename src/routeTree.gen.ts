@@ -47,6 +47,7 @@ import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.ne
 import { Route as ApiPublicIngestRouteImport } from './routes/api/public/ingest'
 import { Route as ApiPublicMonitorTickRouteImport } from './routes/api/public/monitor.tick'
 import { Route as ApiPublicSocialTickRouteImport } from './routes/api/public/social.tick'
+import { Route as ApiPublicVerifyTickRouteImport } from './routes/api/public/verify.tick'
 import { Route as ApiPublicCoverLangSlugRouteImport } from './routes/api/public/cover.$lang.$slug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -239,6 +240,11 @@ const ApiPublicSocialTickRoute = ApiPublicSocialTickRouteImport.update({
   path: '/api/public/social/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicVerifyTickRoute = ApiPublicVerifyTickRouteImport.update({
+  id: '/api/public/verify/tick',
+  path: '/api/public/verify/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCoverLangSlugRoute = ApiPublicCoverLangSlugRouteImport.update({
   id: '/api/public/cover/$lang/$slug',
   path: '/api/public/cover/$lang/$slug',
@@ -284,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
   '/api/public/social/tick': typeof ApiPublicSocialTickRoute
+  '/api/public/verify/tick': typeof ApiPublicVerifyTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRoutesByTo {
@@ -321,6 +328,7 @@ export interface FileRoutesByTo {
   '/admin/articles': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
   '/api/public/social/tick': typeof ApiPublicSocialTickRoute
+  '/api/public/verify/tick': typeof ApiPublicVerifyTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRoutesById {
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
   '/api/public/social/tick': typeof ApiPublicSocialTickRoute
+  '/api/public/verify/tick': typeof ApiPublicVerifyTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
 }
 export interface FileRouteTypes {
@@ -406,6 +415,7 @@ export interface FileRouteTypes {
     | '/admin/articles/'
     | '/api/public/monitor/tick'
     | '/api/public/social/tick'
+    | '/api/public/verify/tick'
     | '/api/public/cover/$lang/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -443,6 +453,7 @@ export interface FileRouteTypes {
     | '/admin/articles'
     | '/api/public/monitor/tick'
     | '/api/public/social/tick'
+    | '/api/public/verify/tick'
     | '/api/public/cover/$lang/$slug'
   id:
     | '__root__'
@@ -484,6 +495,7 @@ export interface FileRouteTypes {
     | '/admin/articles/'
     | '/api/public/monitor/tick'
     | '/api/public/social/tick'
+    | '/api/public/verify/tick'
     | '/api/public/cover/$lang/$slug'
   fileRoutesById: FileRoutesById
 }
@@ -497,6 +509,7 @@ export interface RootRouteChildren {
   ApiPublicIngestRoute: typeof ApiPublicIngestRoute
   ApiPublicMonitorTickRoute: typeof ApiPublicMonitorTickRoute
   ApiPublicSocialTickRoute: typeof ApiPublicSocialTickRoute
+  ApiPublicVerifyTickRoute: typeof ApiPublicVerifyTickRoute
   ApiPublicCoverLangSlugRoute: typeof ApiPublicCoverLangSlugRoute
 }
 
@@ -768,6 +781,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicSocialTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/verify/tick': {
+      id: '/api/public/verify/tick'
+      path: '/api/public/verify/tick'
+      fullPath: '/api/public/verify/tick'
+      preLoaderRoute: typeof ApiPublicVerifyTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cover/$lang/$slug': {
       id: '/api/public/cover/$lang/$slug'
       path: '/api/public/cover/$lang/$slug'
@@ -882,6 +902,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicIngestRoute: ApiPublicIngestRoute,
   ApiPublicMonitorTickRoute: ApiPublicMonitorTickRoute,
   ApiPublicSocialTickRoute: ApiPublicSocialTickRoute,
+  ApiPublicVerifyTickRoute: ApiPublicVerifyTickRoute,
   ApiPublicCoverLangSlugRoute: ApiPublicCoverLangSlugRoute,
 }
 export const routeTree = rootRouteImport

@@ -31,6 +31,7 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
     const url = String(rec?.raw?.["Official Website"] ?? "").trim();
     const base = { company_id: id, run_id: opts.runId, authorized_by: opts.authorizedBy, requested_url: url || null };
     let payload: Record<string, unknown>;
+    let visited = false;
     if (!blk?.length) payload = { ...base, passed: false, outcome: "A", reason_code: "already_eligible" };
     else {
       const flag = editorialFlag(rec, c.status);
@@ -39,6 +40,7 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
       else {
         const { data: al } = await admin.from("company_aliases").select("alias_name").eq("company_id", id);
         const names = [c.trade_name, ...(al ?? []).map((a: { alias_name: string }) => a.alias_name)].filter(Boolean) as string[];
+        visited = true;
         const r = await checkOfficialSite(url, names, opts.fetchImpl, opts.resolve);
         payload = r.ok
           ? { ...base, passed: true, final_url: r.finalUrl, domain: r.domain, page_title: r.title, matched_signal: r.signal, publication_name: c.trade_name, reason_code: "verified" }
@@ -47,7 +49,7 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
       }
     }
     const { data, error } = await admin.rpc("record_company_verification", { p: payload });
-    out.push({ slug: c.slug, visited: payload["passed"] === true || ("final_url" in payload && !["A","C"].includes(String(payload["outcome"])) ) || payload["reason_code"] === "verified" || !!payload["page_title"] || ["timeout","unreachable_or_tls","access_blocked","dns_failed","dns_no_address","external_redirect","identity_ambiguous","private_address","not_html","too_large"].includes(String(payload["reason_code"])) || String(payload["reason_code"]).startsWith("http_"), outcome: error ? null : (data as any)?.outcome ?? payload["outcome"], url, final: payload["final_url"] ?? null, code: payload["reason_code"], signal: payload["matched_signal"] ?? null, result: error ? `error: ${error.message}` : data });
+    out.push({ slug: c.slug, visited, outcome: error ? null : (data as any)?.outcome ?? payload["outcome"], url, final: payload["final_url"] ?? null, code: payload["reason_code"], signal: payload["matched_signal"] ?? null, result: error ? `error: ${error.message}` : data });
   }
   return out;
 }
