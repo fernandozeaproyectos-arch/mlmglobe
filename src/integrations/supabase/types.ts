@@ -5376,6 +5376,19 @@ export type Database = {
       }
     }
     Functions: {
+      admin_verification_queue: {
+        Args: {
+          p_blocker?: string
+          p_page?: number
+          p_priority?: string
+          p_q?: string
+          p_retry?: string
+          p_run?: string
+          p_state?: string
+          p_visibility?: string
+        }
+        Returns: Json
+      }
       article_advisories: { Args: { p_article_id: string }; Returns: string[] }
       article_fallback_image_resolves: {
         Args: { p_article_id: string }
