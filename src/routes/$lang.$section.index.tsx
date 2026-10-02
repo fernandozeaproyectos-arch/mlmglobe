@@ -1,7 +1,7 @@
 import { createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import {
-  getInstitutional, listAuthors, listCompanies, listMarkets, listNews, listPartner, listPeople, listRankings, searchSite,
+  getInstitutional, listAuthors, listEditorialSection, listCompanies, listMarkets, listNews, listPartner, listPeople, listRankings, searchSite,
 } from "@/lib/public/public.functions";
 import { othersFor, PAGE_KEY, path, SEGMENTS, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, seo } from "@/lib/public/seo";
@@ -57,6 +57,12 @@ export const Route = createFileRoute("/$lang/$section/")({
         return { section, origin, alternate: alt, filtered: false, noindex: false, data: r };
       }
       case "newsletter": return { section, origin, alternate: alt, filtered: false, noindex: false, data: null };
+      case "analysis":
+      case "resources": {
+        const r = await listEditorialSection({ data: { lang, kind: section, page } });
+        if (!r.items.length) throw notFound();
+        return { section, origin, alternate: alt, filtered: page > 1, noindex: page > 1, data: r };
+      }
       case "data": throw notFound();
       default: {
         const key = PAGE_KEY[section] as any;
@@ -101,6 +107,8 @@ function descFor(lang: Lang, s: Section, d: Loaded) {
     authors: en ? "MLM Globe authors and their published coverage." : "Autores de MLM Globe y su cobertura publicada.",
     newsletter: en ? "Sign up for the MLM Globe English-edition newsletter." : "Suscríbete al boletín de la edición en español de MLM Globe.",
     about: t(lang).about_text,
+    analysis: en ? "Analysis from MLM Globe on direct selling and network marketing, based on published, sourced reporting." : "Análisis de MLM Globe sobre venta directa y marketing multinivel, basado en reportajes publicados y con fuentes.",
+    resources: en ? "Practical guides from MLM Globe for reading direct selling results and checking income claims." : "Guías prácticas de MLM Globe para leer resultados de venta directa y verificar afirmaciones de ingresos.",
   };
   if (lang === "pt") Object.assign(m, {
     news: "Últimas notícias verificadas de venda direta e marketing multinível da edição em português da MLM Globe.",
@@ -112,6 +120,8 @@ function descFor(lang: Lang, s: Section, d: Loaded) {
     search: "Busque notícias, empresas, pessoas e mercados na MLM Globe.",
     authors: "Autores da MLM Globe e sua cobertura publicada.",
     newsletter: "Inscreva-se na newsletter da edição em português da MLM Globe.",
+    analysis: "Análises da MLM Globe sobre venda direta e marketing multinível, baseadas em reportagens publicadas e com fontes.",
+    resources: "Guias práticos da MLM Globe para ler resultados de venda direta e verificar alegações de renda.",
   });
   return m[s] ?? d.data?.page?.summary ?? t(lang).publication;
 }
@@ -146,6 +156,17 @@ function SectionIndex() {
         )}
         {r.items.length ? (<div className="grid gap-10 lg:grid-cols-12"><div className="lg:col-span-8">{r.page === 1 && <div className="mb-10"><ArticleItem lang={lang} a={r.items[0]} size="lg" /></div>}<div className="divide-y divide-divider">{(r.page === 1 ? r.items.slice(1) : r.items).map((a: any) => <div key={a.slug} className="py-6 first:pt-0"><ArticleItem lang={lang} a={a} /></div>)}</div></div><aside className="hidden lg:col-span-4 lg:block"><div className="sticky top-24 rounded-md bg-surface p-6"><p className="eyebrow">{L.newsletter}</p><p className="font-display mt-2 text-xl text-brand">{L.newsletter_title}</p><a className="btn-brand mt-4" href={path(lang, "newsletter")}>{L.newsletter} →</a></div></aside></div>) : <Empty lang={lang} />}
         <Pager lang={lang} page={r.page} total={r.total} pageSize={r.pageSize} hrefFor={(p) => qs({ topic: search.topic, format: search.format, country: search.country, page: p })} />
+      </>
+    );
+  }
+
+  if (s === "analysis" || s === "resources") {
+    const r = d.data;
+    return (
+      <>
+        <PageHeader title={L[s]} intro={descFor(lang, s, d)} />
+        <div className="divide-y divide-divider">{r.items.map((a: any) => <div key={a.slug} className="py-6 first:pt-0"><ArticleItem lang={lang} a={a} /></div>)}</div>
+        <Pager lang={lang} page={r.page} total={r.total} pageSize={r.pageSize} hrefFor={(p) => qs({ page: p })} />
       </>
     );
   }

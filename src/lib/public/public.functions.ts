@@ -8,6 +8,12 @@ type Row = any;
 const LangZ = z.enum(["en", "es", "pt"]);
 const SlugZ = z.string().min(1).max(200).regex(/^[a-z0-9-]+$/);
 const PAGE_SIZE = 20;
+/** The two existing guides shown as Resources (existing published stories only). */
+const RESOURCE_SLUGS: Record<"en" | "es" | "pt", string[]> = {
+  en: ["how-to-read-direct-selling-earnings-rankings", "income-claims-checklist-network-marketers"],
+  es: ["como-leer-resultados-venta-directa-rankings-ingresos", "verificaciones-afirmaciones-ingresos-network-marketing"],
+  pt: ["como-ler-resultados-venda-direta-rankings-receita", "verificacoes-alegacoes-renda-network-marketing"],
+};
 
 function must<T>(r: { data: T | null; error: any }): T {
   if (r.error) throw new Error("public query failed");
@@ -47,11 +53,7 @@ export const getHome = createServerFn({ method: "GET" })
       .eq("article_language", lang).order("published_at", { ascending: false }).limit(13));
     // Home editorial blocks: reuse existing topics/formats only.
     const sel = "slug,title,dek,format,author_name,published_at,image_alt,image_path,image_width,image_height";
-    const RES: Record<"en" | "es" | "pt", string[]> = {
-      en: ["how-to-read-direct-selling-earnings-rankings", "income-claims-checklist-network-marketers"],
-      es: ["como-leer-resultados-venta-directa-rankings-ingresos", "verificaciones-afirmaciones-ingresos-network-marketing"],
-      pt: ["como-ler-resultados-venda-direta-rankings-receita", "verificacoes-alegacoes-renda-network-marketing"],
-    };
+    const RES = RESOURCE_SLUGS;
     const mv = must<Row[]>(await db.from("public_article_topics").select("article_slug").eq("article_language", lang).eq(lang !== "es" ? "slug_en" : "slug_es", lang !== "es" ? "executive-moves" : "movimientos-ejecutivos"));
     const moves = mv.length ? must<Row[]>(await db.from("public_editorial_articles").select(sel).eq("article_language", lang).in("slug", mv.map((m) => m.article_slug)).order("published_at", { ascending: false }).limit(3)) : [];
     const resources = must<Row[]>(await db.from("public_editorial_articles").select(sel).eq("article_language", lang).in("slug", RES[lang]).order("published_at", { ascending: false }).limit(3));
@@ -111,6 +113,19 @@ export const listNews = createServerFn({ method: "GET" })
     const cRows = must<Row[]>(await db.from("public_article_countries").select("slug_en,slug_es,name_en,name_es").eq("article_language", lang).limit(1000));
     const countries = uniq(cRows.map((x) => JSON.stringify({ slug: lang !== "es" ? x.slug_en : x.slug_es, name: lang !== "es" ? x.name_en : x.name_es }))).map((s) => JSON.parse(s));
     return { items, total: r.count ?? 0, page, pageSize: PAGE_SIZE, topics, formats: fmts, countries };
+  });
+
+/* ------------------------------------------------------------ analysis / resources lists */
+export const listEditorialSection = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ lang: LangZ, kind: z.enum(["analysis", "resources"]), page: z.number().int().min(1).max(500).default(1) }).parse(d))
+  .handler(async ({ data: { lang, kind, page } }) => {
+    const db = publicDb();
+    const res = RESOURCE_SLUGS[lang];
+    let q = db.from("public_editorial_articles").select("slug,title,dek,format,author_name,author_slug,published_at", { count: "exact" })
+      .eq("article_language", lang).order("published_at", { ascending: false }).order("slug").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    q = kind === "resources" ? q.in("slug", res) : q.eq("format", "analysis").not("slug", "in", `(${res.join(",")})`);
+    const r = await q;
+    return { items: must<Row[]>(r), total: r.count ?? 0, page, pageSize: PAGE_SIZE };
   });
 
 async function articleExtras(db: ReturnType<typeof publicDb>, lang: "en" | "es" | "pt", slug: string) {
