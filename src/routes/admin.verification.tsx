@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Guard } from "@/components/admin/access";
 import { ErrorState, Loading } from "@/components/admin/states";
@@ -70,7 +70,7 @@ function Center() {
               </tr></thead>
               <tbody>
                 {q.data.rows.map((r: any) => (
-                  <>
+                  <Fragment key={r.id}>
                     <tr key={r.id} className="cursor-pointer border-b hover:bg-muted" onClick={() => setOpen(open === r.id ? null : r.id)}>
                       <td className="p-1 font-medium">{r.name}</td><td className="p-1">{r.master_id ?? "—"}</td><td className="p-1">{r.priority ?? "—"}</td>
                       <td className="p-1">{r.is_public ? "Public" : "Hidden"}</td><td className="p-1">{r.outcome ? STATE[r.outcome] : "Not processed"}</td>
@@ -79,7 +79,7 @@ function Center() {
                       <td className="p-1">{r.run_id ?? "—"}</td><td className="p-1">{r.outcome ? (r.publication_eligible ? "Yes" : "No") : "—"}</td><td className="p-1">{next(r)}</td>
                     </tr>
                     {open === r.id && <tr key={`${r.id}-d`}><td colSpan={13} className="bg-muted/40 p-3"><Detail id={r.id} /></td></tr>}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
