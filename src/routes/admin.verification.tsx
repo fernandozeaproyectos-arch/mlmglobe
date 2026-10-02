@@ -34,6 +34,9 @@ function Center() {
     } as never)) as Promise<any>,
   });
   const s = q.data?.summary;
+  const sch = useQuery({ queryKey: ["verif-sched"], queryFn: () => must(supabase.from("company_verification_scheduler" as never).select("paused").eq("id", 1).single()) as Promise<any> });
+  const runs = useQuery({ queryKey: ["verif-runs"], queryFn: () => must(supabase.from("company_verification_runs" as never).select("*").order("started_at", { ascending: false }).limit(10)) as Promise<any[]> });
+  const toggle = async () => { await must(supabase.from("company_verification_scheduler" as never).update({ paused: !sch.data?.paused, updated_at: new Date().toISOString() } as never).eq("id", 1)); sch.refetch(); };
   const sel = (k: string, opts: [string, string][], all = "All") => (
     <select className="rounded border px-2 py-1" value={f[k] ?? ""} onChange={(e) => set(k, e.target.value)}>
       <option value="">{all}</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -41,6 +44,19 @@ function Center() {
   );
   return (
     <div className="text-sm">
+      {sch.data && (
+        <div className="mb-3 flex items-center gap-3 rounded border p-2">
+          <span>Automated verification (twice daily, verify-only, max 25): <strong>{sch.data.paused ? "PAUSED" : "RUNNING"}</strong></span>
+          <button className="rounded border px-2 py-1" onClick={toggle}>{sch.data.paused ? "Resume automated verification" : "Pause automated verification"}</button>
+        </div>
+      )}
+      {!!runs.data?.length && (
+        <details className="mb-3 rounded border p-2"><summary className="cursor-pointer">Recent runs ({runs.data.length})</summary>
+          <table className="mt-2 text-left text-xs"><thead><tr>{["Run", "Trigger", "Start", "End", "Considered", "Processed", "Website visits", "A", "B", "C", "Skipped", "Errors", "Eligible"].map((h) => <th key={h} className="p-1">{h}</th>)}</tr></thead>
+            <tbody>{runs.data.map((r: any) => <tr key={r.run_id} className="border-t">{[r.run_id, r.trigger, r.started_at?.slice(0, 16), r.ended_at?.slice(0, 16) ?? (r.error ? "failed" : "running"), r.counts.considered, r.counts.processed, r.counts.website_requests, r.counts.A, r.counts.B, r.counts.C, r.counts.skipped, r.counts.errors, r.counts.eligible].map((v, i) => <td key={i} className="p-1">{v ?? "—"}</td>)}</tr>)}</tbody>
+          </table>
+        </details>
+      )}
       {s && (
         <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-9">
           {[["Total", s.total], ["Public", s.public], ["Hidden", s.hidden], ["A — Verified", s.a], ["B — Needs research", s.b], ["C — Manual review", s.c], ["Not processed", s.none], ["Retry waiting", s.retry_waiting], ["Eligible, hidden", s.eligible_hidden]].map(([l, v]) => (

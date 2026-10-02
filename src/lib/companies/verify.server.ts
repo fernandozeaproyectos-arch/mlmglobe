@@ -10,6 +10,7 @@ export function editorialFlag(rec: { publication_eligibility?: string; needs_rev
   if (status !== "active") return `company_status_${status}`;
   if (rec.publication_eligibility === "HOLD_PUBLICATION") return "hold_publication";
   if (rec.needs_review) return "needs_review";
+  if (rec.publication_eligibility === "EDITOR_REVIEW_REQUIRED") return "editor_review_required";
   const cs = String(rec.raw?.["Company Status"] ?? "");
   if (cs && cs !== "ACTIVE") return `master_status_${cs.toLowerCase()}`;
   if (String(rec.raw?.["Business Model Primary"] ?? "") === "UNRESOLVED") return "sales_model_unresolved";
@@ -30,14 +31,16 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
     const url = String(rec?.raw?.["Official Website"] ?? "").trim();
     const base = { company_id: id, run_id: opts.runId, authorized_by: opts.authorizedBy, requested_url: url || null };
     let payload: Record<string, unknown>;
+    let visited = false;
     if (!blk?.length) payload = { ...base, passed: false, outcome: "A", reason_code: "already_eligible" };
     else {
       const flag = editorialFlag(rec, c.status);
       if (flag) payload = { ...base, passed: false, outcome: "C", reason_code: flag };
-      else if (!url) payload = { ...base, passed: false, outcome: "B", reason_code: "no_master_website" };
+      else if (!url) payload = { ...base, passed: false, outcome: "B", reason_code: "no_official_source_available" };
       else {
-        const { data: al } = await admin.from("company_aliases").select("alias").eq("company_id", id);
-        const names = [c.trade_name, ...(al ?? []).map((a: { alias: string }) => a.alias)].filter(Boolean) as string[];
+        const { data: al } = await admin.from("company_aliases").select("alias_name").eq("company_id", id);
+        const names = [c.trade_name, ...(al ?? []).map((a: { alias_name: string }) => a.alias_name)].filter(Boolean) as string[];
+        visited = true;
         const r = await checkOfficialSite(url, names, opts.fetchImpl, opts.resolve);
         payload = r.ok
           ? { ...base, passed: true, final_url: r.finalUrl, domain: r.domain, page_title: r.title, matched_signal: r.signal, publication_name: c.trade_name, reason_code: "verified" }
@@ -46,7 +49,38 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
       }
     }
     const { data, error } = await admin.rpc("record_company_verification", { p: payload });
-    out.push({ slug: c.slug, url, final: payload["final_url"] ?? null, code: payload["reason_code"], signal: payload["matched_signal"] ?? null, result: error ? `error: ${error.message}` : data });
+    out.push({ slug: c.slug, visited, outcome: error ? null : (data as any)?.outcome ?? payload["outcome"], url, final: payload["final_url"] ?? null, code: payload["reason_code"], signal: payload["matched_signal"] ?? null, result: error ? `error: ${error.message}` : data });
   }
   return out;
+}
+
+/** One scheduled/manual run: pause check, single-flight lease, ≤25 companies, run record. Never publishes. */
+export async function verificationTick(admin: Admin, trigger: "scheduled" | "manual") {
+  const { data: s } = await admin.from("company_verification_scheduler").select("paused").eq("id", 1).single();
+  if (trigger === "scheduled" && s?.paused !== false) return { skipped: "paused" };
+  const d = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const { count } = await admin.from("company_verification_runs").select("run_id", { count: "exact", head: true }).like("run_id", `AUTO-VERIFY-${d}-%`);
+  const runId = `AUTO-VERIFY-${d}-${String((count ?? 0) + 1).padStart(2, "0")}`;
+  const { data: got } = await admin.rpc("verification_acquire_lease", { p_holder: runId, p_seconds: 900 });
+  if (!got) return { skipped: "another run in progress" };
+  try {
+    const { data: auth } = await admin.from("profiles").select("id").eq("role", "admin").eq("active", true).order("created_at").limit(1);
+    const authorizedBy = auth?.[0]?.id;
+    if (!authorizedBy) return { skipped: "no active admin authorizer" };
+    await admin.from("company_verification_runs").insert({ run_id: runId, trigger });
+    const { data: cand } = await admin.rpc("verification_candidates", { p_limit: 25 });
+    const ids = (cand ?? []).map((r: { company_id: string }) => r.company_id);
+    const res = await runCompanyVerification(admin, { runId, authorizedBy, companyIds: ids });
+    const by = (o: string) => res.filter((r) => r["outcome"] === o).length;
+    const counts = { considered: ids.length, processed: res.filter((r) => !r["skipped"]).length, website_requests: res.filter((r) => r["visited"]).length,
+      A: by("A"), B: by("B"), C: by("C"), skipped: res.filter((r) => r["skipped"]).length, errors: res.filter((r) => String(r["result"] ?? "").startsWith("error")).length,
+      retry_records: res.filter((r) => r["outcome"] === "B").length, eligible: by("A") };
+    await admin.from("company_verification_runs").update({ ended_at: new Date().toISOString(), counts }).eq("run_id", runId);
+    return { runId, counts, results: res };
+  } catch (e) {
+    await admin.from("company_verification_runs").update({ ended_at: new Date().toISOString(), error: String(e) }).eq("run_id", runId);
+    throw e;
+  } finally {
+    await admin.rpc("verification_release_lease", { p_holder: runId });
+  }
 }
