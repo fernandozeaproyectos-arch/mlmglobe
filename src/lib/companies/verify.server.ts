@@ -23,8 +23,7 @@ export function editorialFlag(rec: { publication_eligibility?: string; needs_rev
   if (cs && cs !== "ACTIVE") return statusReason(cs);
   if (String(rec.raw?.["Business Model Primary"] ?? "") === "UNRESOLVED") return "C_SALES_MODEL_REVIEW";
   if (!String(rec.raw?.["Legal Name"] ?? "").trim()) return "C_IDENTITY_LEGAL_NAME_REVIEW";
-  if (rec.publication_eligibility === "EDITOR_REVIEW_REQUIRED") return "C_EDITORIAL_REVIEW";
-  return null;
+  return null; // no specific blocker: missing website → B, otherwise the strict website/trade-name check
 }
 
 export async function runCompanyVerification(admin: Admin, opts: { runId: string; authorizedBy: string; companyIds: string[]; fetchImpl?: typeof fetch; resolve?: Resolver }) {
