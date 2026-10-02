@@ -74,7 +74,7 @@ export async function verificationTick(admin: Admin, trigger: "scheduled" | "man
     const by = (o: string) => res.filter((r) => r["outcome"] === o).length;
     const counts = { considered: ids.length, processed: res.filter((r) => !r["skipped"]).length, website_requests: res.filter((r) => r["visited"]).length,
       A: by("A"), B: by("B"), C: by("C"), skipped: res.filter((r) => r["skipped"]).length, errors: res.filter((r) => String(r["result"] ?? "").startsWith("error")).length,
-      retry_records: res.filter((r) => r["outcome"] === "B").length, eligible: res.filter((r) => (r["result"] as any)?.publication_eligible).length };
+      retry_records: res.filter((r) => r["outcome"] === "B").length, eligible: by("A") };
     await admin.from("company_verification_runs").update({ ended_at: new Date().toISOString(), counts }).eq("run_id", runId);
     return { runId, counts, results: res };
   } catch (e) {
