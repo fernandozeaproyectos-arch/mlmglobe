@@ -1869,6 +1869,98 @@ export type Database = {
           },
         ]
       }
+      company_verification_attempts: {
+        Row: {
+          actor_type: string
+          authorized_by: string | null
+          checked_at: string
+          company_id: string
+          details: Json
+          final_url: string | null
+          id: string
+          master_id: number | null
+          matched_signal: string | null
+          outcome: string
+          page_title: string | null
+          proof_source_id: string | null
+          publication_blockers: string[] | null
+          publication_eligible: boolean
+          reason_code: string
+          requested_url: string | null
+          retry_after: string | null
+          run_id: string
+        }
+        Insert: {
+          actor_type: string
+          authorized_by?: string | null
+          checked_at?: string
+          company_id: string
+          details?: Json
+          final_url?: string | null
+          id?: string
+          master_id?: number | null
+          matched_signal?: string | null
+          outcome: string
+          page_title?: string | null
+          proof_source_id?: string | null
+          publication_blockers?: string[] | null
+          publication_eligible?: boolean
+          reason_code: string
+          requested_url?: string | null
+          retry_after?: string | null
+          run_id: string
+        }
+        Update: {
+          actor_type?: string
+          authorized_by?: string | null
+          checked_at?: string
+          company_id?: string
+          details?: Json
+          final_url?: string | null
+          id?: string
+          master_id?: number | null
+          matched_signal?: string | null
+          outcome?: string
+          page_title?: string | null
+          proof_source_id?: string | null
+          publication_blockers?: string[] | null
+          publication_eligible?: boolean
+          reason_code?: string
+          requested_url?: string | null
+          retry_after?: string | null
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_verification_attempts_authorized_by_fkey"
+            columns: ["authorized_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_verification_attempts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_verification_attempts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "internal_companies_needing_regularization"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_verification_attempts_proof_source_id_fkey"
+            columns: ["proof_source_id"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       correction_requests: {
         Row: {
           company_id: string | null
@@ -5655,6 +5747,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_company_verification: { Args: { p: Json }; Returns: Json }
       record_watch_check: {
         Args: {
           p_error_message: string
