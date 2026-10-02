@@ -9,7 +9,7 @@ export const ALL_DESKS: Desk[] = ["direction", "global_monitoring", "latam", "as
 
 export type SectionKey =
   | "articles" | "companies" | "markets" | "people" | "sources" | "watchlist" | "monitoring" | "review" | "signals"
-  | "glossary" | "media" | "topics" | "rankings" | "users" | "imports" | "fact-fields" | "authors" | "audit" | "social";
+  | "glossary" | "media" | "topics" | "rankings" | "users" | "imports" | "fact-fields" | "authors" | "audit" | "social" | "verification";
 
 /** Mirrors the approved RLS role matrix. UI convenience only; the database enforces access. */
 export const SECTIONS: { key: SectionKey; label: string; roles: Role[]; note: string }[] = [
@@ -32,6 +32,7 @@ export const SECTIONS: { key: SectionKey; label: string; roles: Role[]; note: st
   { key: "authors", label: "Authors", roles: ["admin", "editor"], note: "Bylines used on drafts (managed by editors and admins)." },
   { key: "audit", label: "Audit log", roles: ["admin"], note: "Read-only record of editorial and configuration changes." },
   { key: "social", label: "Social (Instagram)", roles: ["admin"], note: "Instagram packages for published articles: review, approve, post." },
+  { key: "verification", label: "Company Verification", roles: ["admin"], note: "Read-only verification queue and history for companies." },
 ];
 
 export function sectionFor(key: SectionKey) {
