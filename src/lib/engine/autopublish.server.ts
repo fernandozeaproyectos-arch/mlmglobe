@@ -1,7 +1,8 @@
 // Automatic editorial pass (service role). Never writes article text, never invents a response, never bypasses a blocker:
 // the database publication guard re-checks every rule when the state changes to published.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { autoVerificationProblems, explainCompanyStatement, findCompanyStatement, mentionsMatter, stripHtml } from "./autopublish";
+import { autoVerificationProblems, explainCompanyStatement, fastTrackEligible, findCompanyStatement, mentionsMatter, stripHtml, withoutVerifySection } from "./autopublish";
+import { verifyItems } from "./evidence";
 
 type Db = SupabaseClient;
 export type AutoResult = { outcome: "published" | "needs_editorial_review" | "skipped"; reasons: string[]; state: string };
@@ -67,8 +68,17 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   }
 
   // 2. Deterministic verification against stored evidence.
-  reasons.push(...autoVerificationProblems({ title: a.title, dek: a.dek, bodyHtml: a.body_html ?? "", evidence, primaryTier: p?.tier ?? null, primaryVerified: p?.verification_status === "verified", enhanced, selfNames }));
-  if (reasons.length) { await log("NEEDS_EDITORIAL_REVIEW", { reasons, state }); return { outcome: "needs_editorial_review", reasons, state }; }
+  reasons.push(...autoVerificationProblems({ title: a.title, dek: a.dek, bodyHtml: a.body_html ?? "", evidence, primaryTier: p?.tier ?? null, primaryVerified: p?.verification_status === "verified", enhanced, selfNames, fastTrack }));
+  if (reasons.length) { await log("NEEDS_EDITORIAL_REVIEW", { reasons, state, fast_track: fastTrack }); return { outcome: "needs_editorial_review", reasons, state }; }
+
+  // Fast track: every remaining sentence matches the saved official article, so the writer's "To verify" list is
+  // removed from the published text and kept in the audit log for editors.
+  if (fastTrack && opts.publish !== false && withoutVerifySection(a.body_html ?? "") !== (a.body_html ?? "").trim()) {
+    const items = verifyItems(a.body_html ?? "");
+    const { error } = await db.from("articles").update({ body_html: withoutVerifySection(a.body_html ?? "") } as never).eq("id", articleId);
+    if (error) { await log("NEEDS_EDITORIAL_REVIEW", { reasons: [`fast_track_body: ${error.message}`], state }); return { outcome: "needs_editorial_review", reasons: [error.message], state }; }
+    await log("FAST_TRACK_VERIFY_LIST_RESOLVED", { items, primary: p?.publication_name ?? null });
+  }
 
   for (const r of pending) {
     const { error } = await db.from("article_responses").insert({ article_id: articleId, company_id: r.company_id, response_status: "no_response", origin: "automatic", searched_locations: r.searched } as never);
