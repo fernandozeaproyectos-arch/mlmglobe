@@ -8,7 +8,10 @@ export type CountryRow = { id: string; iso_code: string; name_en: string; name_e
 
 export const MAX_ITEMS = 20;
 export const RELEVANCE_THRESHOLD = 12;
-export const KEYWORDS = ["direct selling", "network marketing", "mlm", "multi-level", "venta directa", "multinivel", "distributor", "distribuidor", "compensation plan", "plan de compensación", "ftc", "lawsuit", "demanda", "acquisition", "adquisición", "launch", "lanzamiento", "ceo", "revenue", "ingresos", "regulator", "regulador", "pyramid", "pirámide"];
+/** Industry terms: at least one of these (or a tracked company) is required for "relevant". */
+export const INDUSTRY_KEYWORDS = ["direct selling", "network marketing", "mlm", "multi-level", "venta directa", "multinivel", "distributor", "distribuidor", "compensation plan", "plan de compensación", "pyramid", "pirámide"];
+/** Generic business terms: add to the score but never make a story relevant on their own (wire feeds are full of them). */
+export const KEYWORDS = [...INDUSTRY_KEYWORDS, "ftc", "lawsuit", "demanda", "acquisition", "adquisición", "launch", "lanzamiento", "ceo", "revenue", "ingresos", "regulator", "regulador"];
 
 export const strip = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
 export const tag = (b: string, t: string) => b.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`, "i"))?.[1];
@@ -66,7 +69,8 @@ export function relevance(it: Item, companyNames: string[], sourceLabel = "") {
   const cos = [...new Set(companyNames.filter((n) => has(hay, n)))];
   const score = Math.min(100, kw.length * 12 + cos.length * 30);
   const explanation = [kw.length ? `keywords: ${kw.join(", ")}` : "no topic keywords", cos.length ? `companies: ${cos.join(", ")}` : "no tracked company named"].join("; ");
-  return { score, explanation, label: score >= RELEVANCE_THRESHOLD ? ("relevant" as const) : ("low" as const) };
+  const anchored = cos.length > 0 || kw.some((k) => INDUSTRY_KEYWORDS.includes(k));
+  return { score, explanation, label: anchored && score >= RELEVANCE_THRESHOLD ? ("relevant" as const) : ("low" as const) };
 }
 
 export function suggestEntities(it: Item, cos: CompanyRow[], doms: DomainRow[], ctry: CountryRow[]) {
