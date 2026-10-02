@@ -35,6 +35,7 @@ import { Route as AdminSocialRouteImport } from './routes/admin.social'
 import { Route as AdminSourcesRouteImport } from './routes/admin.sources'
 import { Route as AdminTopicsRouteImport } from './routes/admin.topics'
 import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminVerificationRouteImport } from './routes/admin.verification'
 import { Route as AdminWatchlistRouteImport } from './routes/admin.watchlist'
 import { Route as FeedsFileRouteImport } from './routes/feeds.$file'
 import { Route as LangSectionIndexRouteImport } from './routes/$lang.$section.index'
@@ -178,6 +179,11 @@ const AdminUsersRoute = AdminUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVerificationRoute = AdminVerificationRouteImport.update({
+  id: '/verification',
+  path: '/verification',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminWatchlistRoute = AdminWatchlistRouteImport.update({
   id: '/watchlist',
   path: '/watchlist',
@@ -264,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/verification': typeof AdminVerificationRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/feeds/$file': typeof FeedsFileRoute
   '/$lang/': typeof LangIndexRoute
@@ -300,6 +307,7 @@ export interface FileRoutesByTo {
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/verification': typeof AdminVerificationRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/feeds/$file': typeof FeedsFileRoute
   '/$lang': typeof LangIndexRoute
@@ -341,6 +349,7 @@ export interface FileRoutesById {
   '/admin/sources': typeof AdminSourcesRoute
   '/admin/topics': typeof AdminTopicsRoute
   '/admin/users': typeof AdminUsersRoute
+  '/admin/verification': typeof AdminVerificationRoute
   '/admin/watchlist': typeof AdminWatchlistRoute
   '/feeds/$file': typeof FeedsFileRoute
   '/$lang/': typeof LangIndexRoute
@@ -383,6 +392,7 @@ export interface FileRouteTypes {
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
+    | '/admin/verification'
     | '/admin/watchlist'
     | '/feeds/$file'
     | '/$lang/'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
+    | '/admin/verification'
     | '/admin/watchlist'
     | '/feeds/$file'
     | '/$lang'
@@ -459,6 +470,7 @@ export interface FileRouteTypes {
     | '/admin/sources'
     | '/admin/topics'
     | '/admin/users'
+    | '/admin/verification'
     | '/admin/watchlist'
     | '/feeds/$file'
     | '/$lang/'
@@ -672,6 +684,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/verification': {
+      id: '/admin/verification'
+      path: '/verification'
+      fullPath: '/admin/verification'
+      preLoaderRoute: typeof AdminVerificationRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/watchlist': {
       id: '/admin/watchlist'
       path: '/watchlist'
@@ -822,6 +841,7 @@ interface AdminRouteChildren {
   AdminSourcesRoute: typeof AdminSourcesRoute
   AdminTopicsRoute: typeof AdminTopicsRoute
   AdminUsersRoute: typeof AdminUsersRoute
+  AdminVerificationRoute: typeof AdminVerificationRoute
   AdminWatchlistRoute: typeof AdminWatchlistRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
@@ -845,6 +865,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSourcesRoute: AdminSourcesRoute,
   AdminTopicsRoute: AdminTopicsRoute,
   AdminUsersRoute: AdminUsersRoute,
+  AdminVerificationRoute: AdminVerificationRoute,
   AdminWatchlistRoute: AdminWatchlistRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
