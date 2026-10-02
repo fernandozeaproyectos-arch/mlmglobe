@@ -24,10 +24,11 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   const enhanced = a.editorial_risk === "enhanced";
 
   const { data: p } = a.primary_source_id
-    ? await db.from("sources").select("tier,verification_status,publication_name").eq("id", a.primary_source_id).maybeSingle()
+    ? await db.from("sources").select("tier,verification_status,publication_name,source_type").eq("id", a.primary_source_id).maybeSingle()
     : { data: null };
   const { data: sig } = await db.from("watch_signals").select("id").eq("article_id", articleId).maybeSingle();
   const { data: ev } = sig ? await db.from("source_evidence").select("body_text,evidence_kind").eq("signal_id", sig.id) : { data: [] };
+  const fastTrack = fastTrackEligible(p as never, ((ev ?? []) as { evidence_kind?: string; body_text: string | null }[]).some((r) => r.evidence_kind === "full_source" && (r.body_text ?? "").length >= 200));
   const evRows = (ev ?? []) as { body_text: string | null; evidence_kind?: string }[];
   const evidence = evRows.map((r) => r.body_text ?? "").join("\n\n");
   // Company-response search: the announcement itself, not court filings (a complaint or order recounts the party's past

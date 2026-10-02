@@ -3,17 +3,30 @@ import { unsupportedClaims } from "./grounding";
 
 export const stripHtml = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
-export type VerifyInput = { title: string; dek: string | null; bodyHtml: string; evidence: string; primaryTier: string | null; primaryVerified: boolean; enhanced: boolean; selfNames?: string[] };
+export type VerifyInput = { title: string; dek: string | null; bodyHtml: string; evidence: string; primaryTier: string | null; primaryVerified: boolean; enhanced: boolean; selfNames?: string[]; fastTrack?: boolean };
 
 /** Plain text keeping headings, paragraphs and list items on separate lines. */
 export const blockText = (h: string) => stripHtml(h.replace(/<\/?(h[1-6]|p|li|ul|ol|div|br|blockquote)\b[^>]*>/gi, " \u0000 ")).split(/\s*\u0000\s*/).map((l) => l.replace(/^#{1,6}\s+/, "")).filter(Boolean).join("\n");
 
+const VERIFY_SECTION = /<h2>(To verify before publication|Pendiente de verificar|A verificar antes da publicação)<\/h2>\s*<ul>[\s\S]*?<\/ul>/;
+/** Body without the writer's "To verify" list (fast track only; the list is kept in the audit log). */
+export const withoutVerifySection = (h: string) => h.replace(VERIFY_SECTION, "").trim();
+/** Source types that are first-party official (company or regulator), never wire/distribution services. */
+export const FAST_TRACK_TYPES = new Set(["official_site", "newsroom", "regulator", "company_statement"]);
+/** Fast track: verified first-party official source in the top two tiers with the full article saved. */
+export const fastTrackEligible = (p: { tier: string | null; verification_status: string | null; source_type: string | null } | null, hasFullSource: boolean) =>
+  !!p && p.verification_status === "verified" && ["tier_a", "tier_b"].includes(p.tier ?? "") && FAST_TRACK_TYPES.has(p.source_type ?? "") && hasFullSource;
+/** Claims that must never become MLMGlobe facts automatically. */
+const SENSITIVE_CLAIMS = /\b(income|earn(ings|ed)?|commissions?|get rich|cures?|treats?|clinically|heal\w*|disease|guarantee\w*|best[- ]selling|number one|#1|lawsuit|court|fine[ds]?|penalt\w*|illegal)\b/i;
+
 /** Returns the reasons the story cannot be verified automatically (empty = passes). */
 export function autoVerificationProblems(i: VerifyInput): string[] {
   const out: string[] = [];
-  const body = stripHtml(i.bodyHtml);
-  const all = `${i.title}\n${stripHtml(i.dek ?? "")}\n${blockText(i.bodyHtml)}`;
-  if (/To verify before publication|Pendiente de verificar|A verificar antes da publicação/i.test(i.bodyHtml)) out.push("open_verification_items");
+  const html = i.fastTrack ? withoutVerifySection(i.bodyHtml) : i.bodyHtml;
+  const body = stripHtml(html);
+  const all = `${i.title}\n${stripHtml(i.dek ?? "")}\n${blockText(html)}`;
+  if (/To verify before publication|Pendiente de verificar|A verificar antes da publicação/i.test(html)) out.push("open_verification_items");
+  if (i.fastTrack && SENSITIVE_CLAIMS.test(all)) out.push("sensitive_claim_requires_editor");
   if (!i.primaryVerified) out.push("primary_source_unverified");
   if (i.enhanced && !["tier_a", "tier_b"].includes(i.primaryTier ?? "")) out.push("primary_not_tier_a_or_b");
   if (i.evidence.trim().length < 200) out.push("insufficient_stored_evidence");
