@@ -143,6 +143,7 @@ export function matchIdentity(names: string[], html: string, domain: string): { 
       const t = norm(v);
       if (!t) continue;
       if (t === n && (k !== "h1" || inDomain)) return { ok: true, signal: `${k} equals "${raw}"`, title: s.title };
+      if (weak && k !== "h1" && label === compact && t.startsWith(`${n} `) && !GENERIC.has(n)) return { ok: true, signal: `${k} starts with "${raw}" on ${domain}`, title: s.title };
       if (!weak && inDomain && k !== "h1" && ` ${t} `.includes(` ${n} `)) return { ok: true, signal: `${k} contains "${raw}" on ${domain}`, title: s.title };
     }
   }
