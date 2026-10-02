@@ -30,7 +30,7 @@ function Center() {
     queryKey: ["verif-queue", f, page],
     queryFn: () => must(supabase.rpc("admin_verification_queue" as never, {
       p_state: f["state"] || "all", p_visibility: f["vis"] || null, p_priority: f["prio"] || null, p_blocker: f["blocker"] || null,
-      p_retry: f["retry"] || null, p_run: f["run"] || null, p_q: f["q"]?.trim() || null, p_page: page,
+      p_retry: f["retry"] || null, p_run: f["run"] || null, p_q: f["q"]?.trim() || null, p_page: page, p_sub: f["sub"] || null,
     } as never)) as Promise<any>,
   });
   const s = q.data?.summary;
@@ -75,6 +75,7 @@ function Center() {
         {sel("blocker", [["HOLD_PUBLICATION", "Hold publication"], ["EDITOR_REVIEW_REQUIRED", "Editor review required"]], "Any blocker")}
         {sel("retry", [["waiting", "Retry waiting"], ["ready", "Retry allowed"]], "Any retry")}
         {sel("run", (s?.runs ?? []).map((r: string) => [r, r]), "Any run")}
+        {sel("sub", ["C_SALES_MODEL_REVIEW", "C_IDENTITY_LEGAL_NAME_REVIEW", "C_OPERATING_STATUS_REVIEW", "C_HISTORICAL_REVIEW", "C_ACQUIRED_MERGED_REVIEW", "C_CLOSED_INACTIVE_REVIEW", "C_WATCH_SUSPENDED", "C_EDITORIAL_REVIEW", "C_HOLD_PUBLICATION", "C_OTHER_REVIEW"].map((v) => [v, `${v} (${s?.c_sub?.[v] ?? 0})`]), "Any C reason")}
         <input className="rounded border px-2 py-1" placeholder="Search name or master ID" value={f["q"] ?? ""} onChange={(e) => set("q", e.target.value)} />
       </div>
       {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : (
@@ -90,7 +91,7 @@ function Center() {
                     <tr key={r.id} className="cursor-pointer border-b hover:bg-muted" onClick={() => setOpen(open === r.id ? null : r.id)}>
                       <td className="p-1 font-medium">{r.name}</td><td className="p-1">{r.master_id ?? "—"}</td><td className="p-1">{r.priority ?? "—"}</td>
                       <td className="p-1">{r.is_public ? "Public" : "Hidden"}</td><td className="p-1">{r.outcome ? STATE[r.outcome] : "Not processed"}</td>
-                      <td className="p-1">{r.blocker ?? "—"}</td><td className="p-1">{r.reason_code ?? "—"}</td>
+                      <td className="p-1">{r.blocker ?? "—"}</td><td className="p-1">{r.c_subreason ? `${r.c_subreason} (${r.reason_code})` : r.reason_code ?? "—"}</td>
                       <td className="max-w-48 truncate p-1">{r.website ?? "—"}</td><td className="p-1">{d(r.checked_at)}</td><td className="p-1">{d(r.retry_after)}</td>
                       <td className="p-1">{r.run_id ?? "—"}</td><td className="p-1">{r.outcome ? (r.publication_eligible ? "Yes" : "No") : "—"}</td><td className="p-1">{next(r)}</td>
                     </tr>
