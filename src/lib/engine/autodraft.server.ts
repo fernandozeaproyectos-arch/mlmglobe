@@ -63,7 +63,7 @@ export async function autoDraftOnce(db: Db) {
   if (!author) return { skipped: "MLM Globe Editorial author not active" };
 
   const { data: cands } = await db.from("watch_signals")
-    .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,watchlist_items!inner(label,tier,kind,status,verification_status)")
+    .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,source_type_on_conversion,source_language)")
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
     // Newest real announcement first (priority only; dates are never changed), then relevance.
@@ -77,6 +77,11 @@ export async function autoDraftOnce(db: Db) {
     if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
     if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal: left for editors (full documents not fetched in this phase)
+    // Top-two-tier sources: save the full original article first (existing safe retrieval). Failure only means no fast track.
+    if (["tier_a", "tier_b"].includes(w.tier)) {
+      const { retrieveEvidence } = await import("./evidence.server");
+      await retrieveEvidence(db as never, s.id).catch(() => null);
+    }
     const { data: evRows } = await db.from("source_evidence").select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
     const records = [...((evRows ?? []) as unknown as EvidenceRecord[])];
     const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
