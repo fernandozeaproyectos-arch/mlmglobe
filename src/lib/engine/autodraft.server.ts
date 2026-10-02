@@ -63,7 +63,7 @@ export async function autoDraftOnce(db: Db) {
   if (!author) return { skipped: "MLM Globe Editorial author not active" };
 
   const { data: cands } = await db.from("watch_signals")
-    .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,watchlist_items!inner(label,tier,kind,status,verification_status)")
+    .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,source_type_on_conversion,source_language)")
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
     // Newest real announcement first (priority only; dates are never changed), then relevance.
@@ -71,12 +71,17 @@ export async function autoDraftOnce(db: Db) {
   const { data: tried } = await db.from("editorial_events").select("signal_id").eq("event_type", "AUTO_DRAFT_ATTEMPT").not("signal_id", "is", null);
   const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
 
-  type W = { label: string; tier: string; kind: string; status: string; verification_status: string };
-  for (const s of (cands ?? []) as unknown as { id: string; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; watchlist_items: W }[]) {
+  type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null };
+  for (const s of (cands ?? []) as unknown as { id: string; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
     const w = s.watchlist_items;
     if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
     if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal: left for editors (full documents not fetched in this phase)
+    // Top-two-tier sources: save the full original article first (existing safe retrieval). Failure only means no fast track.
+    if (["tier_a", "tier_b"].includes(w.tier)) {
+      const { retrieveEvidence } = await import("./evidence.server");
+      await retrieveEvidence(db as never, s.id).catch(() => null);
+    }
     const { data: evRows } = await db.from("source_evidence").select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
     const records = [...((evRows ?? []) as unknown as EvidenceRecord[])];
     const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
@@ -97,6 +102,21 @@ export async function autoDraftOnce(db: Db) {
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
       const articleId = id as unknown as string;
       await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_CREATED", signal_id: s.id, article_id: articleId, details: { removed_paragraphs: g.removed, to_verify: g.open_questions.length } } as never);
+      // Provenance: the exact originating article becomes the main source. Verified only because its MLMGlobe
+      // News source is already verified (checked above); never upgraded otherwise.
+      if (s.url) {
+        let host = ""; try { host = new URL(s.url).hostname.replace(/^www\./, "").toLowerCase(); } catch { /* invalid */ }
+        const full = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null } | undefined;
+        const type = w.source_type_on_conversion ?? ({ company_newsroom: "newsroom", regulator: "regulator", media_outlet: "media" } as Record<string, string>)[w.kind] ?? "other";
+        const { data: src, error: se } = await db.from("sources").insert({
+          url: s.url, normalized_hostname: host, publication_name: w.label, source_title: s.headline.slice(0, 300), source_type: type, tier: w.tier,
+          published_date: (full?.published_at ?? s.observed_at ?? "").slice(0, 10) || null, source_language: w.source_language ?? "en",
+          verification_status: w.verification_status === "verified" ? "verified" : "unverified", verified_at: w.verification_status === "verified" ? new Date().toISOString() : null,
+          internal_notes: `Automatic provenance from MLMGlobe News source "${w.label}" (signal ${s.id}).`,
+        } as never).select("id").single();
+        const ps = se ? { error: se } : await db.rpc("set_article_primary_source" as never, { p_article_id: articleId, p_source_id: (src as { id: string }).id } as never);
+        await db.from("editorial_events").insert({ event_type: ps.error ? "AUTO_SOURCE_ATTACH_FAILED" : "AUTO_SOURCE_ATTACHED", signal_id: s.id, article_id: articleId, details: ps.error ? { error: ps.error.message.slice(0, 300) } : { url: s.url, source: w.label, tier: w.tier, verified: w.verification_status === "verified" } } as never);
+      }
       const { autoPublish } = await import("./autopublish.server");
       const auto = await autoPublish(db, articleId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
       return { drafted: s.id, articleId, auto };

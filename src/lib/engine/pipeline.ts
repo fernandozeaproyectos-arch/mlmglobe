@@ -60,16 +60,23 @@ export function pageChange(body: string, url: string, previousHash: string | nul
 
 const has = (hay: string, n: string) => n.length > 2 && ` ${hay} `.includes(` ${normTitle(n)} `);
 
+const GENERIC_WORDS = new Set(["smart", "life", "best", "world", "global", "nature", "total", "health", "pure", "one", "new", "first", "royal", "prime", "vital", "natural", "united", "premier", "star", "gold", "green", "plus", "max", "true", "real", "home", "beauty", "care", "wellness", "group", "international", "foundation", "glam", "unity", "harmony", "balance", "essential", "essentials", "living", "family", "future", "vision", "hope", "joy"]);
+/** One-word company names that are ordinary words (Smart, Life, World...) and so prove nothing on their own. */
+export const isGenericName = (n: string) => { const w = normTitle(n).split(" ").filter(Boolean); return w.length === 1 && GENERIC_WORDS.has(w[0]!); };
+
 /** Rule-based relevance 0–100 with a human-readable explanation. No AI cost. */
 export function relevance(it: Item, companyNames: string[], sourceLabel = "") {
   const hay = normTitle(`${it.title} ${it.text}`);
   // A source's own name (e.g. "FTC" on the FTC feed) is not evidence of relevance.
   const own = normTitle(sourceLabel);
   const kw = KEYWORDS.filter((k) => has(hay, k) && !has(own, k));
-  const cos = [...new Set(companyNames.filter((n) => has(hay, n)))];
+  const matched = [...new Set(companyNames.filter((n) => has(hay, n)))];
+  // A common one-word name (Smart, Life, World...) alone is not evidence; it counts only with an industry keyword.
+  const industry = kw.some((k) => INDUSTRY_KEYWORDS.includes(k));
+  const cos = matched.filter((n) => !isGenericName(n) || industry);
   const score = Math.min(100, kw.length * 12 + cos.length * 30);
-  const explanation = [kw.length ? `keywords: ${kw.join(", ")}` : "no topic keywords", cos.length ? `companies: ${cos.join(", ")}` : "no tracked company named"].join("; ");
-  const anchored = cos.length > 0 || kw.some((k) => INDUSTRY_KEYWORDS.includes(k));
+  const explanation = [kw.length ? `keywords: ${kw.join(", ")}` : "no topic keywords", cos.length ? `companies: ${cos.join(", ")}` : "no tracked company named", ...(matched.length > cos.length ? [`ignored generic names: ${matched.filter((n) => !cos.includes(n)).join(", ")}`] : [])].join("; ");
+  const anchored = cos.length > 0 || industry;
   return { score, explanation, label: anchored && score >= RELEVANCE_THRESHOLD ? ("relevant" as const) : ("low" as const) };
 }
 

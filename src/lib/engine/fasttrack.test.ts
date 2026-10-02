@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { autoVerificationProblems, fastTrackEligible } from "./autopublish";
+import { isGenericName, relevance } from "./pipeline";
+
+const ev = "Mary Kay announced today that Brazil is a flagship market for the company. ".repeat(6);
+const body = `<p>Mary Kay announced today that Brazil is a flagship market for the company.</p><h2>To verify before publication</h2><ul><li>Exact launch date?</li></ul>`;
+const base = { title: "Mary Kay names Brazil a flagship market", dek: null, bodyHtml: body, evidence: ev, primaryTier: "tier_b", primaryVerified: true, enhanced: false };
+
+describe("fast track", () => {
+  it("only verified first-party top-tier sources with the full article qualify", () => {
+    expect(fastTrackEligible({ tier: "tier_b", verification_status: "verified", source_type: "newsroom" }, true)).toBe(true);
+    expect(fastTrackEligible({ tier: "tier_b", verification_status: "unverified", source_type: "newsroom" }, true)).toBe(false);
+    expect(fastTrackEligible({ tier: "tier_d", verification_status: "verified", source_type: "press_release_service" }, true)).toBe(false);
+    expect(fastTrackEligible({ tier: "tier_a", verification_status: "verified", source_type: "press_release_service" }, true)).toBe(false);
+    expect(fastTrackEligible({ tier: "tier_b", verification_status: "verified", source_type: "newsroom" }, false)).toBe(false);
+    expect(fastTrackEligible(null, true)).toBe(false);
+  });
+  it("open list blocks without fast track; resolved with it when the text is supported", () => {
+    expect(autoVerificationProblems(base)).toContain("open_verification_items");
+    expect(autoVerificationProblems({ ...base, fastTrack: true })).not.toContain("open_verification_items");
+  });
+  it("unverified source still blocks; sensitive claims go to editors", () => {
+    expect(autoVerificationProblems({ ...base, fastTrack: true, primaryVerified: false })).toContain("primary_source_unverified");
+    expect(autoVerificationProblems({ ...base, fastTrack: true, bodyHtml: "<p>Mary Kay said distributors earn more income.</p>" })).toContain("sensitive_claim_requires_editor");
+  });
+});
+
+describe("generic company names", () => {
+  it("one common word alone is not relevance; distinctive names still work", () => {
+    expect(isGenericName("Smart")).toBe(true);
+    expect(isGenericName("Mary Kay")).toBe(false);
+    expect(relevance({ title: "Smart Company Award at Spain Water Summit", text: "", url: "" } as never, ["Smart"]).label).toBe("low");
+    expect(relevance({ title: "Herbalife opens new market", text: "", url: "" } as never, ["Herbalife"]).explanation).toContain("Herbalife");
+  });
+});
