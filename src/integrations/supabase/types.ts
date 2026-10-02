@@ -1961,6 +1961,68 @@ export type Database = {
           },
         ]
       }
+      company_verification_runs: {
+        Row: {
+          counts: Json
+          ended_at: string | null
+          error: string | null
+          run_id: string
+          started_at: string
+          trigger: string
+        }
+        Insert: {
+          counts?: Json
+          ended_at?: string | null
+          error?: string | null
+          run_id: string
+          started_at?: string
+          trigger: string
+        }
+        Update: {
+          counts?: Json
+          ended_at?: string | null
+          error?: string | null
+          run_id?: string
+          started_at?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
+      company_verification_scheduler: {
+        Row: {
+          id: number
+          lease_holder: string | null
+          lease_until: string | null
+          paused: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: number
+          lease_holder?: string | null
+          lease_until?: string | null
+          paused?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          lease_holder?: string | null
+          lease_until?: string | null
+          paused?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_verification_scheduler_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       correction_requests: {
         Row: {
           company_id: string | null
@@ -5803,6 +5865,20 @@ export type Database = {
       sources_independent: {
         Args: { p_a: string; p_b: string }
         Returns: boolean
+      }
+      verification_acquire_lease: {
+        Args: { p_holder: string; p_seconds: number }
+        Returns: boolean
+      }
+      verification_candidates: {
+        Args: { p_limit: number }
+        Returns: {
+          company_id: string
+        }[]
+      }
+      verification_release_lease: {
+        Args: { p_holder: string }
+        Returns: undefined
       }
       watch_cadence_interval: {
         Args: { p: Database["public"]["Enums"]["watch_cadence"] }
