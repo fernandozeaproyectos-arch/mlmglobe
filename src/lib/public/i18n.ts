@@ -9,7 +9,7 @@ export const dataLang = (l: Lang): "en" | "es" => (l === "es" ? "es" : "en");
 export type Section =
   | "news" | "companies" | "people" | "markets" | "rankings" | "data" | "partner" | "search" | "authors"
   | "about" | "editorial-policy" | "sources-verification" | "corrections-policy" | "partner-policy"
-  | "contact" | "newsletter" | "privacy" | "terms";
+  | "contact" | "newsletter" | "privacy" | "terms" | "analysis" | "resources";
 
 export const SEGMENTS: Record<Section, Record<Lang, string>> = {
   news: { en: "news", es: "noticias", pt: "noticias" },
@@ -30,6 +30,8 @@ export const SEGMENTS: Record<Section, Record<Lang, string>> = {
   newsletter: { en: "newsletter", es: "boletin", pt: "newsletter" },
   privacy: { en: "privacy", es: "privacidad", pt: "privacidade" },
   terms: { en: "terms", es: "terminos", pt: "termos" },
+  analysis: { en: "analysis", es: "analisis", pt: "analise" },
+  resources: { en: "resources", es: "recursos", pt: "recursos" },
 };
 
 /** Sections that accept a /<slug> detail page. */
@@ -67,7 +69,7 @@ const L = {
     home: "Home", news: "News", companies: "Companies", people: "People", rankings: "Rankings", markets: "Markets",
     data: "Data", partner: "Partner", search: "Search", authors: "Authors", about: "About", "editorial-policy": "Editorial Policy",
     "sources-verification": "Sources and Verification", "corrections-policy": "Corrections Policy", "partner-policy": "Partner Policy",
-    contact: "Contact", newsletter: "Newsletter", privacy: "Privacy", terms: "Terms",
+    contact: "Contact", newsletter: "Newsletter", privacy: "Privacy", terms: "Terms", analysis: "Analysis", resources: "Resources",
     descriptor: "Direct Selling News & Intelligence",
     publication: "MLM Globe is an independent digital publication covering the global direct selling and network marketing industry.",
     about_text: "MLM Globe is an independent digital publication covering the global direct selling and network marketing industry. It publishes verified news, company and people profiles, market information, rankings and data products designed to help readers understand the industry with clearer sources and context.",
@@ -110,7 +112,7 @@ const L = {
     home: "Inicio", news: "Noticias", companies: "Compañías", people: "Personas", rankings: "Rankings", markets: "Mercados",
     data: "Datos", partner: "Partner", search: "Buscar", authors: "Autores", about: "Acerca de", "editorial-policy": "Política editorial",
     "sources-verification": "Fuentes y verificación", "corrections-policy": "Política de correcciones", "partner-policy": "Política de contenido Partner",
-    contact: "Contacto", newsletter: "Boletín", privacy: "Privacidad", terms: "Términos",
+    contact: "Contacto", newsletter: "Boletín", privacy: "Privacidad", terms: "Términos", analysis: "Análisis", resources: "Recursos",
     descriptor: "Noticias e inteligencia de venta directa",
     publication: "MLM Globe es una publicación digital independiente que cubre la industria global de la venta directa y el marketing multinivel.",
     about_text: "MLM Globe es una publicación digital independiente que cubre la industria global de la venta directa y el marketing multinivel. Publica noticias verificadas, perfiles de compañías y personas, información de mercados, rankings y productos de datos pensados para ayudar a los lectores a entender la industria con fuentes y contexto más claros.",
