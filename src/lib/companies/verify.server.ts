@@ -4,17 +4,28 @@ import { checkOfficialSite, type Resolver } from "./site-check";
 type Admin = any;
 const RETRY_DAYS: Record<string, number> = { timeout: 7, unreachable_or_tls: 14, access_blocked: 30, dns_failed: 7, dns_no_address: 30 };
 
-/** Editorial flags the automation must never resolve: route straight to C without any website visit. */
+/** C sub-reason for a non-active company/master status. */
+function statusReason(s: string): string {
+  const v = s.toLowerCase();
+  if (/acquir|merg/.test(v)) return "C_ACQUIRED_MERGED_REVIEW";
+  if (/clos|inactiv|dissolv|liquid/.test(v)) return "C_CLOSED_INACTIVE_REVIEW";
+  if (/suspend|watch/.test(v)) return "C_WATCH_SUSPENDED";
+  if (/histor/.test(v)) return "C_HISTORICAL_REVIEW";
+  return "C_OPERATING_STATUS_REVIEW";
+}
+
+/** Editorial flags the automation must never resolve: route straight to C (with a structured sub-reason) without any website visit. */
 export function editorialFlag(rec: { publication_eligibility?: string; needs_review?: boolean; raw?: Record<string, unknown> } | null, status: string): string | null {
-  if (!rec) return "no_master_record";
-  if (status !== "active") return `company_status_${status}`;
-  if (rec.publication_eligibility === "HOLD_PUBLICATION") return "hold_publication";
-  if (rec.needs_review) return "needs_review";
-  if (rec.publication_eligibility === "EDITOR_REVIEW_REQUIRED") return "editor_review_required";
+  if (!rec) return "C_OTHER_REVIEW";
+  if (status !== "active") return statusReason(status);
   const cs = String(rec.raw?.["Company Status"] ?? "");
-  if (cs && cs !== "ACTIVE") return `master_status_${cs.toLowerCase()}`;
-  if (String(rec.raw?.["Business Model Primary"] ?? "") === "UNRESOLVED") return "sales_model_unresolved";
-  return null;
+  if (cs && cs !== "ACTIVE") return statusReason(cs);
+  const flagged = rec.publication_eligibility === "HOLD_PUBLICATION" || rec.publication_eligibility === "EDITOR_REVIEW_REQUIRED" || !!rec.needs_review;
+  if (String(rec.raw?.["Business Model Primary"] ?? "") === "UNRESOLVED") return "C_SALES_MODEL_REVIEW";
+  if (!flagged) return null;
+  if (!String(rec.raw?.["Legal Name"] ?? "").trim()) return "C_IDENTITY_LEGAL_NAME_REVIEW";
+  if (rec.publication_eligibility === "HOLD_PUBLICATION") return "C_HOLD_PUBLICATION";
+  return "C_EDITORIAL_REVIEW";
 }
 
 export async function runCompanyVerification(admin: Admin, opts: { runId: string; authorizedBy: string; companyIds: string[]; fetchImpl?: typeof fetch; resolve?: Resolver }) {
@@ -34,7 +45,8 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
     let visited = false;
     if (!blk?.length) payload = { ...base, passed: false, outcome: "A", reason_code: "already_eligible" };
     else {
-      const flag = editorialFlag(rec, c.status);
+      // A specific earlier B (technical result) stays authoritative: older generic import flags never convert it to C.
+      const flag = last?.outcome === "B" ? null : editorialFlag(rec, c.status);
       if (flag) payload = { ...base, passed: false, outcome: "C", reason_code: flag };
       else if (!url) payload = { ...base, passed: false, outcome: "B", reason_code: "no_official_source_available" };
       else {

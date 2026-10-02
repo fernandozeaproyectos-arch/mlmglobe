@@ -5447,6 +5447,7 @@ export type Database = {
           p_retry?: string
           p_run?: string
           p_state?: string
+          p_sub?: string
           p_visibility?: string
         }
         Returns: Json
@@ -5870,6 +5871,7 @@ export type Database = {
         Args: { p_holder: string; p_seconds: number }
         Returns: boolean
       }
+      verification_c_subreason: { Args: { p_reason: string }; Returns: string }
       verification_candidates: {
         Args: { p_limit: number }
         Returns: {
