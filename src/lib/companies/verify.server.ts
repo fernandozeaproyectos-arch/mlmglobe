@@ -45,8 +45,6 @@ export async function runCompanyVerification(admin: Admin, opts: { runId: string
               retry_after: RETRY_DAYS[r.code] ? new Date(Date.now() + RETRY_DAYS[r.code]! * 864e5).toISOString() : null };
       }
     }
-    // A blocker-free company with no new proof stays recorded as already eligible.
-    if (payload["outcome"] === "A" && !payload["passed"]) payload = { ...payload, outcome: "B" };
     const { data, error } = await admin.rpc("record_company_verification", { p: payload });
     out.push({ slug: c.slug, url, final: payload["final_url"] ?? null, code: payload["reason_code"], signal: payload["matched_signal"] ?? null, result: error ? `error: ${error.message}` : data });
   }
