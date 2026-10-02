@@ -14,18 +14,17 @@ function statusReason(s: string): string {
   return "C_OPERATING_STATUS_REVIEW";
 }
 
-/** Editorial flags the automation must never resolve: route straight to C (with a structured sub-reason) without any website visit. */
+/** Specific blockers the automation must never resolve: route straight to C (structured sub-reason) without any website visit.
+ *  Legacy MASTER "Hold Publication" / "Needs Review" are preserved import metadata and are NOT routing reasons by themselves. */
 export function editorialFlag(rec: { publication_eligibility?: string; needs_review?: boolean; raw?: Record<string, unknown> } | null, status: string): string | null {
   if (!rec) return "C_OTHER_REVIEW";
   if (status !== "active") return statusReason(status);
   const cs = String(rec.raw?.["Company Status"] ?? "");
   if (cs && cs !== "ACTIVE") return statusReason(cs);
-  const flagged = rec.publication_eligibility === "HOLD_PUBLICATION" || rec.publication_eligibility === "EDITOR_REVIEW_REQUIRED" || !!rec.needs_review;
   if (String(rec.raw?.["Business Model Primary"] ?? "") === "UNRESOLVED") return "C_SALES_MODEL_REVIEW";
-  if (!flagged) return null;
   if (!String(rec.raw?.["Legal Name"] ?? "").trim()) return "C_IDENTITY_LEGAL_NAME_REVIEW";
-  if (rec.publication_eligibility === "HOLD_PUBLICATION") return "C_HOLD_PUBLICATION";
-  return "C_EDITORIAL_REVIEW";
+  if (rec.publication_eligibility === "EDITOR_REVIEW_REQUIRED") return "C_EDITORIAL_REVIEW";
+  return null;
 }
 
 export async function runCompanyVerification(admin: Admin, opts: { runId: string; authorizedBy: string; companyIds: string[]; fetchImpl?: typeof fetch; resolve?: Resolver }) {
