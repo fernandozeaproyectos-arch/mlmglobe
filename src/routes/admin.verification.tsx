@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Guard } from "@/components/admin/access";
 import { ErrorState, Loading } from "@/components/admin/states";
@@ -29,8 +29,8 @@ function Center() {
   const q = useQuery({
     queryKey: ["verif-queue", f, page],
     queryFn: () => must(supabase.rpc("admin_verification_queue" as never, {
-      p_state: f.state || "all", p_visibility: f.vis || null, p_priority: f.prio || null, p_blocker: f.blocker || null,
-      p_retry: f.retry || null, p_run: f.run || null, p_q: f.q?.trim() || null, p_page: page,
+      p_state: f["state"] || "all", p_visibility: f["vis"] || null, p_priority: f["prio"] || null, p_blocker: f["blocker"] || null,
+      p_retry: f["retry"] || null, p_run: f["run"] || null, p_q: f["q"]?.trim() || null, p_page: page,
     } as never)) as Promise<any>,
   });
   const s = q.data?.summary;
@@ -49,7 +49,7 @@ function Center() {
         </div>
       )}
       <div className="mb-3 flex flex-wrap gap-2">
-        <select className="rounded border px-2 py-1" value={f.state} onChange={(e) => set("state", e.target.value)}>
+        <select className="rounded border px-2 py-1" value={f["state"]} onChange={(e) => set("state", e.target.value)}>
           <option value="actionable">Actionable (B, C, verified hidden)</option><option value="eligible_hidden">Verified + eligible + hidden</option>
           <option value="A">A — Verified</option><option value="B">B — Needs research</option><option value="C">C — Manual review</option>
           <option value="none">Not processed</option><option value="all">All</option>
@@ -59,7 +59,7 @@ function Center() {
         {sel("blocker", [["HOLD_PUBLICATION", "Hold publication"], ["EDITOR_REVIEW_REQUIRED", "Editor review required"]], "Any blocker")}
         {sel("retry", [["waiting", "Retry waiting"], ["ready", "Retry allowed"]], "Any retry")}
         {sel("run", (s?.runs ?? []).map((r: string) => [r, r]), "Any run")}
-        <input className="rounded border px-2 py-1" placeholder="Search name or master ID" value={f.q ?? ""} onChange={(e) => set("q", e.target.value)} />
+        <input className="rounded border px-2 py-1" placeholder="Search name or master ID" value={f["q"] ?? ""} onChange={(e) => set("q", e.target.value)} />
       </div>
       {q.isLoading ? <Loading /> : q.error ? <ErrorState error={q.error} /> : (
         <>
@@ -70,7 +70,7 @@ function Center() {
               </tr></thead>
               <tbody>
                 {q.data.rows.map((r: any) => (
-                  <>
+                  <Fragment key={r.id}>
                     <tr key={r.id} className="cursor-pointer border-b hover:bg-muted" onClick={() => setOpen(open === r.id ? null : r.id)}>
                       <td className="p-1 font-medium">{r.name}</td><td className="p-1">{r.master_id ?? "—"}</td><td className="p-1">{r.priority ?? "—"}</td>
                       <td className="p-1">{r.is_public ? "Public" : "Hidden"}</td><td className="p-1">{r.outcome ? STATE[r.outcome] : "Not processed"}</td>
@@ -79,7 +79,7 @@ function Center() {
                       <td className="p-1">{r.run_id ?? "—"}</td><td className="p-1">{r.outcome ? (r.publication_eligible ? "Yes" : "No") : "—"}</td><td className="p-1">{next(r)}</td>
                     </tr>
                     {open === r.id && <tr key={`${r.id}-d`}><td colSpan={13} className="bg-muted/40 p-3"><Detail id={r.id} /></td></tr>}
-                  </>
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -101,9 +101,9 @@ function Detail({ id }: { id: string }) {
     queryFn: async () => {
       const [h, al, ir, dom] = await Promise.all([
         must(supabase.from("company_verification_attempts" as never).select("*").eq("company_id", id).order("checked_at", { ascending: false })),
-        must(supabase.from("company_aliases").select("alias").eq("company_id", id)),
-        must(supabase.from("company_import_records" as never).select("publication_eligibility,needs_review,flags").eq("company_id", id)),
-        must(supabase.from("company_domains").select("domain,status").eq("company_id", id)),
+        must(supabase.from("company_aliases").select("alias_name").eq("company_id", id)),
+        must(supabase.from("company_import_records" as never).select("publication_eligibility,needs_review").eq("company_id", id)),
+        must(supabase.from("company_domains").select("normalized_domain,status").eq("company_id", id)),
       ]);
       return { h, al, ir, dom } as any;
     },
@@ -113,9 +113,9 @@ function Detail({ id }: { id: string }) {
   const { h, al, ir, dom } = q.data;
   return (
     <div className="space-y-2">
-      <p><strong>Aliases:</strong> {al.map((a: any) => a.alias).join(", ") || "none"}</p>
-      <p><strong>Import/review flags:</strong> {ir.map((r: any) => `${r.publication_eligibility ?? "—"}${r.needs_review ? " · needs review" : ""}${r.flags ? ` · ${JSON.stringify(r.flags)}` : ""}`).join("; ") || "none"}</p>
-      <p><strong>Web addresses:</strong> {dom.map((x: any) => `${x.domain} (${x.status})`).join(", ") || "none"}</p>
+      <p><strong>Aliases:</strong> {al.map((a: any) => a.alias_name).join(", ") || "none"}</p>
+      <p><strong>Import/review flags:</strong> {ir.map((r: any) => `${r.publication_eligibility ?? "—"}${r.needs_review ? " · needs review" : ""}`).join("; ") || "none"}</p>
+      <p><strong>Web addresses:</strong> {dom.map((x: any) => `${x.normalized_domain} (${x.status})`).join(", ") || "none"}</p>
       <p className="font-semibold">Verification history (read-only, newest first)</p>
       {h.length === 0 && <p>No attempts yet.</p>}
       {h.map((a: any) => (
