@@ -145,6 +145,9 @@ export function matchIdentity(names: string[], html: string, domain: string): { 
       if (t === n && (k !== "h1" || inDomain)) return { ok: true, signal: `${k} equals "${raw}"`, title: s.title };
       if (weak && k !== "h1" && label === compact && t.startsWith(`${n} `) && !GENERIC.has(n)) return { ok: true, signal: `${k} starts with "${raw}" on ${domain}`, title: s.title };
       if (!weak && inDomain && k !== "h1" && ` ${t} `.includes(` ${n} `)) return { ok: true, signal: `${k} contains "${raw}" on ${domain}`, title: s.title };
+      // Domain text need not contain the name (abbreviated/group/brand domains): structured site identity must then
+      // START with the full multi-token name. The URL still comes only from the master/verified source on the same domain.
+      if (!weak && !inDomain && n.includes(" ") && (k === "og:site_name" || k === "json-ld" || k === "application-name") && t.startsWith(`${n} `)) return { ok: true, signal: `${k} starts with "${raw}"`, title: s.title };
     }
   }
   return { ok: false, signal: "", title: s.title };
