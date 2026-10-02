@@ -155,7 +155,7 @@ const L = {
     home: "Início", news: "Notícias", companies: "Empresas", people: "Pessoas", rankings: "Rankings", markets: "Mercados",
     data: "Dados", partner: "Parceiros", search: "Buscar", authors: "Autores", about: "Sobre", "editorial-policy": "Política editorial",
     "sources-verification": "Fontes e verificação", "corrections-policy": "Política de correções", "partner-policy": "Política de conteúdo de parceiros",
-    contact: "Contato", newsletter: "Newsletter", privacy: "Privacidade", terms: "Termos",
+    contact: "Contato", newsletter: "Newsletter", privacy: "Privacidade", terms: "Termos", analysis: "Análise", resources: "Recursos",
     descriptor: "Notícias e inteligência de venda direta",
     publication: "MLM Globe é uma publicação digital independente que cobre a indústria global de venda direta e marketing multinível.",
     about_text: "MLM Globe é uma publicação digital independente que cobre a indústria global de venda direta e marketing multinível. Publica notícias verificadas, perfis de empresas e pessoas, informações de mercado, rankings e produtos de dados pensados para ajudar os leitores a entender a indústria com fontes e contexto mais claros.",

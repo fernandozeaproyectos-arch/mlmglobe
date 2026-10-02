@@ -84,7 +84,7 @@ function Home() {
         ["Resources", "Recursos", "Recursos", d.resources],
       ] as const).map(([en, es, pt, items]) => items.length > 0 && (
         <section key={en}>
-          <SectionTitle>{lang === "es" ? es : lang === "pt" ? pt : en}</SectionTitle>
+          <SectionTitle {...(en === "Analysis" || en === "Resources" ? { href: path(lang, en.toLowerCase() as "analysis" | "resources"), more: `${lang === "es" ? es : lang === "pt" ? pt : en} →` } : {})}>{lang === "es" ? es : lang === "pt" ? pt : en}</SectionTitle>
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">{items.map((a) => <div key={a.slug} className="h-full border-t-2 border-burgundy pt-4"><ArticleItem lang={lang} a={a} size="sm" withImage /></div>)}</div>
         </section>
       ))}
