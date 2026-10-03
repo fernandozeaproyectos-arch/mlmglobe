@@ -2,68 +2,25 @@
 // Hard limits: 1 attempt per hour, 24 per 24 h, one attempt per story ever, no retries.
 // Creates a DRAFT only; autoPublish then applies every existing safeguard unchanged.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { SYSTEM_PROMPT, buildPrompt, draftHtml, groundDraft, parseDraftJson } from "./grounding";
-import { LIMITS, SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
+import { draftHtml, groundDraft } from "./grounding";
+import { buildBrief } from "./brief";
+import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 type Db = SupabaseClient;
 const AUTHOR_SLUG = "mlm-globe-editorial";
 const HOURLY_MAX = 1;
 const DAILY_MAX = 24;
 
-class AiError extends Error { constructor(msg: string, public status: number) { super(msg); } }
-
-/** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
-export function isRealStory(headline: string, url: string | null) {
-  if (/^page changed:/i.test(headline.trim())) return false;
-  if (!url) return false;
-  try { const u = new URL(url); return u.pathname.replace(/\/+$/, "").length > 1; } catch { return false; }
-}
-
-async function streamDraft(prompt: string) {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new AiError("AI is not configured for this project.", 401);
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": key, Authorization: `Bearer ${key}`, "X-Lovable-AIG-SDK": "fetch" },
-    body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, instructions: SYSTEM_PROMPT, input: prompt }),
-  });
-  if (!r.ok || !r.body) {
-    const t = await r.text().catch(() => "");
-    let m = t.slice(0, 300); try { const j = JSON.parse(t); m = j.error?.message ?? j.message ?? m; } catch { /* keep */ }
-    throw new AiError(`AI request failed (${r.status}): ${m}`, r.status);
-  }
-  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
-  for (;;) {
-    const { done, value } = await reader.read(); if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i; while ((i = buf.indexOf("\n\n")) >= 0) {
-      const frame = buf.slice(0, i); buf = buf.slice(i + 2);
-      for (const line of frame.split("\n")) if (line.startsWith("data:")) {
-        const p = line.slice(5).trim(); if (!p || p === "[DONE]") continue;
-        let ev: { type?: string; delta?: string; message?: string };
-        try { ev = JSON.parse(p); } catch { continue; }
-        if (ev.type === "response.output_text.delta") out += ev.delta ?? "";
-        if (ev.type === "response.refusal.delta" || ev.type === "error") throw new AiError(ev.message ?? "The AI declined this request.", 200);
-      }
-    }
-  }
-  return parseDraftJson(out);
-}
-
 export async function autoDraftOnce(db: Db) {
   const since = (ms: number) => new Date(Date.now() - ms).toISOString();
   const count = async (ms: number) => (await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_ATTEMPT").gte("occurred_at", since(ms))).count ?? 0;
   if ((await count(55 * 60_000)) >= HOURLY_MAX) return { skipped: "hourly limit reached" };
   if ((await count(24 * 3600_000)) >= DAILY_MAX) return { skipped: "daily limit reached" };
-  // Credits/access pause: after a 401/402/403, wait 24 h before a single new attempt.
-  const { data: lastFail } = await db.from("editorial_events").select("occurred_at").eq("event_type", "AUTO_DRAFT_PAUSED").gte("occurred_at", since(24 * 3600_000)).limit(1);
-  if (lastFail?.length) return { skipped: "paused after AI credits/access error" };
-
   const { data: author } = await db.from("authors").select("id").eq("slug", AUTHOR_SLUG).eq("active", true).maybeSingle();
   if (!author) return { skipped: "MLM Globe Editorial author not active" };
 
   const { data: cands } = await db.from("watch_signals")
-    .select("id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,verified_by,verified_at,source_type_on_conversion,source_language)")
+    .select("id,company_id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,verified_by,verified_at,source_type_on_conversion,source_language)")
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
     // Newest real announcement first (priority only; dates are never changed), then relevance.
@@ -72,7 +29,7 @@ export async function autoDraftOnce(db: Db) {
   const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
-  for (const s of (cands ?? []) as unknown as { id: string; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
+  for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
     const w = s.watchlist_items;
     if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
@@ -90,10 +47,16 @@ export async function autoDraftOnce(db: Db) {
     const source = evidencePackage(records).text;
     if (source.length < 80) continue;
 
-    // Selected. Record the attempt BEFORE the AI call: counts toward limits and prevents any second attempt.
-    await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_ATTEMPT", signal_id: s.id, details: { headline: s.headline, source: w.label, relevance: s.relevance_score, ai_calls: 1, retries: 0 } } as never);
+    // Selected. Record the attempt first: counts toward limits and prevents any second attempt. Zero AI calls.
+    await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_ATTEMPT", signal_id: s.id, details: { headline: s.headline, source: w.label, relevance: s.relevance_score, ai_calls: 0, writer: "deterministic_brief" } } as never);
     try {
-      const g = groundDraft(await streamDraft(buildPrompt({ language: "en", publication: w.label, url: s.url ?? "", headline: s.headline, text: source, maxChars: LIMITS.PACKAGE_CHARS })), `${s.headline} ${source} ${w.label}`);
+      const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null } | undefined;
+      let subject: string | null = null;
+      if (s.company_id) { const { data: co } = await db.from("companies").select("legal_name,trade_name").eq("id", s.company_id).maybeSingle(); subject = (co as { trade_name: string | null; legal_name: string } | null)?.trade_name ?? (co as { legal_name: string } | null)?.legal_name ?? null; }
+      const brief = buildBrief({ headline: s.headline, label: w.label, subject, text: fullRec?.body_text ?? source, published: fullRec?.published_at ?? null });
+      // Not enough substantive facts: no draft is made; the lead stays in the inbox for an editor (never an AI fallback).
+      if (!brief) { await db.from("editorial_events").insert({ event_type: "AUTO_BRIEF_INSUFFICIENT", signal_id: s.id, details: { reason: "fewer than 2 substantive facts in the saved source", needs: "editor review" } } as never); return { skipped: "insufficient facts; left for editor review", signal: s.id }; }
+      const g = groundDraft(brief, `${s.headline} ${source} ${w.label}`);
       const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
       const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {
         p_signal: s.id, p_author: author.id, p_title: g.title.slice(0, 200), p_dek: g.dek.slice(0, 400) || null,
@@ -145,10 +108,8 @@ export async function autoDraftOnce(db: Db) {
       const auto = await autoPublish(db, articleId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
       return { drafted: s.id, articleId, auto };
     } catch (e) {
-      const status = e instanceof AiError ? e.status : 0;
       const msg = (e as Error).message.slice(0, 300);
-      await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_FAILED", signal_id: s.id, details: { error: msg, status } } as never);
-      if ([401, 402, 403].includes(status)) await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_PAUSED", details: { status, error: msg } } as never);
+      await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_FAILED", signal_id: s.id, details: { error: msg } } as never);
       return { failed: s.id, error: msg };
     }
   }

@@ -27,7 +27,7 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   const { data: p } = a.primary_source_id
     ? await db.from("sources").select("tier,verification_status,publication_name,source_type").eq("id", a.primary_source_id).maybeSingle()
     : { data: null };
-  const { data: sig } = await db.from("watch_signals").select("id").eq("article_id", articleId).maybeSingle();
+  const { data: sig } = await db.from("watch_signals").select("id,headline").eq("article_id", articleId).maybeSingle();
   const { data: ev } = sig ? await db.from("source_evidence").select("body_text,evidence_kind").eq("signal_id", sig.id) : { data: [] };
   const fastTrack = fastTrackEligible(p as never, ((ev ?? []) as { evidence_kind?: string; body_text: string | null }[]).some((r) => r.evidence_kind === "full_source" && (r.body_text ?? "").length >= 200));
   const evRows = (ev ?? []) as { body_text: string | null; evidence_kind?: string }[];
@@ -37,7 +37,8 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   const announcement = evRows.filter((r) => r.evidence_kind !== "related_document").map((r) => r.body_text ?? "").join("\n\n");
   const reasons: string[] = [];
   const { data: site } = await db.from("site_settings").select("wordmark_text").maybeSingle();
-  const selfNames = [(site as { wordmark_text?: string } | null)?.wordmark_text ?? ""].filter(Boolean);
+  // The publication's own name and the attached source's own name are attribution, not claims.
+  const selfNames = [(site as { wordmark_text?: string } | null)?.wordmark_text ?? "", p?.publication_name ?? ""].filter(Boolean);
 
   // 1. Company public response: search stored evidence and official company websites. Never invented.
   const { data: subs } = await db.from("article_companies").select("company_id,response_required,companies(legal_name,trade_name)").eq("article_id", articleId).eq("response_required", true);
@@ -68,7 +69,7 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   }
 
   // 2. Deterministic verification against stored evidence.
-  reasons.push(...autoVerificationProblems({ title: a.title, dek: a.dek, bodyHtml: a.body_html ?? "", evidence, primaryTier: p?.tier ?? null, primaryVerified: p?.verification_status === "verified", enhanced, selfNames, fastTrack }));
+  reasons.push(...autoVerificationProblems({ title: a.title, dek: a.dek, bodyHtml: a.body_html ?? "", evidence, primaryTier: p?.tier ?? null, primaryVerified: p?.verification_status === "verified", enhanced, selfNames, fastTrack, sourceHeadline: (sig as { headline?: string } | null)?.headline ?? null }));
   if (reasons.length) { await log("NEEDS_EDITORIAL_REVIEW", { reasons, state, fast_track: fastTrack }); return { outcome: "needs_editorial_review", reasons, state }; }
 
   // Fast track: every remaining sentence matches the saved official article, so the writer's "To verify" list is
