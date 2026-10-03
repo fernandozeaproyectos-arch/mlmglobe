@@ -51,3 +51,18 @@ describe("quarters and corporate earnings", () => {
     expect(avp({ ...base, title: "Herbalife distributors can earn more", bodyHtml: "<p>Herbalife distributors' earnings rose.</p>" })).toContain("sensitive_claim_requires_editor");
   });
 });
+
+describe("health word boundary", () => {
+  const ev2 = "Acme is a health and wellness company. The product heals disease. Healing results. ".repeat(4);
+  const b2 = { dek: null, evidence: ev2, primaryTier: "tier_b", primaryVerified: true, enhanced: false, fastTrack: true, title: "Acme update" };
+  const sens = (t: string) => avp({ ...b2, bodyHtml: `<p>${t}</p>` }).includes("sensitive_claim_requires_editor");
+  it("neutral health descriptions do not trigger", () => {
+    expect(sens("Acme is a health and wellness company.")).toBe(false);
+    expect(sens("Acme is in the health and wellness industry.")).toBe(false);
+  });
+  it("medical claims still trigger", () => {
+    expect(sens("The product heals disease.")).toBe(true);
+    expect(sens("Healing results.")).toBe(true);
+    expect(sens("It cures and treats people.")).toBe(true);
+  });
+});
