@@ -11,6 +11,13 @@ const AUTHOR_SLUG = "mlm-globe-editorial";
 const HOURLY_MAX = 1;
 const DAILY_MAX = 24;
 
+/** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
+export function isRealStory(headline: string, url: string | null) {
+  if (/^page changed:/i.test(headline.trim())) return false;
+  if (!url) return false;
+  try { const u = new URL(url); return u.pathname.replace(/\/+$/, "").length > 1; } catch { return false; }
+}
+
 export async function autoDraftOnce(db: Db) {
   const since = (ms: number) => new Date(Date.now() - ms).toISOString();
   const count = async (ms: number) => (await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_ATTEMPT").gte("occurred_at", since(ms))).count ?? 0;
