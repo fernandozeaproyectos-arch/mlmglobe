@@ -109,8 +109,11 @@ export async function autoDraftOnce(db: Db) {
         const full = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null } | undefined;
         const type = w.source_type_on_conversion ?? ({ company_newsroom: "newsroom", regulator: "regulator", media_outlet: "media" } as Record<string, string>)[w.kind] ?? "other";
         const inherit = w.verification_status === "verified" && !!w.verified_by && !!w.verified_at;
+        // Link the source to the story's single company so the database's verified-domain check can run (unchanged rule).
+        const { data: cos } = await db.from("article_companies").select("company_id").eq("article_id", articleId);
+        const companyId = (cos ?? []).length === 1 ? (cos as { company_id: string }[])[0].company_id : null;
         const { data: src, error: se } = await db.from("sources").insert({
-          url: s.url, normalized_hostname: host, publication_name: w.label, source_title: s.headline.slice(0, 300), source_type: type, tier: w.tier,
+          url: s.url, normalized_hostname: host, company_id: companyId, publication_name: w.label, source_title: s.headline.slice(0, 300), source_type: type, tier: w.tier,
           published_date: (full?.published_at ?? s.observed_at ?? "").slice(0, 10) || null, source_language: w.source_language ?? "en",
           // Inherits the News source's existing human verification (same reviewer and date); never a new or invented review.
           verification_status: inherit ? "verified" : "unverified", verified_by: inherit ? w.verified_by : null, verified_at: inherit ? w.verified_at : null,
