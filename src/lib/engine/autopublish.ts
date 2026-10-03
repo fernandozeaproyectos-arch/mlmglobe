@@ -17,7 +17,7 @@ export const FAST_TRACK_TYPES = new Set(["official_site", "newsroom", "regulator
 export const fastTrackEligible = (p: { tier: string | null; verification_status: string | null; source_type: string | null } | null, hasFullSource: boolean) =>
   !!p && p.verification_status === "verified" && ["tier_a", "tier_b"].includes(p.tier ?? "") && FAST_TRACK_TYPES.has(p.source_type ?? "") && hasFullSource;
 /** Claims that must never become MLMGlobe facts automatically. */
-const SENSITIVE_CLAIMS = /\b(income|earn\w*|commissions?|get rich|cures?|treats?|clinically|heal\w*|disease|guarantee\w*|best[- ]selling|number one|#1|lawsuit|court|fine[ds]?|penalt\w*|illegal)\b/i;
+const SENSITIVE_CLAIMS = /\b(income|earn\w*|commissions?|get rich|cures?|treats?|clinically|heal(?!th\b)\w*|disease|guarantee\w*|best[- ]selling|number one|#1|lawsuit|court|fine[ds]?|penalt\w*|illegal)\b/i;
 
 /** Company financial-reporting phrases ("earnings release", "Q3 earnings call", "earnings per share") are not participant
  *  income claims; only these exact phrases are removed before the sensitive check, every other "earn…" still needs an editor. */
