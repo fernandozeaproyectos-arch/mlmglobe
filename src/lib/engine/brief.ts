@@ -19,7 +19,7 @@ export function briefFacts(text: string, headline = "") {
   const seen = new Set<string>(); const out: string[] = [];
   const h = clean(headline).toLowerCase();
   for (const raw of text.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/)) {
-    const s = clean(raw);
+    const s = clean(raw).replace(/^[-•*]\s+/, "");
     if (s.length < 40 || s.length > MAX_FACT_CHARS || !/[.!?]$/.test(s)) continue;
     if (/https?:|www\.|["\u201c\u201d]/i.test(s) || (h && s.toLowerCase() === h)) continue;
     if (!isSubstantiveFact(s)) continue;
