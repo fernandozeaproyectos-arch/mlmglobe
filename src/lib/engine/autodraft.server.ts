@@ -122,6 +122,25 @@ export async function autoDraftOnce(db: Db) {
         const ps = se ? { error: se } : await db.rpc("set_article_primary_source" as never, { p_article_id: articleId, p_source_id: (src as { id: string }).id } as never);
         await db.from("editorial_events").insert({ event_type: ps.error ? "AUTO_SOURCE_ATTACH_FAILED" : "AUTO_SOURCE_ATTACHED", signal_id: s.id, article_id: articleId, details: ps.error ? { error: ps.error.message.slice(0, 300) } : { url: s.url, source: w.label, tier: w.tier, verified: inherit, verification: inherit ? "inherited_from_news_source" : "none" } } as never);
       }
+      // Image (before the publication check): reuse an already-approved image from this company's own published coverage
+      // when the story has exactly one company. Rights/sizes are re-checked by media_publication_problems; otherwise the
+      // existing topic/site fallback rules apply unchanged. Never downloads, generates or invents an image.
+      {
+        const { data: cos2 } = await db.from("article_companies").select("company_id").eq("article_id", articleId);
+        if ((cos2 ?? []).length === 1) {
+          const { data: prior } = await db.from("article_companies").select("articles!inner(featured_image_id,state,published_at)")
+            .eq("company_id", (cos2 as { company_id: string }[])[0]!.company_id).eq("articles.state", "published").not("articles.featured_image_id", "is", null).limit(20);
+          const ids = [...new Set(((prior ?? []) as unknown as { articles: { featured_image_id: string; published_at: string | null } }[])
+            .sort((a, b) => (b.articles.published_at ?? "").localeCompare(a.articles.published_at ?? "")).map((r) => r.articles.featured_image_id))];
+          for (const mid of ids) {
+            const { data: probs } = await db.rpc("media_publication_problems", { p_media: mid, p_lang: "en", p_alt_override: null } as never);
+            if ((probs as string[] | null)?.length) continue;
+            const { error: ie } = await db.from("articles").update({ featured_image_id: mid } as never).eq("id", articleId);
+            await db.from("editorial_events").insert({ event_type: ie ? "AUTO_IMAGE_FAILED" : "AUTO_IMAGE_REUSED", article_id: articleId, details: ie ? { error: ie.message.slice(0, 300) } : { media_id: mid, basis: "approved image from this company's published coverage" } } as never);
+            break;
+          }
+        }
+      }
       const { autoPublish } = await import("./autopublish.server");
       const auto = await autoPublish(db, articleId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
       return { drafted: s.id, articleId, auto };
