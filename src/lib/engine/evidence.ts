@@ -165,7 +165,7 @@ export type Readiness = {
 };
 const usable = (r: EvidenceRecord) => (r.extraction_status === "ok" || r.extraction_status === "partial") && !!r.body_text;
 /** Sentences carrying a figure, date, percentage, amount or quoted statement — a deterministic proxy for substantive facts. */
-export const isSubstantiveFact = (s: string) => s.length > 40 && /(\$\s?\d[\d,.]*|\d+(\.\d+)?\s?%|\b(19|20)\d{2}\b|\b\d{1,3}(,\d{3})+\b|\b\d+\s+(markets|countries|years|stores|employees|members)\b|[\u201c"][^\u201d"]{15,}[\u201d"])/i.test(s);
+export const isSubstantiveFact = (s: string) => s.length > 40 && /(\$\s?\d[\d,.]*|\d+(\.\d+)?\s?%|\b(19|20)\d{2}\b|\b\d{1,3}(,\d{3})+\b|[\u201c"][^\u201d"]{15,}[\u201d"])/.test(s);
 export const substantiveFacts = (text: string) => text.split(/(?<=[.!?])\s+|\n/).filter(isSubstantiveFact).length;
 
 /** Deterministic evidence-readiness classification before any manual AI generation. Never a word-count target. */
