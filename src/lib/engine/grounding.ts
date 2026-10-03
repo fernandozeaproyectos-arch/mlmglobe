@@ -70,7 +70,11 @@ export function entitySupported(name: string, source: string, idx = entityIndex(
 }
 
 /** Returns the list of claims in `text` that are not present in `source`. */
-export function unsupportedClaims(text: string, source: string, selfNames: string[] = []) {
+const ORD = ["first", "second", "third", "fourth"];
+/** Quarter shorthand (Q1–Q4) is one token: "Q3 2026" = "third quarter 2026" (deterministic, no fuzzy matching). */
+export const normalizeQuarters = (t: string) => t.replace(/\bQ([1-4])\b/g, (_m, d: string) => `${ORD[Number(d) - 1]} quarter`);
+export function unsupportedClaims(rawText: string, rawSource: string, selfNames: string[] = []) {
+  const text = normalizeQuarters(rawText), source = normalizeQuarters(rawSource);
   const self = new Set(selfNames.map(nameNorm).filter((n) => n.includes(" ")));
   const src = norm(source);
   const idx = entityIndex(source);

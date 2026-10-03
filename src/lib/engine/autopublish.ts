@@ -17,8 +17,12 @@ export const FAST_TRACK_TYPES = new Set(["official_site", "newsroom", "regulator
 export const fastTrackEligible = (p: { tier: string | null; verification_status: string | null; source_type: string | null } | null, hasFullSource: boolean) =>
   !!p && p.verification_status === "verified" && ["tier_a", "tier_b"].includes(p.tier ?? "") && FAST_TRACK_TYPES.has(p.source_type ?? "") && hasFullSource;
 /** Claims that must never become MLMGlobe facts automatically. */
-const SENSITIVE_CLAIMS = /\b(income|earn(ings|ed)?|commissions?|get rich|cures?|treats?|clinically|heal\w*|disease|guarantee\w*|best[- ]selling|number one|#1|lawsuit|court|fine[ds]?|penalt\w*|illegal)\b/i;
+const SENSITIVE_CLAIMS = /\b(income|earn\\w*|commissions?|get rich|cures?|treats?|clinically|heal\w*|disease|guarantee\w*|best[- ]selling|number one|#1|lawsuit|court|fine[ds]?|penalt\w*|illegal)\b/i;
 
+/** Company financial-reporting phrases ("earnings release", "Q3 earnings call", "earnings per share") are not participant
+ *  income claims; only these exact phrases are removed before the sensitive check, every other "earn…" still needs an editor. */
+const CORPORATE_EARNINGS = /\b(?:(?:quarterly|annual|(?:first|second|third|fourth)[- ]quarter|Q[1-4]|fiscal(?: year)?|20\d\d)\s+)*earnings\s+(?:release|call|report|results|date|webcast|conference call|per share)\b/gi;
+export const withoutCorporateEarnings = (t: string) => t.replace(CORPORATE_EARNINGS, " ");
 /** Returns the reasons the story cannot be verified automatically (empty = passes). */
 export function autoVerificationProblems(i: VerifyInput): string[] {
   const out: string[] = [];
@@ -26,7 +30,7 @@ export function autoVerificationProblems(i: VerifyInput): string[] {
   const body = stripHtml(html);
   const all = `${i.title}\n${stripHtml(i.dek ?? "")}\n${blockText(html)}`;
   if (/To verify before publication|Pendiente de verificar|A verificar antes da publicação/i.test(html)) out.push("open_verification_items");
-  if (i.fastTrack && SENSITIVE_CLAIMS.test(all)) out.push("sensitive_claim_requires_editor");
+  if (i.fastTrack && SENSITIVE_CLAIMS.test(withoutCorporateEarnings(all))) out.push("sensitive_claim_requires_editor");
   if (!i.primaryVerified) out.push("primary_source_unverified");
   if (i.enhanced && !["tier_a", "tier_b"].includes(i.primaryTier ?? "")) out.push("primary_not_tier_a_or_b");
   if (i.evidence.trim().length < 200) out.push("insufficient_stored_evidence");
