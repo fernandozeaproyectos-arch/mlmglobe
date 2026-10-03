@@ -33,3 +33,21 @@ describe("generic company names", () => {
     expect(relevance({ title: "Herbalife opens new market", text: "", url: "" } as never, ["Herbalife"]).explanation).toContain("Herbalife");
   });
 });
+
+import { normalizeQuarters as nq, unsupportedClaims as uc } from "./grounding";
+import { autoVerificationProblems as avp } from "./autopublish";
+describe("quarters and corporate earnings", () => {
+  it("Q1-Q4 are complete tokens", () => {
+    expect(nq("Q1 Q2 Q3 Q4")).toBe("first quarter second quarter third quarter fourth quarter");
+    expect(uc("Herbalife reports Q3 2026 results.", "Herbalife will release its third quarter 2026 financial results.")).toEqual([]);
+    expect(uc("Herbalife reports Q4 2026 results.", "Herbalife will release its third quarter 2026 financial results.").length).toBeGreaterThan(0);
+  });
+  const ev = "Herbalife will release its third quarter 2026 financial results and hold an earnings call. ".repeat(4);
+  const base = { dek: null, evidence: ev, primaryTier: "tier_b", primaryVerified: true, enhanced: false, fastTrack: true };
+  it("corporate earnings release is not a sensitive claim", () => {
+    expect(avp({ ...base, title: "Herbalife Schedules Q3 2026 Earnings Release", bodyHtml: "<p>Herbalife will release its third quarter 2026 financial results.</p>" })).not.toContain("sensitive_claim_requires_editor");
+  });
+  it("distributor earnings still need an editor", () => {
+    expect(avp({ ...base, title: "Herbalife distributors can earn more", bodyHtml: "<p>Herbalife distributors' earnings rose.</p>" })).toContain("sensitive_claim_requires_editor");
+  });
+});

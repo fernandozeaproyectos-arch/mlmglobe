@@ -70,7 +70,11 @@ export function entitySupported(name: string, source: string, idx = entityIndex(
 }
 
 /** Returns the list of claims in `text` that are not present in `source`. */
-export function unsupportedClaims(text: string, source: string, selfNames: string[] = []) {
+const ORD = ["first", "second", "third", "fourth"];
+/** Quarter shorthand (Q1–Q4) is one token: "Q3 2026" = "third quarter 2026" (deterministic, no fuzzy matching). */
+export const normalizeQuarters = (t: string) => t.replace(/\bQ([1-4])\b/g, (_m, d: string) => `${ORD[Number(d) - 1]} quarter`);
+export function unsupportedClaims(rawText: string, rawSource: string, selfNames: string[] = []) {
+  const text = normalizeQuarters(rawText), source = normalizeQuarters(rawSource);
   const self = new Set(selfNames.map(nameNorm).filter((n) => n.includes(" ")));
   const src = norm(source);
   const idx = entityIndex(source);
@@ -79,6 +83,8 @@ export function unsupportedClaims(text: string, source: string, selfNames: strin
   // Same amount, different scale: $154,700,000 in the source supports "154.7" (million) and 1,500,000,000 supports "1.5" (billion).
   for (const n of [...srcNums]) { const v = Number(n); if (Number.isFinite(v) && v >= 1e6 && Number.isInteger(v)) { srcNums.add(String(+(v / 1e6).toFixed(3))); if (v >= 1e9) srcNums.add(String(+(v / 1e9).toFixed(3))); } }
   const out: string[] = [];
+  // A quarter is a claim like a figure: "Q4" needs "fourth quarter" (or "Q4") in the source.
+  for (const m of rawText.matchAll(/\bQ([1-4])\b/g)) if (!src.includes(norm(`${ORD[Number(m[1]) - 1]} quarter`).trim())) out.push(`figure: ${m[0]}`);
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
   const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
