@@ -3,7 +3,7 @@ import { unsupportedClaims } from "./grounding";
 
 export const stripHtml = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
-export type VerifyInput = { title: string; dek: string | null; bodyHtml: string; evidence: string; primaryTier: string | null; primaryVerified: boolean; enhanced: boolean; selfNames?: string[]; fastTrack?: boolean };
+export type VerifyInput = { title: string; dek: string | null; bodyHtml: string; evidence: string; primaryTier: string | null; primaryVerified: boolean; enhanced: boolean; selfNames?: string[]; fastTrack?: boolean; sourceHeadline?: string | null };
 
 /** Plain text keeping headings, paragraphs and list items on separate lines. */
 export const blockText = (h: string) => stripHtml(h.replace(/<\/?(h[1-6]|p|li|ul|ol|div|br|blockquote)\b[^>]*>/gi, " \u0000 ")).split(/\s*\u0000\s*/).map((l) => l.replace(/^#{1,6}\s+/, "")).filter(Boolean).join("\n");
@@ -23,18 +23,25 @@ const SENSITIVE_CLAIMS = /\b(income|earn\w*|commissions?|get rich|cures?|treats?
  *  income claims; only these exact phrases are removed before the sensitive check, every other "earn…" still needs an editor. */
 const CORPORATE_EARNINGS = /\b(?:(?:quarterly|annual|(?:first|second|third|fourth)[- ]quarter|Q[1-4]|fiscal(?: year)?|20\d\d)\s+)*earnings\s+(?:release|call|report|results|date|webcast|conference call|per share)\b/gi;
 export const withoutCorporateEarnings = (t: string) => t.replace(CORPORATE_EARNINGS, " ");
+/** Legal/regulatory matters: on the fast track these always need an editor, whatever the wording. */
+const LEGAL_MATTER = /\b(settle\w*|ftc|federal trade commission|attorneys? general|consent decree|injunction|investigat\w*|complaint|subpoena|cease and desist)\b/i;
+const headNorm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 /** Returns the reasons the story cannot be verified automatically (empty = passes). */
 export function autoVerificationProblems(i: VerifyInput): string[] {
   const out: string[] = [];
   const html = i.fastTrack ? withoutVerifySection(i.bodyHtml) : i.bodyHtml;
   const body = stripHtml(html);
   const all = `${i.title}\n${stripHtml(i.dek ?? "")}\n${blockText(html)}`;
+  // Headline check: a title identical to the saved source headline is the source's own wording (no title-case name parsing).
+  const titleIsSource = !!i.sourceHeadline && headNorm(i.title) === headNorm(i.sourceHeadline);
+  const claimsText = titleIsSource ? `${stripHtml(i.dek ?? "")}\n${blockText(html)}` : all;
   if (/To verify before publication|Pendiente de verificar|A verificar antes da publicação/i.test(html)) out.push("open_verification_items");
   if (i.fastTrack && SENSITIVE_CLAIMS.test(withoutCorporateEarnings(all))) out.push("sensitive_claim_requires_editor");
+  if (i.fastTrack && LEGAL_MATTER.test(all)) out.push("legal_matter_requires_editor");
   if (!i.primaryVerified) out.push("primary_source_unverified");
   if (i.enhanced && !["tier_a", "tier_b"].includes(i.primaryTier ?? "")) out.push("primary_not_tier_a_or_b");
   if (i.evidence.trim().length < 200) out.push("insufficient_stored_evidence");
-  else for (const c of unsupportedClaims(all, i.evidence, i.selfNames)) out.push(`unsupported ${c}`);
+  else for (const c of unsupportedClaims(claimsText, i.evidence, i.selfNames)) out.push(`unsupported ${c}`);
   if (/\b(settle|settlement|order|judgment|complaint|lawsuit|consent decree)\b/i.test(all)
       && !/\b(proposed|alleg\w*|complaint|final|entered|approved|pending|filed)\b/i.test(all)) out.push("unclear_legal_status");
   if (/\b(deceptive|fraud\w*|violat\w*|illegal|misled|misleading|scheme)\b/i.test(body)
