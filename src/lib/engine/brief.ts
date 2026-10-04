@@ -11,8 +11,30 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const clean = (s: string) => s.replace(/\[\d+\]/g, " ").replace(/[\u2122\u00ae]/g, "").replace(/\s+/g, " ").trim();
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-/** Headline: the source's own headline with whitespace/trademark cleanup only (no rewriting). */
+/** Source headline with whitespace/trademark cleanup only (used for comparison, never as the MLMGlobe title). */
 export const briefHeadline = (h: string) => clean(h).replace(/\s*[|–-]\s*(press release|newsroom)$/i, "");
+
+const norm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+/** Fixed, neutral action phrases keyed on the verified action in the source headline (no adjectives, no synonyms-for-evasion). */
+const ACTIONS: [RegExp, string][] = [
+  [/\bto (announce|report|release)\b.*\bresults\b/i, "sets date for financial results"],
+  [/\b(reports?|reported|posts?)\b.*\b(results|sales|revenue)\b/i, "reports financial results"],
+  [/\b(appoints?|names?|named|promotes?|hires?)\b/i, "announces leadership appointment"],
+  [/\b(acquires?|acquisition)\b/i, "announces acquisition"],
+  [/\b(partners?|partnership)\b/i, "announces partnership"],
+  [/\blaunch(es|ed)?\b/i, "announces product launch"],
+  [/\b(expands?|opens?|enters?)\b/i, "announces expansion"],
+];
+/** Original deterministic headline: [verified company] + [fixed action phrase]. Null = editor review (never the source headline). */
+export function originalHeadline(sourceHeadline: string, subject: string | null) {
+  const h = briefHeadline(sourceHeadline);
+  const who = subject?.trim();
+  if (!who || !norm(h).includes(norm(who))) return null;
+  const a = ACTIONS.find(([re]) => re.test(h));
+  if (!a) return null;
+  const t = `${who} ${a[1]}`;
+  return norm(t) === norm(h) ? null : t;
+}
 
 /** Up to three short substantive fact sentences from the source (no quotes, no links, no headline repeats). */
 export function briefFacts(text: string, headline = "") {
@@ -38,8 +60,8 @@ function datePhrase(published: string | null | undefined, text: string) {
 }
 
 export function buildBrief(i: { headline: string; label: string; subject: string | null; text: string; published?: string | null }): Draft | null {
-  const title = briefHeadline(i.headline);
-  const facts = briefFacts(i.text, title);
+  const title = originalHeadline(i.headline, i.subject);
+  const facts = briefFacts(i.text, briefHeadline(i.headline));
   if (!title || facts.length < MIN_FACTS) return null;
   const who = i.subject?.trim() || i.label;
   const date = datePhrase(i.published, i.text);

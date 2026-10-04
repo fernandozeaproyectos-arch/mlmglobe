@@ -4,6 +4,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft } from "./grounding";
 import { buildBrief } from "./brief";
+import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
+
+const STRONG_INDUSTRY = INDUSTRY_KEYWORDS.filter((k) => !["distributor", "distribuidor", "pyramid", "pirámide"].includes(k));
+/** Strong relevance before any brief: a non-generic matched company named in the story, or a strong direct-selling term. */
+export function strongRelevance(text: string, companyNames: string[]) {
+  const hay = ` ${normTitle(text)} `;
+  const has = (n: string) => normTitle(n).length > 2 && hay.includes(` ${normTitle(n)} `);
+  return companyNames.some((n) => n && !isGenericName(n) && has(n)) || STRONG_INDUSTRY.some(has);
+}
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 type Db = SupabaseClient;
@@ -54,6 +63,14 @@ export async function autoDraftOnce(db: Db) {
     const source = evidencePackage(records).text;
     if (source.length < 80) continue;
 
+    // Relevance gate before any brief/draft: unrelated wire notices are dismissed via the existing irrelevant-lead workflow.
+    let coNames: string[] = [];
+    if (s.company_id) { const { data: co } = await db.from("companies").select("legal_name,trade_name").eq("id", s.company_id).maybeSingle(); const c = co as { legal_name: string; trade_name: string | null } | null; coNames = [c?.trade_name ?? "", c?.legal_name ?? ""].filter(Boolean); }
+    if (!strongRelevance(`${s.headline} ${source}`, coNames)) {
+      await db.from("watch_signals").update({ relevance_label: "low" } as never).eq("id", s.id);
+      await db.from("editorial_events").insert({ event_type: "AUTO_LEAD_IRRELEVANT", signal_id: s.id, details: { reason: "no matched company and no strong direct-selling term", ai_calls: 0 } } as never);
+      continue;
+    }
     // Selected. Record the attempt first: counts toward limits and prevents any second attempt. Zero AI calls.
     await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_ATTEMPT", signal_id: s.id, details: { headline: s.headline, source: w.label, relevance: s.relevance_score, ai_calls: 0, writer: "deterministic_brief" } } as never);
     try {
@@ -62,7 +79,7 @@ export async function autoDraftOnce(db: Db) {
       if (s.company_id) { const { data: co } = await db.from("companies").select("legal_name,trade_name").eq("id", s.company_id).maybeSingle(); subject = (co as { trade_name: string | null; legal_name: string } | null)?.trade_name ?? (co as { legal_name: string } | null)?.legal_name ?? null; }
       const brief = buildBrief({ headline: s.headline, label: w.label, subject, text: fullRec?.body_text ?? source, published: fullRec?.published_at ?? null });
       // Not enough substantive facts: no draft is made; the lead stays in the inbox for an editor (never an AI fallback).
-      if (!brief) { await db.from("editorial_events").insert({ event_type: "AUTO_BRIEF_INSUFFICIENT", signal_id: s.id, details: { reason: "fewer than 2 substantive facts in the saved source", needs: "editor review" } } as never); return { skipped: "insufficient facts; left for editor review", signal: s.id }; }
+      if (!brief) { await db.from("editorial_events").insert({ event_type: "AUTO_BRIEF_INSUFFICIENT", signal_id: s.id, details: { reason: "fewer than 2 substantive facts, or no safe original headline", needs: "editor review" } } as never); return { skipped: "insufficient facts; left for editor review", signal: s.id }; }
       const g = groundDraft(brief, `${s.headline} ${source} ${w.label}`);
       const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
       const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {
