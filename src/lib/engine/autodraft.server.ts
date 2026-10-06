@@ -3,7 +3,7 @@
 // Creates a DRAFT only; autoPublish then applies every existing safeguard unchanged.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft } from "./grounding";
-import { buildBrief } from "./brief";
+import { buildBrief, freshness, isDuplicateEvent } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 
 const STRONG_INDUSTRY = INDUSTRY_KEYWORDS.filter((k) => !["distributor", "distribuidor", "pyramid", "pirámide"].includes(k));
@@ -17,7 +17,7 @@ import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecor
 
 type Db = SupabaseClient;
 const AUTHOR_SLUG = "mlm-globe-editorial";
-const HOURLY_MAX = 1;
+export const HOURLY_MAX = 2; // max eligible articles per hourly run (a maximum, not a quota)
 const DAILY_MAX = 24;
 
 /** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
@@ -41,7 +41,7 @@ export async function autoDraftOnce(db: Db) {
     .is("article_id", null).is("draft_generated_at", null)
     // Newest real announcement first (priority only; dates are never changed), then relevance.
     .order("observed_at", { ascending: false, nullsFirst: false }).order("relevance_score", { ascending: false }).limit(50);
-  const { data: tried } = await db.from("editorial_events").select("signal_id").eq("event_type", "AUTO_DRAFT_ATTEMPT").not("signal_id", "is", null);
+  const { data: tried } = await db.from("editorial_events").select("signal_id").in("event_type", ["AUTO_DRAFT_ATTEMPT", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE"]).not("signal_id", "is", null);
   const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
@@ -60,6 +60,18 @@ export async function autoDraftOnce(db: Db) {
     const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
     if (!records.some((r) => r.evidence_kind === "discovery_excerpt") && excerpt) records.push({ evidence_kind: "discovery_excerpt", authority: "discovery_only", url: s.url ?? "", canonical_url: s.url ?? "", title: s.headline, extraction_status: "ok", body_text: excerpt, content_format: "feed" } as EvidenceRecord);
     if (!evidenceReadiness(records, false).generateAllowed) continue;
+    // Freshness gate (source publication date only, never ingestion date). Stale/unknown leads stay for editors.
+    const pub = (records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null } | undefined)?.published_at ?? null;
+    const fresh = freshness(pub);
+    if (fresh === "stale" || fresh === "unknown") {
+      await db.from("editorial_events").insert({ event_type: fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", signal_id: s.id, details: { published_at: pub, needs: "editor review", ai_calls: 0 } } as never);
+      continue;
+    }
+    // Duplicate A: the exact source URL already produced an article.
+    if (s.url) {
+      const { count: dupUrl } = await db.from("watch_signals").select("id", { count: "exact", head: true }).eq("url", s.url).not("article_id", "is", null);
+      if (dupUrl) { await db.from("editorial_events").insert({ event_type: "AUTO_LEAD_DUPLICATE", signal_id: s.id, details: { reason: "source URL already used" } } as never); continue; }
+    }
     const source = evidencePackage(records).text;
     if (source.length < 80) continue;
 
@@ -80,6 +92,15 @@ export async function autoDraftOnce(db: Db) {
       const brief = buildBrief({ headline: s.headline, label: w.label, subject, text: fullRec?.body_text ?? source, published: fullRec?.published_at ?? null });
       // Not enough substantive facts: no draft is made; the lead stays in the inbox for an editor (never an AI fallback).
       if (!brief) { await db.from("editorial_events").insert({ event_type: "AUTO_BRIEF_INSUFFICIENT", signal_id: s.id, details: { reason: "fewer than 2 substantive facts, or no safe original headline", needs: "editor review" } } as never); return { skipped: "insufficient facts; left for editor review", signal: s.id }; }
+      // Duplicate B/C: same company + same event already produced an article in the last 14 days.
+      if (s.company_id) {
+        const { data: prior } = await db.from("article_companies").select("articles!inner(title,body_html,created_at)").eq("company_id", s.company_id).gte("articles.created_at", since(14 * 86400_000)).limit(50);
+        const rows = ((prior ?? []) as unknown as { articles: { title: string; body_html: string | null } }[]).map((r) => ({ title: r.articles.title, body: (r.articles.body_html ?? "").replace(/<[^>]+>/g, " ") }));
+        if (isDuplicateEvent(brief.title, brief.body_paragraphs.slice(2, -1), rows)) {
+          await db.from("editorial_events").insert({ event_type: "AUTO_LEAD_DUPLICATE", signal_id: s.id, details: { reason: "same company and same event already covered" } } as never);
+          return { skipped: "duplicate event", signal: s.id };
+        }
+      }
       const g = groundDraft(brief, `${s.headline} ${source} ${w.label}`);
       const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
       const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {

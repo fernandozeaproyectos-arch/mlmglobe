@@ -4,7 +4,7 @@ import type { Draft } from "./grounding";
 import { isSubstantiveFact } from "./evidence";
 
 export const MIN_FACTS = 2;
-const MAX_FACTS = 3;
+const MAX_FACTS = 4;
 const MAX_FACT_CHARS = 220;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -18,12 +18,19 @@ const norm = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").
 /** Fixed, neutral action phrases keyed on the verified action in the source headline (no adjectives, no synonyms-for-evasion). */
 const ACTIONS: [RegExp, string][] = [
   [/\bto (announce|report|release)\b.*\bresults\b/i, "sets date for financial results"],
-  [/\b(reports?|reported|posts?)\b.*\b(results|sales|revenue)\b/i, "reports financial results"],
+  [/\b(raises?|raised|increases?|lifts?)\b.*\b(guidance|outlook)\b/i, "raises guidance"],
+  [/\b(lowers?|lowered|cuts?|reduces?)\b.*\b(guidance|outlook)\b/i, "lowers guidance"],
+  [/\b(reports?|reported|posts?)\b.*\brevenue\b/i, "reports revenue"],
+  [/\b(reports?|reported|posts?)\b.*\bsales\b/i, "reports sales"],
+  [/\b(reports?|reported|posts?)\b.*\bresults\b/i, "reports financial results"],
+  [/\b(steps? down|retires?|resigns?|departs?|departure|succeeds?|successor)\b/i, "announces leadership change"],
   [/\b(appoints?|names?|named|promotes?|hires?)\b/i, "announces leadership appointment"],
   [/\b(acquires?|acquisition)\b/i, "announces acquisition"],
   [/\b(partners?|partnership)\b/i, "announces partnership"],
   [/\blaunch(es|ed)?\b/i, "announces product launch"],
-  [/\b(expands?|opens?|enters?)\b/i, "announces expansion"],
+  [/\b(enters?|entry)\b/i, "announces market entry"],
+  [/\bopens?\b/i, "announces opening"],
+  [/\bexpands?|expansion\b/i, "announces expansion"],
 ];
 /** Original deterministic headline: [verified company] + [fixed action phrase]. Null = editor review (never the source headline). */
 export function originalHeadline(sourceHeadline: string, subject: string | null) {
@@ -36,9 +43,16 @@ export function originalHeadline(sourceHeadline: string, subject: string | null)
   return norm(t) === norm(h) ? null : t;
 }
 
-/** Up to three short substantive fact sentences from the source (no quotes, no links, no headline repeats). */
+const BOILER = /\b(replay|webcast|conference call|dial[- ]in|forward[- ]looking|safe harbor|is a (leading|global)|about [A-Z]|for more information|visit|follow us|all rights reserved|cookie|privacy|subscribe|press contact|media contact|investor contact)\b/i;
+const VALUE = /(\$|€|£|%|\b\d[\d,.]*\s*(million|billion|percent)\b|\b(revenue|sales|net income|guidance|appointed|named|launch|acquir|partner|expan|enter|market|opened|regulat|approved|increase|decrease|grew|declin)\w*)/gi;
+/** Fact value score: concrete figures and business developments rank above boilerplate. Exported for tests. */
+export function factScore(s: string) {
+  if (BOILER.test(s)) return -1;
+  return (s.match(VALUE) ?? []).length + (/\d/.test(s) ? 1 : 0);
+}
+/** 2–4 short substantive fact sentences from the source, best value first-picked, kept in source order. */
 export function briefFacts(text: string, headline = "") {
-  const seen = new Set<string>(); const out: string[] = [];
+  const seen = new Set<string>(); const cand: { s: string; i: number; v: number }[] = [];
   const h = clean(headline).toLowerCase();
   for (const raw of text.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/)) {
     const s = clean(raw).replace(/^[-•*]\s+/, "");
@@ -46,9 +60,26 @@ export function briefFacts(text: string, headline = "") {
     if (/https?:|www\.|["\u201c\u201d]/i.test(s) || (h && s.toLowerCase() === h)) continue;
     if (!isSubstantiveFact(s)) continue;
     const k = s.toLowerCase(); if (seen.has(k)) continue; seen.add(k);
-    out.push(s); if (out.length >= MAX_FACTS) break;
+    cand.push({ s, i: cand.length, v: factScore(s) });
   }
-  return out;
+  const good = cand.filter((c) => c.v >= 0);
+  const pool = good.length >= MIN_FACTS ? good : cand;
+  return [...pool].sort((a, b) => b.v - a.v || a.i - b.i).slice(0, MAX_FACTS).sort((a, b) => a.i - b.i).map((c) => c.s);
+}
+
+const DAY = 86400_000;
+/** Freshness from the SOURCE publication date only: fresh ≤7d, recent 8–14d, stale >14d, unknown = no auto. */
+export function freshness(published: string | null | undefined, now = Date.now()): "fresh" | "recent" | "stale" | "unknown" {
+  const t = published ? Date.parse(published) : NaN;
+  if (Number.isNaN(t) || t > now + DAY) return "unknown";
+  const d = (now - t) / DAY;
+  return d <= 7 ? "fresh" : d <= 14 ? "recent" : "stale";
+}
+
+/** Same company + same event: an identical template title within 14 days that also shares a fact sentence. */
+export function isDuplicateEvent(title: string, facts: string[], prior: { title: string; body: string }[]) {
+  const n = norm(title);
+  return prior.some((p) => norm(p.title) === n && facts.some((f) => norm(p.body).includes(norm(f))));
 }
 
 /** Date phrase only when the day and year both appear in the source text. */
