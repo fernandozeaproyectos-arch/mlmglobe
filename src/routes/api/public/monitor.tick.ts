@@ -31,7 +31,9 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
           else {
             try {
               const { autoDraftOnce } = await import("@/lib/engine/autodraft.server");
-              autoDraft = await autoDraftOnce(supabaseAdmin as never);
+              const runs: unknown[] = [];
+              for (let i = 0; i < 2; i++) { const r = await autoDraftOnce(supabaseAdmin as never); runs.push(r); if ((r as { skipped?: string }).skipped && !(r as { signal?: string }).signal) break; }
+              autoDraft = runs;
             } catch (e) {
               autoDraft = { error: (e as Error).message.slice(0, 200) };
             } finally {
