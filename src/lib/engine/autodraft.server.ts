@@ -1,24 +1,27 @@
-// Automatic routine drafting (service role, called after the scheduled monitoring tick).
-// Hard limits: 1 attempt per hour, 24 per 24 h, one attempt per story ever, no retries.
-// Creates a DRAFT only; autoPublish then applies every existing safeguard unchanged.
+// Automatic News (service role, called after each scheduled monitoring tick, every 30 minutes).
+// Deterministic gates run BEFORE any AI call (source, relevance, freshness, duplicates, sufficiency, size).
+// Then one AI call writes the fact sheet + English article and one call each writes ES and PT from the same facts.
+// Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { draftHtml, groundDraft } from "./grounding";
-import { buildBrief, freshness, isDuplicateEvent } from "./brief";
+import { draftHtml, groundDraft, type Draft } from "./grounding";
+import { briefFacts, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
+import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 const STRONG_INDUSTRY = INDUSTRY_KEYWORDS.filter((k) => !["distributor", "distribuidor", "pyramid", "pirámide"].includes(k));
-/** Strong relevance before any brief: a non-generic matched company named in the story, or a strong direct-selling term. */
+/** Strong relevance before any AI: a non-generic matched company named in the story, or a strong direct-selling term. */
 export function strongRelevance(text: string, companyNames: string[]) {
   const hay = ` ${normTitle(text)} `;
   const has = (n: string) => normTitle(n).length > 2 && hay.includes(` ${normTitle(n)} `);
   return companyNames.some((n) => n && !isGenericName(n) && has(n)) || STRONG_INDUSTRY.some(has);
 }
-import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 type Db = SupabaseClient;
 const AUTHOR_SLUG = "mlm-globe-editorial";
-export const HOURLY_MAX = 2; // max eligible articles per hourly run (a maximum, not a quota)
-const DAILY_MAX = 24;
+export const RUN_MAX = 2; // stories per 30-minute run (a maximum, not a quota)
+export const DAILY_MAX = 12; // canonical stories per 24 h; EN+ES+PT count once
+export const COVERS = { corporate: "a1b2c3d4-0000-4000-8000-000000000001", industry: "a1b2c3d4-0000-4000-8000-000000000002" } as const;
+const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"];
 
 /** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
 export function isRealStory(headline: string, url: string | null) {
@@ -27,21 +30,24 @@ export function isRealStory(headline: string, url: string | null) {
   try { const u = new URL(url); return u.pathname.replace(/\/+$/, "").length > 1; } catch { return false; }
 }
 
+const slugOf = (t: string) => `${t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
+
 export async function autoDraftOnce(db: Db) {
   const since = (ms: number) => new Date(Date.now() - ms).toISOString();
   const count = async (ms: number) => (await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_ATTEMPT").gte("occurred_at", since(ms))).count ?? 0;
-  if ((await count(55 * 60_000)) >= HOURLY_MAX) return { skipped: "hourly limit reached" };
+  if ((await count(25 * 60_000)) >= RUN_MAX) return { skipped: "run limit reached" };
   if ((await count(24 * 3600_000)) >= DAILY_MAX) return { skipped: "daily limit reached" };
   const { data: author } = await db.from("authors").select("id").eq("slug", AUTHOR_SLUG).eq("active", true).maybeSingle();
   if (!author) return { skipped: "MLM Globe Editorial author not active" };
+  const log = (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) =>
+    db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details } as never);
 
   const { data: cands } = await db.from("watch_signals")
     .select("id,company_id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,verified_by,verified_at,source_type_on_conversion,source_language)")
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
-    // Newest real announcement first (priority only; dates are never changed), then relevance.
     .order("observed_at", { ascending: false, nullsFirst: false }).order("relevance_score", { ascending: false }).limit(50);
-  const { data: tried } = await db.from("editorial_events").select("signal_id").in("event_type", ["AUTO_DRAFT_ATTEMPT", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE"]).not("signal_id", "is", null);
+  const { data: tried } = await db.from("editorial_events").select("signal_id").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
   const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
@@ -49,8 +55,29 @@ export async function autoDraftOnce(db: Db) {
     const w = s.watchlist_items;
     if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
-    if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal: left for editors (full documents not fetched in this phase)
-    // Top-two-tier sources: save the full original article first (existing safe retrieval). Failure only means no fast track.
+    if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal sources: editors only
+    // Relevance gate first (no network, no AI).
+    let coNames: string[] = [];
+    if (s.company_id) { const { data: co } = await db.from("companies").select("legal_name,trade_name").eq("id", s.company_id).maybeSingle(); const c = co as { legal_name: string; trade_name: string | null } | null; coNames = [c?.trade_name ?? "", c?.legal_name ?? ""].filter(Boolean); }
+    if (!strongRelevance(`${s.headline} ${s.source_excerpt ?? s.summary ?? ""}`, coNames)) {
+      await db.from("watch_signals").update({ relevance_label: "low" } as never).eq("id", s.id);
+      await log("AUTO_LEAD_IRRELEVANT", s.id, { reason: "no matched company and no strong direct-selling term", ai_calls: 0 });
+      continue;
+    }
+    // Duplicate A: exact source URL already produced an article.
+    if (s.url) {
+      const { count: dupUrl } = await db.from("watch_signals").select("id", { count: "exact", head: true }).eq("url", s.url).not("article_id", "is", null);
+      if (dupUrl) { await log("AUTO_LEAD_DUPLICATE", s.id, { reason: "source URL already used" }); continue; }
+    }
+    // Duplicate B/C: same company + same event type + same period/year (any URL/source) in the last 30 days.
+    if (s.company_id) {
+      const { data: prior } = await db.from("watch_signals").select("headline").eq("company_id", s.company_id).not("article_id", "is", null).gte("observed_at", since(30 * 86400_000)).limit(100);
+      const key = eventKey(s.company_id, s.headline);
+      if (eventType(s.headline) !== "other" && ((prior ?? []) as { headline: string }[]).some((p) => eventKey(s.company_id!, p.headline) === key)) {
+        await log("AUTO_LEAD_DUPLICATE", s.id, { reason: "same company, event type and period already covered", key }); continue;
+      }
+    }
+    // Full source (tier A/B) then readiness.
     if (["tier_a", "tier_b"].includes(w.tier)) {
       const { retrieveEvidence } = await import("./evidence.server");
       await retrieveEvidence(db as never, s.id).catch(() => null);
@@ -60,103 +87,105 @@ export async function autoDraftOnce(db: Db) {
     const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
     if (!records.some((r) => r.evidence_kind === "discovery_excerpt") && excerpt) records.push({ evidence_kind: "discovery_excerpt", authority: "discovery_only", url: s.url ?? "", canonical_url: s.url ?? "", title: s.headline, extraction_status: "ok", body_text: excerpt, content_format: "feed" } as EvidenceRecord);
     if (!evidenceReadiness(records, false).generateAllowed) continue;
-    // Freshness gate (source publication date only, never ingestion date). Stale/unknown leads stay for editors.
-    const pub = (records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null } | undefined)?.published_at ?? null;
-    const fresh = freshness(pub);
-    if (fresh === "stale" || fresh === "unknown") {
-      await db.from("editorial_events").insert({ event_type: fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", signal_id: s.id, details: { published_at: pub, needs: "editor review", ai_calls: 0 } } as never);
-      continue;
-    }
-    // Duplicate A: the exact source URL already produced an article.
-    if (s.url) {
-      const { count: dupUrl } = await db.from("watch_signals").select("id", { count: "exact", head: true }).eq("url", s.url).not("article_id", "is", null);
-      if (dupUrl) { await db.from("editorial_events").insert({ event_type: "AUTO_LEAD_DUPLICATE", signal_id: s.id, details: { reason: "source URL already used" } } as never); continue; }
-    }
     const source = evidencePackage(records).text;
-    if (source.length < 80) continue;
+    // Freshness (source publication date only): 30 days for periodic financial information, 7 days otherwise.
+    const type = eventType(s.headline);
+    const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null } | undefined;
+    const pub = fullRec?.published_at ?? null;
+    const fresh = freshness(pub, Date.now(), freshnessDays(type));
+    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { published_at: pub, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
+    // Sufficiency and input size (no AI on weak or oversized sources).
+    const text = (fullRec?.body_text ?? source).trim();
+    if (briefFacts(text, s.headline).length < 2) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { reason: "fewer than 2 substantive facts", needs: "editor review", ai_calls: 0 }); continue; }
+    const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
+    if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 
-    // Relevance gate before any brief/draft: unrelated wire notices are dismissed via the existing irrelevant-lead workflow.
-    let coNames: string[] = [];
-    if (s.company_id) { const { data: co } = await db.from("companies").select("legal_name,trade_name").eq("id", s.company_id).maybeSingle(); const c = co as { legal_name: string; trade_name: string | null } | null; coNames = [c?.trade_name ?? "", c?.legal_name ?? ""].filter(Boolean); }
-    if (!strongRelevance(`${s.headline} ${source}`, coNames)) {
-      await db.from("watch_signals").update({ relevance_label: "low" } as never).eq("id", s.id);
-      await db.from("editorial_events").insert({ event_type: "AUTO_LEAD_IRRELEVANT", signal_id: s.id, details: { reason: "no matched company and no strong direct-selling term", ai_calls: 0 } } as never);
-      continue;
-    }
-    // Selected. Record the attempt first: counts toward limits and prevents any second attempt. Zero AI calls.
-    await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_ATTEMPT", signal_id: s.id, details: { headline: s.headline, source: w.label, relevance: s.relevance_score, ai_calls: 0, writer: "deterministic_brief" } } as never);
+    // Selected: record the attempt first (counts toward limits; never attempted twice).
+    await log("AUTO_DRAFT_ATTEMPT", s.id, { headline: s.headline, source: w.label, type, writer: WRITER_MODEL });
+    const calls: Record<string, unknown>[] = [];
     try {
-      const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null } | undefined;
-      let subject: string | null = null;
-      if (s.company_id) { const { data: co } = await db.from("companies").select("legal_name,trade_name").eq("id", s.company_id).maybeSingle(); subject = (co as { trade_name: string | null; legal_name: string } | null)?.trade_name ?? (co as { legal_name: string } | null)?.legal_name ?? null; }
-      const brief = buildBrief({ headline: s.headline, label: w.label, subject, text: fullRec?.body_text ?? source, published: fullRec?.published_at ?? null });
-      // Not enough substantive facts: no draft is made; the lead stays in the inbox for an editor (never an AI fallback).
-      if (!brief) { await db.from("editorial_events").insert({ event_type: "AUTO_BRIEF_INSUFFICIENT", signal_id: s.id, details: { reason: "fewer than 2 substantive facts, or no safe original headline", needs: "editor review" } } as never); return { skipped: "insufficient facts; left for editor review", signal: s.id }; }
-      // Duplicate B/C: same company + same event already produced an article in the last 14 days.
-      if (s.company_id) {
-        const { data: prior } = await db.from("article_companies").select("articles!inner(title,body_html,created_at)").eq("company_id", s.company_id).gte("articles.created_at", since(14 * 86400_000)).limit(50);
-        const rows = ((prior ?? []) as unknown as { articles: { title: string; body_html: string | null } }[]).map((r) => ({ title: r.articles.title, body: (r.articles.body_html ?? "").replace(/<[^>]+>/g, " ") }));
-        if (isDuplicateEvent(brief.title, brief.body_paragraphs.slice(2, -1), rows)) {
-          await db.from("editorial_events").insert({ event_type: "AUTO_LEAD_DUPLICATE", signal_id: s.id, details: { reason: "same company and same event already covered" } } as never);
-          return { skipped: "duplicate event", signal: s.id };
-        }
-      }
-      const g = groundDraft(brief, `${s.headline} ${source} ${w.label}`);
-      const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
+      const en = await writeEnglish({ publication: w.label, url: s.url ?? "", headline: s.headline, published: pub, text });
+      calls.push({ lang: "en", model: WRITER_MODEL, ...en.usage, retries: en.retries });
+      const g = groundDraft(en.draft, `${s.headline} ${text} ${w.label}`);
       const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {
         p_signal: s.id, p_author: author.id, p_title: g.title.slice(0, 200), p_dek: g.dek.slice(0, 400) || null,
-        p_body: draftHtml(g, "en"), p_slug: slug, p_seo_title: g.seo_title, p_seo_description: g.seo_description,
+        p_body: draftHtml(g, "en"), p_slug: slugOf(g.title), p_seo_title: g.seo_title, p_seo_description: g.seo_description,
       } as never);
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
-      const articleId = id as unknown as string;
-      await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_CREATED", signal_id: s.id, article_id: articleId, details: { removed_paragraphs: g.removed, to_verify: g.open_questions.length } } as never);
-      // Provenance: the exact originating article becomes the main source. Verified only because its MLMGlobe
-      // News source is already verified (checked above); never upgraded otherwise.
+      const enId = id as unknown as string;
+      const cover = usesIndustryCover(type) ? COVERS.industry : COVERS.corporate;
+      await db.from("articles").update({ featured_image_id: cover } as never).eq("id", enId);
+      await log("AUTO_DRAFT_CREATED", s.id, { removed_paragraphs: g.removed, to_verify: g.open_questions.length, cover }, enId);
+
+      // Provenance: the exact originating article becomes the primary source (verification inherited only from a verified News source).
+      let sourceId: string | null = null;
+      const { data: cos } = await db.from("article_companies").select("company_id").eq("article_id", enId);
+      const companyId = (cos ?? []).length === 1 ? ((cos as { company_id: string }[])[0]?.company_id ?? null) : null;
       if (s.url) {
         let host = ""; try { host = new URL(s.url).hostname.replace(/^www\./, "").toLowerCase(); } catch { /* invalid */ }
-        const full = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null } | undefined;
-        const type = w.source_type_on_conversion ?? ({ company_newsroom: "newsroom", regulator: "regulator", media_outlet: "media" } as Record<string, string>)[w.kind] ?? "other";
+        const stype = w.source_type_on_conversion ?? ({ company_newsroom: "newsroom", regulator: "regulator", media_outlet: "media" } as Record<string, string>)[w.kind] ?? "other";
         const inherit = w.verification_status === "verified" && !!w.verified_by && !!w.verified_at;
-        // Link the source to the story's single company so the database's verified-domain check can run (unchanged rule).
-        const { data: cos } = await db.from("article_companies").select("company_id").eq("article_id", articleId);
-        const companyId = (cos ?? []).length === 1 ? ((cos as { company_id: string }[])[0]?.company_id ?? null) : null;
         const { data: src, error: se } = await db.from("sources").insert({
-          url: s.url, normalized_hostname: host, company_id: companyId, publication_name: w.label, source_title: s.headline.slice(0, 300), source_type: type, tier: w.tier,
-          published_date: (full?.published_at ?? s.observed_at ?? "").slice(0, 10) || null, source_language: w.source_language ?? "en",
-          // Inherits the News source's existing human verification (same reviewer and date); never a new or invented review.
+          url: s.url, normalized_hostname: host, company_id: companyId, publication_name: w.label, source_title: s.headline.slice(0, 300), source_type: stype, tier: w.tier,
+          published_date: (pub ?? s.observed_at ?? "").slice(0, 10) || null, source_language: w.source_language ?? "en",
           verification_status: inherit ? "verified" : "unverified", verified_by: inherit ? w.verified_by : null, verified_at: inherit ? w.verified_at : null,
           internal_notes: `AUTOMATED provenance from MLMGlobe News source "${w.label}" (signal ${s.id}). ${inherit ? "Verification inherited from that News source's existing editor verification; this article URL was not separately reviewed by a human." : "Not verified."}`,
         } as never).select("id").single();
-        const ps = se ? { error: se } : await db.rpc("set_article_primary_source" as never, { p_article_id: articleId, p_source_id: (src as { id: string }).id } as never);
-        await db.from("editorial_events").insert({ event_type: ps.error ? "AUTO_SOURCE_ATTACH_FAILED" : "AUTO_SOURCE_ATTACHED", signal_id: s.id, article_id: articleId, details: ps.error ? { error: ps.error.message.slice(0, 300) } : { url: s.url, source: w.label, tier: w.tier, verified: inherit, verification: inherit ? "inherited_from_news_source" : "none" } } as never);
+        sourceId = (src as { id: string } | null)?.id ?? null;
+        const ps = se ? { error: se } : await db.rpc("set_article_primary_source" as never, { p_article_id: enId, p_source_id: sourceId } as never);
+        await log(ps.error ? "AUTO_SOURCE_ATTACH_FAILED" : "AUTO_SOURCE_ATTACHED", s.id, ps.error ? { error: ps.error.message.slice(0, 300) } : { url: s.url, tier: w.tier, verified: inherit }, enId);
       }
-      // Image (before the publication check): reuse an already-approved image from this company's own published coverage
-      // when the story has exactly one company. Rights/sizes are re-checked by media_publication_problems; otherwise the
-      // existing topic/site fallback rules apply unchanged. Never downloads, generates or invents an image.
-      {
-        const { data: cos2 } = await db.from("article_companies").select("company_id").eq("article_id", articleId);
-        if ((cos2 ?? []).length === 1) {
-          const { data: prior } = await db.from("article_companies").select("articles!inner(featured_image_id,state,published_at)")
-            .eq("company_id", (cos2 as { company_id: string }[])[0]!.company_id).eq("articles.state", "published").not("articles.featured_image_id", "is", null).limit(20);
-          const ids = [...new Set(((prior ?? []) as unknown as { articles: { featured_image_id: string; published_at: string | null } }[])
-            .sort((a, b) => (b.articles.published_at ?? "").localeCompare(a.articles.published_at ?? "")).map((r) => r.articles.featured_image_id))];
-          for (const mid of ids) {
-            const { data: probs } = await db.rpc("media_publication_problems", { p_media: mid, p_lang: "en", p_alt_override: null } as never);
-            if ((probs as string[] | null)?.length) continue;
-            const { error: ie } = await db.from("articles").update({ featured_image_id: mid } as never).eq("id", articleId);
-            await db.from("editorial_events").insert({ event_type: ie ? "AUTO_IMAGE_FAILED" : "AUTO_IMAGE_REUSED", article_id: articleId, details: ie ? { error: ie.message.slice(0, 300) } : { media_id: mid, basis: "approved image from this company's published coverage" } } as never);
-            break;
-          }
-        }
+
+      // ES and PT from the same fact sheet + English article. A failed language stays pending; EN is not blocked.
+      const versions: { lang: "es" | "pt"; id: string; removed: number }[] = [];
+      const pending: Record<string, string> = {};
+      for (const lang of ["es", "pt"] as const) {
+        try {
+          const loc = await writeLocalized(lang, en.facts, { ...en.draft, body_paragraphs: g.body_paragraphs } as Draft, text);
+          calls.push({ lang, model: WRITER_MODEL, ...loc.usage, retries: loc.retries });
+          const lg = groundDraft(loc.draft, `${s.headline} ${text} ${w.label} ${g.title} ${g.dek} ${g.body_paragraphs.join(" ")} ${JSON.stringify(en.facts)}`);
+          const { data: art, error: ae } = await db.from("articles").insert({
+            article_language: lang, title: lg.title.slice(0, 200), dek: lg.dek.slice(0, 400) || null, body_html: draftHtml(lg, lang), slug: slugOf(lg.title),
+            format: "news", nature: "editorial", state: "draft", author_id: author.id, featured_image_id: cover,
+            seo_title: lg.seo_title.slice(0, 70) || null, seo_description: lg.seo_description.slice(0, 170) || null,
+          } as never).select("id").single();
+          if (ae || !art) throw new Error(ae?.message ?? "insert failed");
+          const aid = (art as { id: string }).id;
+          await db.from("translations").insert({ source_article_id: enId, target_article_id: aid } as never);
+          if (companyId) await db.from("article_companies").insert({ article_id: aid, company_id: companyId, response_required: false } as never);
+          if (sourceId) await db.rpc("set_article_primary_source" as never, { p_article_id: aid, p_source_id: sourceId } as never);
+          versions.push({ lang, id: aid, removed: lg.removed });
+        } catch (e) { pending[lang] = (e as Error).message.slice(0, 200); }
+      }
+      const totalCredits = calls.reduce((a, c) => a + ((c["est_credits"] as number) ?? 0), 0);
+      await log("AI_USAGE", s.id, { model: WRITER_MODEL, calls, est_credits_story: Math.round(totalCredits * 10000) / 10000, anomalies: calls.filter((c) => c["anomaly"]).length, languages: ["en", ...versions.map((v) => v.lang)], pending }, enId);
+
+      // Decision: sensitive types, generic titles or any removed/unsupported text always go to an editor.
+      const reasons: string[] = [];
+      if (REVIEW_TYPES.has(type)) reasons.push(`event_type_requires_editor: ${type}`);
+      if (isGenericTitle(g.title)) reasons.push("generic_title");
+      if (g.removed || g.open_questions.length) reasons.push("ai_text_not_fully_supported_by_source");
+      const all = [enId, ...versions.map((v) => v.id)];
+      if (reasons.length) {
+        for (const a of all) await log("EDITORIAL_REVIEW", s.id, { reasons, sources: [s.url] }, a);
+        return { drafted: s.id, articleId: enId, decision: "EDITORIAL_REVIEW", reasons, versions: versions.map((v) => v.lang), pending };
       }
       const { autoPublish } = await import("./autopublish.server");
-      const auto = await autoPublish(db, articleId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
-      return { drafted: s.id, articleId, auto };
+      const auto = await autoPublish(db, enId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
+      const out: Record<string, unknown> = { en: auto };
+      if (auto.outcome === "published") {
+        for (const v of versions) {
+          if (v.removed) { out[v.lang] = { outcome: "needs_editorial_review", reasons: ["translation_text_not_supported"] }; continue; }
+          out[v.lang] = await autoPublish(db, v.id, { signalId: s.id, extraEvidence: `${g.title} ${g.dek} ${g.body_paragraphs.join(" ")} ${JSON.stringify(en.facts)}` }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
+        }
+      }
+      await log(auto.outcome === "published" ? "AUTO_PUBLISH" : "EDITORIAL_REVIEW", s.id, { results: out, sources: [s.url] }, enId);
+      return { drafted: s.id, articleId: enId, decision: auto.outcome === "published" ? "AUTO_PUBLISH" : "EDITORIAL_REVIEW", results: out, pending };
     } catch (e) {
       const msg = (e as Error).message.slice(0, 300);
-      await db.from("editorial_events").insert({ event_type: "AUTO_DRAFT_FAILED", signal_id: s.id, details: { error: msg } } as never);
-      return { failed: s.id, error: msg };
+      await log("AUTO_DRAFT_FAILED", s.id, { error: msg, calls, needs: "editor review" });
+      continue; // one failure never stops the next eligible story
     }
   }
-  return { skipped: "no eligible routine story" };
+  return { skipped: "no eligible story" };
 }
