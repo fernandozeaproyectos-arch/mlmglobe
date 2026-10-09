@@ -68,12 +68,54 @@ export function briefFacts(text: string, headline = "") {
 }
 
 const DAY = 86400_000;
-/** Freshness from the SOURCE publication date only: fresh ≤7d, recent 8–14d, stale >14d, unknown = no auto. */
-export function freshness(published: string | null | undefined, now = Date.now()): "fresh" | "recent" | "stale" | "unknown" {
+/** Freshness from the SOURCE publication date only (never ingestion date). Unknown date = no automatic News. */
+export function freshness(published: string | null | undefined, now = Date.now(), maxDays = 7): "fresh" | "stale" | "unknown" {
   const t = published ? Date.parse(published) : NaN;
   if (Number.isNaN(t) || t > now + DAY) return "unknown";
-  const d = (now - t) / DAY;
-  return d <= 7 ? "fresh" : d <= 14 ? "recent" : "stale";
+  return (now - t) / DAY <= maxDays ? "fresh" : "stale";
+}
+
+export type EventType = "results_date" | "results" | "guidance" | "legal" | "ranking" | "compensation" | "closure" | "leadership" | "acquisition" | "partnership" | "launch" | "expansion" | "event" | "other";
+/** Deterministic event type from the source headline (first match wins; risky types first). */
+export function eventType(h: string): EventType {
+  const t = h.toLowerCase();
+  if (/\b(lawsuit|litigation|court|ftc|sec charges|attorney general|investigation|probe|settle\w*|complaint|fine[ds]?|penalt\w*|regulator\w*|ban(s|ned)?|cease)\b/.test(t)) return "legal";
+  if (/\b(bankrupt\w*|insolven\w*|clos(e|es|ing|ure)|shut\w*|wind(s|ing)? down|layoffs?)\b/.test(t)) return "closure";
+  if (/\branking|ranked|top \d+|global 100\b/.test(t)) return "ranking";
+  if (/\b(compensation plan|commission|payout|earnings? disclosure|income disclosure)\b/.test(t)) return "compensation";
+  if (/\bto (announce|report|release|host)\b.*\b(results|earnings|call)\b|\b(conference call|webcast) (date|schedule)/.test(t)) return "results_date";
+  if (/\b(guidance|outlook)\b/.test(t)) return "guidance";
+  if (/\b(results|revenue|sales|earnings|quarter|fiscal|net income|profit)\b/.test(t)) return "results";
+  if (/\b(appoint\w*|names?|named|promot\w*|hires?|ceo|chief|president|steps? down|retir\w*|resign\w*|successor)\b/.test(t)) return "leadership";
+  if (/\b(acquir\w*|acquisition|merger|merges?)\b/.test(t)) return "acquisition";
+  if (/\b(partner\w*|alliance|agreement|collaborat\w*)\b/.test(t)) return "partnership";
+  if (/\blaunch\w*|introduc\w*|unveil\w*/.test(t)) return "launch";
+  if (/\b(expan\w*|enters?|entry|opens?|opening)\b/.test(t)) return "expansion";
+  if (/\b(convention|summit|conference|event|award\w*|recogni\w*|honou?r\w*)\b/.test(t)) return "event";
+  return "other";
+}
+/** Freshness window: periodic financial information 30 days, everything else 7 days. */
+export const freshnessDays = (t: EventType) => (["results", "results_date", "guidance"].includes(t) ? 30 : 7);
+/** Types that always go to an editor (financial, compensation, rankings, legal/regulatory, closures, unclassified). */
+export const REVIEW_TYPES = new Set<EventType>(["results", "results_date", "guidance", "legal", "ranking", "compensation", "closure", "other"]);
+/** Industry/regulation neutral cover for financial, regulatory and general industry news; corporate cover otherwise. */
+export const usesIndustryCover = (t: EventType) => ["results", "results_date", "guidance", "legal", "ranking", "compensation", "closure", "other"].includes(t);
+
+const ORD: Record<string, string> = { first: "Q1", second: "Q2", third: "Q3", fourth: "Q4", "1st": "Q1", "2nd": "Q2", "3rd": "Q3", "4th": "Q4" };
+/** Period (Q1–Q4 / full year) and year mentioned in a headline. */
+export function eventPeriod(h: string) {
+  const t = h.toLowerCase();
+  const q = /\bq([1-4])\b/.exec(t)?.[1] ? `Q${/\bq([1-4])\b/.exec(t)![1]}` : ORD[/\b(first|second|third|fourth|1st|2nd|3rd|4th)[- ]quarter\b/.exec(t)?.[1] ?? ""] ?? (/\b(full[- ]year|fiscal year|annual)\b/.test(t) ? "FY" : "");
+  const y = /\b(20\d\d)\b/.exec(t)?.[1] ?? "";
+  return `${q}${y ? ` ${y}` : ""}`.trim();
+}
+/** Structured event key: company + event type + period/year. Different URLs/sources for the same event share it. */
+export const eventKey = (companyId: string, headline: string) => `${companyId}|${eventType(headline)}|${eventPeriod(headline)}`;
+
+/** Generic titles are never published automatically. */
+export function isGenericTitle(t: string) {
+  const s = norm(t);
+  return s.split(" ").length < 5 || /\b(announces expansion|reports (financial )?results|sets date for (financial )?results|latest .*news|industry update|quarterly results announced|announces (product launch|partnership|acquisition|opening|market entry))$/.test(s);
 }
 
 /** Same company + same event: an identical template title within 14 days that also shares a fact sentence. */

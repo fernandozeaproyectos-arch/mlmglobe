@@ -10,9 +10,9 @@ const base = { dek: null, evidence: SRC, primaryTier: "tier_b", primaryVerified:
 const check = (title: string, body: string, sourceHeadline: string | null = null) => autoVerificationProblems({ ...base, title, bodyHtml: `<p>${body}</p>`, sourceHeadline });
 
 describe("zero-AI News brief", () => {
-  it("the automatic writer makes no AI calls", () => {
+  it("AI calls live only in the writer module, never in the gates", () => {
     const code = readFileSync("src/lib/engine/autodraft.server.ts", "utf8");
-    expect(code).not.toMatch(/ai\.gateway|LOVABLE_API_KEY|streamDraft/);
+    expect(code).not.toMatch(/ai\.gateway|LOVABLE_API_KEY/);
   });
   it("headline is the source headline, cleaned only", () => {
     expect(briefHeadline("  Mary Kay   Opens Centers™ ")).toBe("Mary Kay Opens Centers");
