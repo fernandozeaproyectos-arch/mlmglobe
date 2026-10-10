@@ -51,7 +51,7 @@ export async function autoDraftOnce(db: Db) {
   const { data: tried } = await db.from("editorial_events").select("signal_id,event_type,details").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
   // Wire leads held only for "no date" under the old provenance rule get one re-evaluation under the wire rule.
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
-  const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && !(t.details as { rule?: string } | null)?.rule && wirePlatform(wireUrl.get(t.signal_id as string) ?? null))).map((t) => t.signal_id as string));
+  const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && (t.details as { rule?: string } | null)?.rule !== "secondary_v1" && wireUrl.has(t.signal_id as string))).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
@@ -81,7 +81,7 @@ export async function autoDraftOnce(db: Db) {
       }
     }
     // Full source (tier A/B) then readiness.
-    if (["tier_a", "tier_b"].includes(w.tier) || wirePlatform(s.url)) {
+    { // full article + source date for every non-E lead (secondary sources still go to an editor)
       const { retrieveEvidence } = await import("./evidence.server");
       await retrieveEvidence(db as never, s.id).catch(() => null);
     }
@@ -96,7 +96,7 @@ export async function autoDraftOnce(db: Db) {
     const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null } | undefined;
     const pub = fullRec?.published_at ?? null;
     const fresh = freshness(pub, Date.now(), freshnessDays(type));
-    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "wire_v1", published_at: pub, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
+    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "secondary_v1", published_at: pub, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
     // Sufficiency and input size (no AI on weak or oversized sources).
     const text = (fullRec?.body_text ?? source).trim();
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.
@@ -170,6 +170,7 @@ export async function autoDraftOnce(db: Db) {
       const reasons: string[] = [];
       if (REVIEW_TYPES.has(type)) reasons.push(`event_type_requires_editor: ${type}`);
       if (isGenericTitle(g.title)) reasons.push("generic_title");
+      if (!["tier_a", "tier_b"].includes(w.tier) && !(wire && companyId)) reasons.push(`secondary_source_only: ${w.label} — needs primary confirmation by an editor`);
       if (g.removed || g.open_questions.length) reasons.push("ai_text_not_fully_supported_by_source");
       const all = [enId, ...versions.map((v) => v.id)];
       if (reasons.length) {
