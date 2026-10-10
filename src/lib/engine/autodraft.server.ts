@@ -47,8 +47,10 @@ export async function autoDraftOnce(db: Db) {
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
     .order("observed_at", { ascending: false, nullsFirst: false }).order("relevance_score", { ascending: false }).limit(50);
-  const { data: tried } = await db.from("editorial_events").select("signal_id").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
-  const triedIds = new Set((tried ?? []).map((t) => t.signal_id as string));
+  const { data: tried } = await db.from("editorial_events").select("signal_id,event_type,details").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
+  // Wire leads held only for "no date" under the old provenance rule get one re-evaluation under the wire rule.
+  const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
+  const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && !(t.details as { rule?: string } | null)?.rule && wirePlatform(wireUrl.get(t.signal_id as string) ?? null))).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
