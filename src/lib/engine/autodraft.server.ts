@@ -1,3 +1,4 @@
+import { verifiedWireRelease, wirePlatform } from "./wire";
 // Automatic News (service role, called after each scheduled monitoring tick, every 30 minutes).
 // Deterministic gates run BEFORE any AI call (source, relevance, freshness, duplicates, sufficiency, size).
 // Then one AI call writes the fact sheet + English article and one call each writes ES and PT from the same facts.
@@ -80,7 +81,7 @@ export async function autoDraftOnce(db: Db) {
       }
     }
     // Full source (tier A/B) then readiness.
-    if (["tier_a", "tier_b"].includes(w.tier)) {
+    if (["tier_a", "tier_b"].includes(w.tier) || wirePlatform(s.url)) {
       const { retrieveEvidence } = await import("./evidence.server");
       await retrieveEvidence(db as never, s.id).catch(() => null);
     }
@@ -95,15 +96,17 @@ export async function autoDraftOnce(db: Db) {
     const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null } | undefined;
     const pub = fullRec?.published_at ?? null;
     const fresh = freshness(pub, Date.now(), freshnessDays(type));
-    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { published_at: pub, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
+    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "wire_v1", published_at: pub, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
     // Sufficiency and input size (no AI on weak or oversized sources).
     const text = (fullRec?.body_text ?? source).trim();
+    // Wire releases: identify the original issuer per release; the platform is never the author of the facts.
+    const wire = verifiedWireRelease(s.url, text, coNames, pub);
     if (briefFacts(text, s.headline).length < 2) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { reason: "fewer than 2 substantive facts", needs: "editor review", ai_calls: 0 }); continue; }
     const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
     if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 
     // Selected: record the attempt first (counts toward limits; never attempted twice).
-    await log("AUTO_DRAFT_ATTEMPT", s.id, { headline: s.headline, source: w.label, type, writer: WRITER_MODEL });
+    await log("AUTO_DRAFT_ATTEMPT", s.id, { headline: s.headline, source: w.label, type, writer: WRITER_MODEL, ...(wire ?? {}) });
     const calls: Record<string, unknown>[] = [];
     try {
       const en = await writeEnglish({ publication: w.label, url: s.url ?? "", headline: s.headline, published: pub, text });
@@ -126,16 +129,17 @@ export async function autoDraftOnce(db: Db) {
       if (s.url) {
         let host = ""; try { host = new URL(s.url).hostname.replace(/^www\./, "").toLowerCase(); } catch { /* invalid */ }
         const stype = w.source_type_on_conversion ?? ({ company_newsroom: "newsroom", regulator: "regulator", media_outlet: "media" } as Record<string, string>)[w.kind] ?? "other";
-        const inherit = w.verification_status === "verified" && !!w.verified_by && !!w.verified_at;
+        const inherit = w.verification_status === "verified" && !!w.verified_by && !!w.verified_at && (!wirePlatform(s.url) || (!!wire && !!companyId));
+        const asCorporate = !!wire && !!companyId;
         const { data: src, error: se } = await db.from("sources").insert({
-          url: s.url, normalized_hostname: host, company_id: companyId, publication_name: w.label, source_title: s.headline.slice(0, 300), source_type: stype, tier: w.tier,
+          url: s.url, normalized_hostname: host, company_id: companyId, publication_name: asCorporate ? wire!.original_issuer : w.label, source_title: s.headline.slice(0, 300), source_type: asCorporate ? "company_statement" : stype, tier: asCorporate ? "tier_b" : w.tier,
           published_date: (pub ?? s.observed_at ?? "").slice(0, 10) || null, source_language: w.source_language ?? "en",
           verification_status: inherit ? "verified" : "unverified", verified_by: inherit ? w.verified_by : null, verified_at: inherit ? w.verified_at : null,
-          internal_notes: `AUTOMATED provenance from MLMGlobe News source "${w.label}" (signal ${s.id}). ${inherit ? "Verification inherited from that News source's existing editor verification; this article URL was not separately reviewed by a human." : "Not verified."}`,
+          internal_notes: `AUTOMATED provenance from MLMGlobe News source "${w.label}" (signal ${s.id}). ${asCorporate ? `VERIFIED_CORPORATE_RELEASE_VIA_WIRE: original_issuer=${wire!.original_issuer}; distribution_platform=${wire!.distribution_platform} (distributor only, not the author of the facts). ` : ""}${inherit ? "Verification inherited from that News source's existing editor verification; this article URL was not separately reviewed by a human." : "Not verified."}`,
         } as never).select("id").single();
         sourceId = (src as { id: string } | null)?.id ?? null;
         const ps = se ? { error: se } : await db.rpc("set_article_primary_source" as never, { p_article_id: enId, p_source_id: sourceId } as never);
-        await log(ps.error ? "AUTO_SOURCE_ATTACH_FAILED" : "AUTO_SOURCE_ATTACHED", s.id, ps.error ? { error: ps.error.message.slice(0, 300) } : { url: s.url, tier: w.tier, verified: inherit }, enId);
+        await log(ps.error ? "AUTO_SOURCE_ATTACH_FAILED" : "AUTO_SOURCE_ATTACHED", s.id, ps.error ? { error: ps.error.message.slice(0, 300) } : { url: s.url, tier: asCorporate ? "tier_b" : w.tier, verified: inherit, ...(asCorporate ? wire : {}) }, enId);
       }
 
       // ES and PT from the same fact sheet + English article. A failed language stays pending; EN is not blocked.
