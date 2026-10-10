@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
 import { briefFacts, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
-import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
+import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, urlDate, type EvidenceRecord } from "./evidence";
 
 const STRONG_INDUSTRY = INDUSTRY_KEYWORDS.filter((k) => !["distributor", "distribuidor", "pyramid", "pirámide"].includes(k));
 /** Strong relevance before any AI: a non-generic matched company named in the story, or a strong direct-selling term. */
@@ -23,6 +23,8 @@ export const RUN_MAX = 2; // stories per 30-minute run (a maximum, not a quota)
 export const DAILY_MAX = 12; // canonical stories per 24 h; EN+ES+PT count once
 export const COVERS = { corporate: "a1b2c3d4-0000-4000-8000-000000000001", industry: "a1b2c3d4-0000-4000-8000-000000000002" } as const;
 const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"];
+// The seven Direct Selling News leads held on 2026-10-10 only because the URL date was not read (one-time reopen; new holds carry rule date_v2).
+const DATE_REOPEN = new Set(["15f21493-bbd2-4a37-8804-0a3e88ce56e5", "1eb050e3-db92-453c-800a-513e640f8abe", "ecb95af8-6f99-4536-a8d9-1066f6a0dfab", "1092692c-51e7-4fe5-afd9-26da453e70ac", "77167347-218d-48ce-8279-d1970d4f309a", "27e4a232-d538-4648-9afc-0c29dfcf842c", "676af538-e763-4020-972f-baf7d7036cb8"]);
 
 /** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
 export function isRealStory(headline: string, url: string | null) {
@@ -51,7 +53,9 @@ export async function autoDraftOnce(db: Db) {
   const { data: tried } = await db.from("editorial_events").select("signal_id,event_type,details").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
   // Wire leads held only for "no date" under the old provenance rule get one re-evaluation under the wire rule.
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
-  const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && (t.details as { rule?: string } | null)?.rule !== "secondary_v1" && wireUrl.has(t.signal_id as string))).map((t) => t.signal_id as string));
+  const rule = (t: { details: unknown }) => (t.details as { rule?: string } | null)?.rule;
+  const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
+    ((!rule(t)) || (rule(t) === "secondary_v1" && DATE_REOPEN.has(t.signal_id as string))))).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
@@ -93,10 +97,17 @@ export async function autoDraftOnce(db: Db) {
     const source = evidencePackage(records).text;
     // Freshness (source publication date only): 30 days for periodic financial information, 7 days otherwise.
     const type = eventType(s.headline);
-    const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null } | undefined;
-    const pub = fullRec?.published_at ?? null;
+    const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null; canonical_url?: string | null; url?: string | null } | undefined;
+    // Page metadata first; the article's own /YYYY/MM/DD/ URL only as fallback; disagreement goes to an editor.
+    const uDate = fullRec ? urlDate(fullRec.canonical_url ?? fullRec.url ?? s.url) : null;
+    if (fullRec?.published_at && uDate && Math.abs(Date.parse(fullRec.published_at) - Date.parse(uDate)) > 1.5 * 86400_000) {
+      await log("EDITORIAL_REVIEW", s.id, { reasons: ["DATE_CONFLICT"], page_date: fullRec.published_at, url_date: uDate, rule: "date_v2", ai_calls: 0 });
+      await log("AUTO_LEAD_NO_DATE", s.id, { rule: "date_v2", reason: "DATE_CONFLICT", ai_calls: 0 }); continue;
+    }
+    const pub = fullRec?.published_at ?? uDate;
+    const dateSource = fullRec?.published_at ? "page_metadata" : uDate ? "canonical_url" : null;
     const fresh = freshness(pub, Date.now(), freshnessDays(type));
-    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "secondary_v1", published_at: pub, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
+    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "date_v2", published_at: pub, date_source: dateSource, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
     // Sufficiency and input size (no AI on weak or oversized sources).
     const text = (fullRec?.body_text ?? source).trim();
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.

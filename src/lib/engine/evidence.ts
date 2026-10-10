@@ -81,7 +81,8 @@ export function extractHtml(html: string, fetchedUrl: string): Extracted {
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   const title = meta(html, "og:title") ?? (h1 ? clean(h1) : null) ?? (titleTag ? clean(titleTag) : null);
-  const published = meta(html, "article:published_time") ?? meta(html, "datePublished") ?? meta(html, "date") ?? html.match(/<time\b[^>]*datetime="([^"]+)"/i)?.[1] ?? null;
+  const pd = pickPublished(html, canonical);
+  const published = pd.date;
   const modified = meta(html, "article:modified_time") ?? meta(html, "dateModified") ?? null;
   const publisher = meta(html, "og:site_name") ?? null;
   const base = { canonical, title, publisher, published, modified, headings: [] as string[], quotes: [] as string[], links: [] as Link[], text: "" };
@@ -241,4 +242,34 @@ export function verificationCoverage(questions: string[], records: EvidenceRecor
 export function verifyItems(bodyHtml: string) {
   const m = bodyHtml.match(/<h2>(To verify before publication|Pendiente de verificar|A verificar antes da publicação)<\/h2>\s*<ul>([\s\S]*?)<\/ul>/);
   return m ? [...m[2]!.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => clean(x[1]!)) : [];
+}
+
+export type DateSource = "json_ld" | "open_graph" | "html_time" | "visible_text" | "canonical_url";
+const MONTHS = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+const isoDay = (y: number, m: number, d: number) => { const dt = new Date(Date.UTC(y, m - 1, d)); return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? dt.toISOString() : null; };
+/** Date from an article URL path `/YYYY/MM/DD/`; invalid or future dates are rejected. */
+export function urlDate(url: string | null | undefined, now = Date.now()): string | null {
+  if (!url) return null;
+  let p = ""; try { p = new URL(url).pathname; } catch { return null; }
+  const m = p.match(/\/(20\d{2})\/(\d{2})\/(\d{2})\//);
+  const d = m ? isoDay(+m[1]!, +m[2]!, +m[3]!) : null;
+  return d && Date.parse(d) <= now + 86400_000 ? d : null;
+}
+/** Ordered date search: JSON-LD, article:published_time, <time datetime>, visible text, canonical URL. Conflicts >1 day are flagged, never resolved silently. */
+export function pickPublished(html: string, canonical: string, now = Date.now()): { date: string | null; source: DateSource | null; conflict: boolean } {
+  const ok = (s: string | null | undefined) => { if (!s) return null; const t = Date.parse(s); return Number.isFinite(t) && t <= now + 86400_000 ? new Date(t).toISOString() : null; };
+  const vm = html.replace(/<[^>]+>/g, " ").match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(20\d{2})\b/i);
+  const vis = vm ? isoDay(+vm[3]!, MONTHS.indexOf(vm[1]!.toLowerCase()) + 1, +vm[2]!) : null;
+  const found: [DateSource, string | null][] = [
+    ["json_ld", ok(html.match(/"datePublished"\s*:\s*"([^"]+)"/)?.[1])],
+    ["open_graph", ok(meta(html, "article:published_time"))],
+    ["html_time", ok(html.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1])],
+    ["visible_text", ok(vis)],
+    ["canonical_url", urlDate(canonical, now)],
+  ];
+  const hits = found.filter((f): f is [DateSource, string] => !!f[1]);
+  if (!hits.length) return { date: null, source: null, conflict: false };
+  const trusted = hits.filter(([s]) => s !== "visible_text");
+  const conflict = trusted.some(([, d]) => Math.abs(Date.parse(d) - Date.parse(trusted[0]![1])) > 1.5 * 86400_000);
+  return { date: hits[0]![1], source: hits[0]![0], conflict };
 }
