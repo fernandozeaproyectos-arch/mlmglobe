@@ -81,7 +81,8 @@ export function extractHtml(html: string, fetchedUrl: string): Extracted {
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   const title = meta(html, "og:title") ?? (h1 ? clean(h1) : null) ?? (titleTag ? clean(titleTag) : null);
-  const published = meta(html, "article:published_time") ?? meta(html, "datePublished") ?? meta(html, "date") ?? html.match(/<time\b[^>]*datetime="([^"]+)"/i)?.[1] ?? null;
+  const pd = pickPublished(html, canonical);
+  const published = pd.date;
   const modified = meta(html, "article:modified_time") ?? meta(html, "dateModified") ?? null;
   const publisher = meta(html, "og:site_name") ?? null;
   const base = { canonical, title, publisher, published, modified, headings: [] as string[], quotes: [] as string[], links: [] as Link[], text: "" };
