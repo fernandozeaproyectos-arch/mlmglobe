@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
 import { fmtDate, othersFor, path, t, type Lang, type Section } from "@/lib/public/i18n";
 import { breadcrumb, clip, publisher, seo, stripHtml } from "@/lib/public/seo";
-import { DefList, Initials, PageHeader, PartnerLabel, SectionTitle, SourceList } from "@/components/site/Parts";
+import { ArticleByline, DefList, Initials, PageHeader, PartnerLabel, SectionTitle, SourceList } from "@/components/site/Parts";
 import { ErrorBody, NotFoundBody } from "@/components/site/NotFound";
 import { FinancialBlock } from "@/components/site/Rankings";
 
@@ -110,12 +110,14 @@ function Detail() {
         <p className="eyebrow">{L.formats_map[a.format as keyof typeof L.formats_map]}</p>
         <h1 className="font-display mt-3 text-4xl leading-[1.1] text-brand sm:text-6xl">{a.title}</h1>
         {a.dek && <p className="mt-5 text-xl leading-relaxed text-foreground/80 sm:text-2xl">{a.dek}</p>}
-        <p className="mt-6 border-y border-divider py-4 text-sm text-muted-foreground">
-          {a.author_name && <>{L.by} {a.author_slug ? <a className="text-brand hover:text-burgundy" href={path(lang, "authors", a.author_slug)}>{a.author_name}</a> : a.author_name} · </>}
+         <div className="mt-6 border-y border-divider py-4 text-sm text-muted-foreground">
+           <ArticleByline lang={lang} authorName={a.author_name} authorSlug={a.author_slug} sources={d.sources} />
+           <p className="mt-2">
           {L.published} <time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
           {alternate && Object.keys(alternate).length > 0 && <> · {L.read_in} {Object.entries(alternate).map(([l, h], i) => <span key={l}>{i > 0 && ", "}<a className="text-brand underline" href={h} hrefLang={l}>{({ en: "English", es: "Español", pt: "Português" } as Record<string, string>)[l] ?? l}</a></span>)}</>}
-        </p>
+           </p>
+         </div>
         {a.image_path && (
           <figure className="mt-8">
             <img src={`/api/public/cover/${lang}/${a.slug}`} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />

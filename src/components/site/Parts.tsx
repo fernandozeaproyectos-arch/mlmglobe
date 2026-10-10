@@ -1,8 +1,24 @@
 import type { ReactNode } from "react";
 import { fmtDate, path, t, type Lang } from "@/lib/public/i18n";
 import isotype from "@/assets/mlm-isotype.png.asset.json";
+import { articleSourceNames } from "@/lib/public/article-attribution";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** Authorship is separate from the publications that supplied the facts. */
+export function ArticleByline({ lang, authorName, authorSlug, sources }: { lang: Lang; authorName?: string | null; authorSlug?: string | null; sources: { publication_name?: string | null }[] }) {
+  const names = articleSourceNames(sources);
+  const editorial = authorSlug === "mlm-globe-editorial" || /^mlm\s*globe\b/i.test(authorName ?? "");
+  const author = editorial ? "MLMGlobe" : authorName;
+  const prefix = lang === "es" ? "Con información de" : lang === "pt" ? "Com informações de" : "With information from";
+  const joined = new Intl.ListFormat(lang, { style: "long", type: "conjunction" }).format(names);
+  return (
+    <div>
+      {author && <p className="text-sm font-semibold text-foreground">{t(lang).by} {authorSlug ? <a rel="author" className="text-brand hover:text-burgundy" href={path(lang, "authors", authorSlug)}>{author}</a> : author}</p>}
+      {joined && <p className="mt-1 text-xs text-muted-foreground">{prefix} {joined}</p>}
+    </div>
+  );
+}
 
 /** Section/page masthead: burgundy eyebrow, large blue headline, supporting intro. */
 export function PageHeader({ title, intro, kicker, aside, compact }: { title: string; intro?: string | null; kicker?: ReactNode; aside?: ReactNode; compact?: boolean }) {
