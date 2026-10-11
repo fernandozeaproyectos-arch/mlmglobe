@@ -5,7 +5,7 @@ import { verifiedWireRelease, wirePlatform } from "./wire";
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
-import { briefFacts, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
+import { sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
@@ -57,7 +57,8 @@ export async function autoDraftOnce(db: Db) {
   const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
     ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string)))) &&
     // One-time reopen: these seven were judged "insufficient" on the homepage text saved instead of the article (new holds carry rule extract_v1).
-    !(t.event_type === "AUTO_BRIEF_INSUFFICIENT" && !rule(t) && DATE_REOPEN.has(t.signal_id as string))).map((t) => t.signal_id as string));
+    !(t.event_type === "AUTO_BRIEF_INSUFFICIENT" && DATE_REOPEN.has(t.signal_id as string) &&
+      (!rule(t) || (rule(t) === "extract_v1" && (t.details as { reason?: string } | null)?.reason === "fewer than 2 substantive facts")))).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
@@ -116,7 +117,8 @@ export async function autoDraftOnce(db: Db) {
     if (fullRec && !titleMatches(pageTitle, s.headline)) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "extract_v1", reason: "page title does not match the candidate headline", page_title: pageTitle ?? null, needs: "editor review", ai_calls: 0 }); continue; }
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.
     const wire = verifiedWireRelease(s.url, text, coNames, pub);
-    if (briefFacts(text, s.headline).length < 2) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "extract_v1", reason: "fewer than 2 substantive facts", needs: "editor review", ai_calls: 0 }); continue; }
+    const suff = sufficiency(text, s.headline, coNames);
+    if (!suff.ok) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "suff_v2", reason: suff.reasons.join("; "), details: suff.details, needs: "editor review", ai_calls: 0 }); continue; }
     const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
     if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 
