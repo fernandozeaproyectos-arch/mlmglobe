@@ -81,7 +81,7 @@ export function extractHtml(html: string, fetchedUrl: string): Extracted {
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
   const title = meta(html, "og:title") ?? (h1 ? clean(h1) : null) ?? (titleTag ? clean(titleTag) : null);
-  const pd = pickPublished(html, canonical);
+  const pd = pickPublished(html, canonical, Date.now(), fetchedUrl);
   const published = pd.date;
   const modified = meta(html, "article:modified_time") ?? meta(html, "dateModified") ?? null;
   const publisher = meta(html, "og:site_name") ?? null;
@@ -256,7 +256,7 @@ export function urlDate(url: string | null | undefined, now = Date.now()): strin
   return d && Date.parse(d) <= now + 86400_000 ? d : null;
 }
 /** Ordered date search: JSON-LD, article:published_time, <time datetime>, visible text, canonical URL. Conflicts >1 day are flagged, never resolved silently. */
-export function pickPublished(html: string, canonical: string, now = Date.now()): { date: string | null; source: DateSource | null; conflict: boolean } {
+export function pickPublished(html: string, canonical: string, now = Date.now(), fetchedUrl = canonical): { date: string | null; source: DateSource | null; conflict: boolean } {
   const ok = (s: string | null | undefined) => { if (!s) return null; const t = Date.parse(s); return Number.isFinite(t) && t <= now + 86400_000 ? new Date(t).toISOString() : null; };
   const vm = html.replace(/<[^>]+>/g, " ").match(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),\s+(20\d{2})\b/i);
   const vis = vm ? isoDay(+vm[3]!, MONTHS.indexOf(vm[1]!.toLowerCase()) + 1, +vm[2]!) : null;
@@ -265,7 +265,7 @@ export function pickPublished(html: string, canonical: string, now = Date.now())
     ["open_graph", ok(meta(html, "article:published_time"))],
     ["html_time", ok(html.match(/<time\b[^>]*datetime=["']([^"']+)["']/i)?.[1])],
     ["visible_text", ok(vis)],
-    ["canonical_url", urlDate(canonical, now)],
+    ["canonical_url", urlDate(canonical, now) ?? urlDate(fetchedUrl, now)],
   ];
   const hits = found.filter((f): f is [DateSource, string] => !!f[1]);
   if (!hits.length) return { date: null, source: null, conflict: false };
