@@ -21,8 +21,14 @@ export async function fetchSource(url: string): Promise<Fetched> {
   let u: URL; try { u = new URL(url); } catch { return { ok: false, status: "parse_failed", error: "Invalid URL." }; }
   if (!robotsAllows(await robotsFor(u), u.pathname)) return { ok: false, status: "robots_blocked", error: "robots.txt disallows this path." };
   let r: Response;
+  const get = (x: URL | string) => fetch(x, { headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5" }, redirect: "follow", signal: AbortSignal.timeout(LIMITS.TIMEOUT_MS) });
   try { r = await fetch(u, { headers: { "user-agent": UA, accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.5" }, redirect: "follow", signal: AbortSignal.timeout(LIMITS.TIMEOUT_MS) }); }
   catch (e) { return { ok: false, status: "network_error", error: (e as Error).message.slice(0, 200) }; }
+  // A bare-domain redirect to the homepage: try the site's own www/non-www address once; never accept the homepage as the article.
+  if (lostArticlePath(u.toString(), r.url)) {
+    try { r = await get(wwwVariant(u.toString())); } catch (e) { return { ok: false, status: "network_error", error: (e as Error).message.slice(0, 200) }; }
+    if (lostArticlePath(u.toString(), r.url)) return { ok: false, status: "parse_failed", error: "CANONICAL_URL_NOT_ARTICLE: the article URL redirects to the homepage." };
+  }
   if (r.status === 401) return { ok: false, status: "login_required", error: "HTTP 401" };
   if (r.status === 402) return { ok: false, status: "paywalled", error: "HTTP 402" };
   if (r.status === 403 || r.status === 429) return { ok: false, status: "anti_bot", error: `HTTP ${r.status}` };
@@ -74,7 +80,8 @@ export async function retrieveEvidence(sb: Sb, signalId: string) {
   const { data: existing } = await sb.from("source_evidence" as never).select("id,evidence_kind,extraction_status,retrieved_at,canonical_url").eq("signal_id", signalId);
   const ex = (existing ?? []) as { id: string; evidence_kind: string; extraction_status: string; retrieved_at: string; canonical_url: string }[];
   const prevFull = ex.find((e) => e.evidence_kind === "full_source");
-  if (prevFull && Date.now() - Date.parse(prevFull.retrieved_at) < LIMITS.COOLDOWN_HOURS * 3600_000)
+  const badPrev = !!prevFull && lostArticlePath(s.url, prevFull.canonical_url); // homepage saved as the article: replace it
+  if (prevFull && !badPrev && Date.now() - Date.parse(prevFull.retrieved_at) < LIMITS.COOLDOWN_HOURS * 3600_000)
     return { skipped: `Full-source retrieval already ran at ${prevFull.retrieved_at}; retry allowed after ${LIMITS.COOLDOWN_HOURS} hours.`, created: 0, duplicates: 0, results: [] as { url: string; kind: string; status: string }[] };
 
   const base = { signal_id: s.id, watchlist_item_id: s.watchlist_item_id, source_type: w?.source_type_on_conversion ?? null, tier: w?.tier ?? null };
@@ -100,7 +107,7 @@ export async function retrieveEvidence(sb: Sb, signalId: string) {
     links: (p.ex.links ?? []).slice(0, 100), extraction_status: p.status, extraction_error: p.error ?? null,
   };
   let parentId: string | null = null;
-  if (prevFull && !["ok", "partial"].includes(prevFull.extraction_status)) {
+  if (prevFull && (badPrev || !["ok", "partial"].includes(prevFull.extraction_status))) {
     // A previous failure (older than the cooldown) is replaced by the new attempt; successful evidence is never overwritten.
     const { error: ue } = await sb.from("source_evidence" as never).update({ ...fullRow, retrieved_at: new Date().toISOString() } as never).eq("id", prevFull.id);
     if (ue) throw new Error(ue.message); parentId = prevFull.id; created++;
