@@ -281,7 +281,8 @@ export function lostArticlePath(article: string | null | undefined, final: strin
   try {
     const a = new URL(article ?? ""), f = new URL(final ?? "");
     const ap = a.pathname.replace(/\/+$/, ""), fp = f.pathname.replace(/\/+$/, "");
-    return ap.length > 1 && (fp.length <= 1 || !ap.startsWith(fp) && !fp.startsWith(ap) && !fp.includes(ap.split("/").pop() ?? "\u0000")) ;
+    const slug = ap.split("/").pop() ?? "";
+    return ap.length > 1 && (fp.length <= 1 || (slug.length > 3 && !fp.includes(slug)));
   } catch { return false; }
 }
 /** Same host with/without "www." (the site's own public address, used once when a bare-domain redirect lands on the homepage). */

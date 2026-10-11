@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canonicalUrl } from "./pipeline";
-import { LIMITS, authorityFor, extractHtml, relatedDocuments, robotsAllows, type ExtractionStatus, type Extracted } from "./evidence";
+import { LIMITS, authorityFor, extractHtml, relatedDocuments, robotsAllows, lostArticlePath, wwwVariant, type ExtractionStatus, type Extracted } from "./evidence";
 
 const UA = "MLMGlobeEditorialBot/1.0 (+editorial evidence retrieval)";
 const hash = (t: string) => createHash("sha256").update(t.replace(/\s+/g, " ").trim()).digest("hex");
