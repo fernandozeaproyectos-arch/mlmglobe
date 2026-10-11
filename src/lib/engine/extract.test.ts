@@ -7,8 +7,8 @@ const HEAD = "Mary Kay Launches K-Beauty Texture Edit";
 const page = (canonical: string) => `<html><head><link rel="canonical" href="${canonical}"/><title>${HEAD}</title></head><body>
 <nav><a href="/">Home</a> Daily News Subscribe</nav>
 <main><article><h1>${HEAD}</h1><p>BY DSN Staff Writer | October 07, 2026</p>
-<p>Mary Kay Inc. announced the debut of the K-Beauty Texture Edit, a special-edition skincare collection featuring three Korea-made products.</p>
-<p>The collection includes the Melt-In Cleansing Balm, Snail Gel Face Patches and a Collagen Moisturizing Gel, the company said in Dallas.</p>
+<p>Mary Kay Inc. announced the debut of the K-Beauty Texture Edit, a special-edition skincare collection featuring three Korea-made products, launched in October 2026.</p>
+<p>The collection includes the Melt-In Cleansing Balm, Snail Gel Face Patches and a Collagen Moisturizing Gel, priced from $24 in 2026, the company said.</p>
 <p>“The K-Beauty Texture Edit brings that spirit to life,” said Dr. Lucy Gildea, Mary Kay Inc. Chief Brand and Scientific Officer.</p>
 </article><aside class="related"><h3>Related</h3><p>Zinzino Reports Q3 2026 Preliminary Sales Results Read more</p></aside></main><footer>Cookie notice</footer></body></html>`;
 
