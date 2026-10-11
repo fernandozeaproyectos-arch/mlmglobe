@@ -55,7 +55,7 @@ export async function autoDraftOnce(db: Db) {
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
   const rule = (t: { details: unknown }) => (t.details as { rule?: string } | null)?.rule;
   const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
-    ((!rule(t)) || (rule(t) === "secondary_v1" && DATE_REOPEN.has(t.signal_id as string))))).map((t) => t.signal_id as string));
+    ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string))))).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
@@ -99,15 +99,15 @@ export async function autoDraftOnce(db: Db) {
     const type = eventType(s.headline);
     const fullRec = records.find((r) => r.evidence_kind === "full_source") as { published_at?: string | null; body_text?: string | null; canonical_url?: string | null; url?: string | null } | undefined;
     // Page metadata first; the article's own /YYYY/MM/DD/ URL only as fallback; disagreement goes to an editor.
-    const uDate = fullRec ? urlDate(fullRec.canonical_url ?? fullRec.url ?? s.url) : null;
+    const uDate = fullRec ? (urlDate(fullRec.canonical_url) ?? urlDate(fullRec.url) ?? urlDate(s.url)) : null;
     if (fullRec?.published_at && uDate && Math.abs(Date.parse(fullRec.published_at) - Date.parse(uDate)) > 1.5 * 86400_000) {
-      await log("EDITORIAL_REVIEW", s.id, { reasons: ["DATE_CONFLICT"], page_date: fullRec.published_at, url_date: uDate, rule: "date_v2", ai_calls: 0 });
-      await log("AUTO_LEAD_NO_DATE", s.id, { rule: "date_v2", reason: "DATE_CONFLICT", ai_calls: 0 }); continue;
+      await log("EDITORIAL_REVIEW", s.id, { reasons: ["DATE_CONFLICT"], page_date: fullRec.published_at, url_date: uDate, rule: "date_v3", ai_calls: 0 });
+      await log("AUTO_LEAD_NO_DATE", s.id, { rule: "date_v3", reason: "DATE_CONFLICT", ai_calls: 0 }); continue;
     }
     const pub = fullRec?.published_at ?? uDate;
     const dateSource = fullRec?.published_at ? "page_metadata" : uDate ? "canonical_url" : null;
     const fresh = freshness(pub, Date.now(), freshnessDays(type));
-    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "date_v2", published_at: pub, date_source: dateSource, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
+    if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "date_v3", published_at: pub, date_source: dateSource, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
     // Sufficiency and input size (no AI on weak or oversized sources).
     const text = (fullRec?.body_text ?? source).trim();
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.

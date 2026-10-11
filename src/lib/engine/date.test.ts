@@ -18,3 +18,7 @@ describe("publication date detection", () => {
   });
   it("flags conflicting trusted dates", () => expect(pickPublished(`<meta property="article:published_time" content="2026-09-01T00:00:00Z">`, "https://x.com/2026/10/07/a", NOW).conflict).toBe(true));
 });
+describe("homepage canonical (Direct Selling News)", () => {
+  it("falls back to the downloaded article URL", () =>
+    expect(pickPublished("<p>x</p>", "https://directsellingnews.com", Date.parse("2026-10-11T00:00:00Z"), "https://directsellingnews.com/2026/10/08/telecom-plus-reports-h1-results")).toMatchObject({ source: "canonical_url", date: "2026-10-08T00:00:00.000Z" }));
+});
