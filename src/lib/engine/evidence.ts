@@ -77,6 +77,8 @@ export function extractHtml(html: string, fetchedUrl: string): Extracted {
   const canonicalTag = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]).find((t) => /rel\s*=\s*["']?canonical/i.test(t));
   let canonical = fetchedUrl;
   try { const c = canonicalTag ? attr(canonicalTag, "href") : meta(html, "og:url"); if (c) canonical = new URL(decode(c), fetchedUrl).toString(); } catch { /* keep fetched */ }
+  // CANONICAL_URL_NOT_ARTICLE: a canonical pointing to the homepage (or dropping the article path) never replaces the article URL.
+  if (lostArticlePath(fetchedUrl, canonical)) canonical = fetchedUrl;
   const path = (() => { try { return new URL(canonical).pathname; } catch { return ""; } })();
   const titleTag = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
   const h1 = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
@@ -272,4 +274,23 @@ export function pickPublished(html: string, canonical: string, now = Date.now(),
   const trusted = hits.filter(([s]) => s !== "visible_text");
   const conflict = trusted.some(([, d]) => Math.abs(Date.parse(d) - Date.parse(trusted[0]![1])) > 1.5 * 86400_000);
   return { date: hits[0]![1], source: hits[0]![0], conflict };
+}
+
+/** True when `final` lost the article path of `article` (homepage or a shorter path), e.g. a redirect or canonical to the site root. */
+export function lostArticlePath(article: string | null | undefined, final: string | null | undefined) {
+  try {
+    const a = new URL(article ?? ""), f = new URL(final ?? "");
+    const ap = a.pathname.replace(/\/+$/, ""), fp = f.pathname.replace(/\/+$/, "");
+    const slug = ap.split("/").pop() ?? "";
+    return ap.length > 1 && (fp.length <= 1 || (slug.length > 3 && !fp.includes(slug)));
+  } catch { return false; }
+}
+/** Same host with/without "www." (the site's own public address, used once when a bare-domain redirect lands on the homepage). */
+export function wwwVariant(url: string) { const u = new URL(url); u.hostname = u.hostname.startsWith("www.") ? u.hostname.slice(4) : `www.${u.hostname}`; return u.toString(); }
+/** The page H1/title must reasonably match the candidate headline before its body is accepted. */
+export function titleMatches(pageTitle: string | null | undefined, headline: string) {
+  const t = (x: string) => new Set(x.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]+/g, " ").split(" ").filter((w) => w.length > 2));
+  const a = t(pageTitle ?? ""), b = t(headline); if (!a.size || !b.size) return false;
+  let n = 0; for (const w of b) if (a.has(w)) n++;
+  return n / b.size >= 0.6;
 }

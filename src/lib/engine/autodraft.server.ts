@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
 import { briefFacts, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
-import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, urlDate, type EvidenceRecord } from "./evidence";
+import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
 const STRONG_INDUSTRY = INDUSTRY_KEYWORDS.filter((k) => !["distributor", "distribuidor", "pyramid", "pirámide"].includes(k));
 /** Strong relevance before any AI: a non-generic matched company named in the story, or a strong direct-selling term. */
@@ -55,7 +55,9 @@ export async function autoDraftOnce(db: Db) {
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
   const rule = (t: { details: unknown }) => (t.details as { rule?: string } | null)?.rule;
   const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
-    ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string))))).map((t) => t.signal_id as string));
+    ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string)))) &&
+    // One-time reopen: these seven were judged "insufficient" on the homepage text saved instead of the article (new holds carry rule extract_v1).
+    !(t.event_type === "AUTO_BRIEF_INSUFFICIENT" && !rule(t) && DATE_REOPEN.has(t.signal_id as string))).map((t) => t.signal_id as string));
 
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
@@ -110,9 +112,11 @@ export async function autoDraftOnce(db: Db) {
     if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "date_v3", published_at: pub, date_source: dateSource, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
     // Sufficiency and input size (no AI on weak or oversized sources).
     const text = (fullRec?.body_text ?? source).trim();
+    const pageTitle = (records.find((r) => r.evidence_kind === "full_source") as { title?: string | null } | undefined)?.title;
+    if (fullRec && !titleMatches(pageTitle, s.headline)) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "extract_v1", reason: "page title does not match the candidate headline", page_title: pageTitle ?? null, needs: "editor review", ai_calls: 0 }); continue; }
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.
     const wire = verifiedWireRelease(s.url, text, coNames, pub);
-    if (briefFacts(text, s.headline).length < 2) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { reason: "fewer than 2 substantive facts", needs: "editor review", ai_calls: 0 }); continue; }
+    if (briefFacts(text, s.headline).length < 2) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "extract_v1", reason: "fewer than 2 substantive facts", needs: "editor review", ai_calls: 0 }); continue; }
     const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
     if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 
