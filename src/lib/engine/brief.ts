@@ -148,3 +148,38 @@ export function buildBrief(i: { headline: string; label: string; subject: string
     open_questions: [],
   };
 }
+
+/**
+ * Pre-AI sufficiency (deterministic): identifiable protagonist + specific event + ≥2 distinct verifiable detail KINDS.
+ * Figures are required only for financial results (with a period). Promotional adjectives never count; each kind counts once.
+ */
+export function sufficiency(text: string, headline: string, companyNames: string[] = []) {
+  const t = text.replace(/\s+/g, " ");
+  const all = `${headline} ${t}`;
+  const has = (re: RegExp) => re.test(t);
+  const protagonist = companyNames.some((n) => n.length > 2 && all.toLowerCase().includes(n.toLowerCase()))
+    || /\b[A-Z][\w&.-]+(?: [A-Z][\w&.-]+)* (Inc|Corp|Corporation|LLC|Ltd|Limited|plc|AG|SA|AB|ASA|Group|Company)\b\.?/.test(all)
+    || /\b[A-Z][a-z]+ [A-Z][a-z]+, (?:the company's |its )?(?:[A-Z][a-z]+ )*(CEO|Chief|President|Officer|Director|Founder|Chair)/.test(t);
+  const financial = /\b(results?|sales|revenue|earnings|profit|quarter|Q[1-4]|H[12]|half[- ]year|fiscal)\b/i.test(headline);
+  const event = financial || /\b(launch|launches|launched|debut|debuts|unveil|introduc|appoint|names|named|hire|promot|partner|alliance|collaborat|agreement|expan|enter|opens?|opening|event|convention|summit|tour|host|award|acquir|merger|announc|reports?|restructur|relocat|rebrand)/i.test(headline);
+  const kinds = new Set<string>();
+  if (/\b(19|20)\d{2}\b|\b(January|February|March|April|May|June|July|August|September|October|November|December)\b|\b(Q[1-4]|H[12]|first|second|third|fourth) (quarter|half)\b/i.test(t)) kinds.add("date_or_period");
+  if (has(/(\$|€|£)\s?\d|\d+(\.\d+)?\s?%|\b\d[\d,.]*\s?(million|billion|thousand|units|countries|markets|members|distributors|consultants|employees|stores|products)\b/i)) kinds.add("figure");
+  if (has(/[\u201c"][^\u201d"]{20,}[\u201d"][^.]{0,120}\b(said|says|stated|added|noted)\b|\b(said|says|stated)\b[^.]{0,80}[\u201c"][^\u201d"]{20,}[\u201d"]/)) kinds.add("attributed_statement");
+  if (has(/\b[A-Z][a-z]+ [A-Z][a-z]+(?: [A-Z][a-z]+)?,? (?:the company's |its |as )?(?:new )?(?:[A-Z][a-z]+ )*(CEO|Chief|President|Officer|Director|Founder|Chair|Vice President|General Manager)\b/)) kinds.add("person_and_role");
+  if (has(/\b(University|College|Association|Foundation|Institute|Federation|Council|Ministry|Hospital|Agency)\b/)) kinds.add("institution");
+  if (has(/\b(in|across|to|throughout) (the )?(United States|U\.S\.|Canada|Mexico|Brazil|Colombia|Peru|Chile|Argentina|Spain|Portugal|United Kingdom|U\.K\.|UK|Germany|France|Italy|Poland|Korea|Japan|China|Taiwan|India|Indonesia|Malaysia|Philippines|Thailand|Vietnam|Australia|Europe|Asia|Latin America|Africa|Middle East|Nordic|[A-Z][a-z]+, [A-Z][a-z]+)\b|\b(Korea|Korean|Korea-made)\b/.test(t)) kinds.add("market_or_location");
+  // A named product/program: a multi-word Capitalized name beyond the protagonist (from the headline or text).
+  const names = [...all.matchAll(/\b([A-Z][\w-]*(?: [A-Z][\w-]*){1,4})\b/g)].map((m) => m[1]!).filter((n) => !companyNames.some((c) => c && n.toLowerCase() === c.toLowerCase()) && !/^(The|This|Our|We|In|On|At|For|By|Read More|Daily News)\b/.test(n));
+  if (names.some((n) => /(Edit|Collection|Program|Programme|Platform|Line|Series|Kit|System|Edition|Tour|Division|Initiative|Academy|Summit|Conference|Balm|Gel|Patches|Serum|Cream|Shake|Supplement|App)\b/.test(n))) kinds.add("named_product_or_program");
+  if ((t.match(/ - [A-Z][^-]{15,}/g) ?? []).length >= 2 || /\b(featuring|includ(es|ing)|made with|contains?|consists? of)\b[^.]{10,}/i.test(t)) kinds.add("components_or_features");
+  if (has(/\b(will (launch|open|begin|start|be available|expand|host|roll out)|plans? to|is expected to|scheduled (for|to))\b/i)) kinds.add("next_step");
+  if (has(/\b(aims? to|goal (is|of)|designed to|in order to|to support|to help)\b/i)) kinds.add("stated_objective");
+  const details = [...kinds];
+  const reasons: string[] = [];
+  if (!protagonist) reasons.push("no identifiable company, organization or named person with role");
+  if (!event) reasons.push("no specific event");
+  if (details.length < 2) reasons.push("fewer than 2 verifiable details");
+  if (financial && !(kinds.has("figure") && kinds.has("date_or_period"))) reasons.push("financial result without period and figure");
+  return { ok: reasons.length === 0, protagonist, event, financial, details, reasons };
+}
