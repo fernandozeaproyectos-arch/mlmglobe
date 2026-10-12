@@ -10,7 +10,7 @@ const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").tri
 // Second one-time pass: only Mary Kay (company link fixed) and The Real Brokerage (title fixed).
 export const REEVAL_V2 = ["1eb050e3-db92-453c-800a-513e640f8abe", "27e4a232-d538-4648-9afc-0c29dfcf842c"];
 
-export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: readonly string[] = DATE_REOPEN, marker = "SECONDARY_POLICY_REEVAL") {
+export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Iterable<string> = DATE_REOPEN, marker = "SECONDARY_POLICY_REEVAL") {
   const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", marker);
   if (count) return { skipped: "already re-evaluated" };
   const { autoPublish } = await import("./autopublish.server");
