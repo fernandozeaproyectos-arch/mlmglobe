@@ -10,6 +10,8 @@ const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").tri
 // Final one-time pass: Mary Kay (ES/PT), The Real Brokerage and the factual USANA version. Marker must match ^[A-Z_]+$.
 export const REEVAL_FINAL = ["1eb050e3-db92-453c-800a-513e640f8abe", "27e4a232-d538-4648-9afc-0c29dfcf842c", "77167347-218d-48ce-8279-d1970d4f309a"];
 
+export const REEVAL_USANA = ["1eb050e3-db92-453c-800a-513e640f8abe"];
+
 export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Iterable<string> = DATE_REOPEN, marker = "SECONDARY_POLICY_REEVAL") {
   const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", marker);
   if (count) return { skipped: "already re-evaluated" };
