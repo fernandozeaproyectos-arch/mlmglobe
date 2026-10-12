@@ -7,12 +7,15 @@ import type { Draft } from "./grounding";
 
 const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-export async function reevaluateSecondaryDrafts(db: SupabaseClient) {
-  const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "SECONDARY_POLICY_REEVAL");
+// Second one-time pass: only Mary Kay (company link fixed) and The Real Brokerage (title fixed).
+export const REEVAL_V2 = ["1eb050e3-db92-453c-800a-513e640f8abe", "27e4a232-d538-4648-9afc-0c29dfcf842c"];
+
+export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Iterable<string> = DATE_REOPEN, marker = "SECONDARY_POLICY_REEVAL") {
+  const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", marker);
   if (count) return { skipped: "already re-evaluated" };
   const { autoPublish } = await import("./autopublish.server");
   const results: Record<string, unknown>[] = [];
-  for (const sid of DATE_REOPEN) {
+  for (const sid of signals) {
     const { data: sig } = await db.from("watch_signals").select("id,headline,article_id").eq("id", sid).maybeSingle();
     const s = sig as { id: string; headline: string; article_id: string | null } | null;
     if (!s?.article_id) { results.push({ signal: sid, outcome: "no_draft" }); continue; }
@@ -56,6 +59,6 @@ export async function reevaluateSecondaryDrafts(db: SupabaseClient) {
     await db.from("editorial_events").insert({ event_type: out["outcome"] as string, signal_id: sid, article_id: a.id, details: { policy: "low_risk_secondary_v1", results: out } } as never);
     results.push(out);
   }
-  await db.from("editorial_events").insert({ event_type: "SECONDARY_POLICY_REEVAL", details: { results } } as never);
+  await db.from("editorial_events").insert({ event_type: marker, details: { results } } as never);
   return { results };
 }
