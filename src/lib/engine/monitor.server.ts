@@ -67,7 +67,11 @@ export async function tick(db: Admin, onlyId?: string) {
     const list = (due ?? []) as { id: string; url: string; feed_url: string | null; content_hash: string | null }[];
     if (onlyId && !list.length) return { processed: 0, results: [], skipped: "source is not eligible (paused, needs credentials, blocks automation, failed 3 times or already running)" };
     const results = [];
-    for (const s of list) results.push({ id: s.id, ...(await runSource(db, s)) });
+    for (const s of list) {
+      results.push({ id: s.id, ...(await runSource(db, s)) });
+      // News feeds (RSS) are re-checked every scheduled run so fresh stories are not held behind a daily cadence.
+      if (s.feed_url) await db.from("watchlist_items").update({ next_due_at: new Date(Date.now() + 20 * 60_000).toISOString() } as never).eq("id", s.id);
+    }
     return { processed: results.length, results };
   } finally {
     await rpc(db, "engine_release_lease", { p_holder: holder });
