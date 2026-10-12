@@ -14,8 +14,11 @@ export const withoutVerifySection = (h: string) => h.replace(VERIFY_SECTION, "")
 /** Source types that are first-party official (company or regulator), never wire/distribution services. */
 export const FAST_TRACK_TYPES = new Set(["official_site", "newsroom", "regulator", "company_statement"]);
 /** Fast track: verified first-party official source in the top two tiers with the full article saved. */
-export const fastTrackEligible = (p: { tier: string | null; verification_status: string | null; source_type: string | null } | null, hasFullSource: boolean) =>
-  !!p && p.verification_status === "verified" && ["tier_a", "tier_b"].includes(p.tier ?? "") && FAST_TRACK_TYPES.has(p.source_type ?? "") && hasFullSource;
+export const fastTrackEligible = (p: { tier: string | null; verification_status: string | null; source_type: string | null } | null, hasFullSource: boolean, lowRiskSecondary = false) =>
+  !!p && p.verification_status === "verified" && hasFullSource && (
+    (["tier_a", "tier_b"].includes(p.tier ?? "") && FAST_TRACK_TYPES.has(p.source_type ?? "")) ||
+    // Low-risk story from a verified secondary media source: same sentence-by-sentence evidence check, no sensitive claims.
+    (lowRiskSecondary && ["tier_c", "tier_d"].includes(p.tier ?? "") && p.source_type === "media"));
 /** Claims that must never become MLMGlobe facts automatically. */
 const SENSITIVE_CLAIMS = /\b(income|earn\w*|commissions?|get rich|cures?|treats?|clinically|heal(?!th\b)\w*|disease|guarantee\w*|best[- ]selling|number one|#1|lawsuit|court|fine[ds]?|penalt\w*|illegal)\b/i;
 

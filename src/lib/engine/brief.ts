@@ -183,3 +183,10 @@ export function sufficiency(text: string, headline: string, companyNames: string
   if (financial && !(kinds.has("figure") && kinds.has("date_or_period"))) reasons.push("financial result without period and figure");
   return { ok: reasons.length === 0, protagonist, event, financial, details, reasons };
 }
+
+/** Low-risk categories a secondary media source (e.g. Direct Selling News) may auto-publish after every check passes. */
+export const LOW_RISK_SECONDARY_TYPES = new Set<EventType>(["leadership", "partnership", "launch", "expansion", "event"]);
+const SENSITIVE_TOPIC = /\b(hormon\w*|therap\w*|medic\w*|clinic\w*|cellular health|stem cells?|disease|cure\w*|treat\w*|heal(?!th\b)\w*|income|earn(ings?|ed|s)?|commission\w*|compensation|lawsuit|court|regulat\w*|investigat\w*|closure|bankrupt\w*|safety|recall\w*)\b/i;
+export function isLowRiskSecondary(type: EventType, text: string) {
+  return LOW_RISK_SECONDARY_TYPES.has(type) && !SENSITIVE_TOPIC.test(text);
+}

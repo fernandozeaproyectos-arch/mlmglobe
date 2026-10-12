@@ -26,3 +26,19 @@ describe("pre-AI sufficiency", () => {
     expect(r.reasons).toContain("financial result without period and figure");
   });
 });
+import { isLowRiskSecondary } from "./brief";
+import { fastTrackEligible } from "./autopublish";
+describe("low-risk secondary policy", () => {
+  it("launch/partnership allowed; health, results stay in review", () => {
+    expect(isLowRiskSecondary("launch", "Mary Kay launches K-Beauty Texture Edit skincare collection")).toBe(true);
+    expect(isLowRiskSecondary("partnership", "USANA partners with University of Utah")).toBe(true);
+    expect(isLowRiskSecondary("expansion", "New U Life expands hormone health platform")).toBe(false);
+    expect(isLowRiskSecondary("results", "Zinzino Q3 sales")).toBe(false);
+  });
+  it("fast track for verified tier D media only when low risk", () => {
+    const p = { tier: "tier_d", verification_status: "verified", source_type: "media" };
+    expect(fastTrackEligible(p, true, true)).toBe(true);
+    expect(fastTrackEligible(p, true, false)).toBe(false);
+    expect(fastTrackEligible({ ...p, verification_status: "unverified" }, true, true)).toBe(false);
+  });
+});

@@ -15,7 +15,7 @@ async function fetchText(url: string) {
   } catch { return null; }
 }
 
-export async function autoPublish(db: Db, articleId: string, opts: { publish?: boolean; signalId?: string; extraEvidence?: string } = {}): Promise<AutoResult> {
+export async function autoPublish(db: Db, articleId: string, opts: { publish?: boolean; signalId?: string; extraEvidence?: string; lowRiskSecondary?: boolean } = {}): Promise<AutoResult> {
   const log = (event_type: string, details: Record<string, unknown>) =>
     db.from("editorial_events").insert({ event_type, article_id: articleId, details } as never);
   const { data: a } = await db.from("articles").select("id,state,title,dek,body_html,editorial_risk,primary_source_id").eq("id", articleId).maybeSingle();
@@ -31,7 +31,7 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
     ? await db.from("watch_signals").select("id,headline").eq("id", opts.signalId).maybeSingle() // ES/PT version of the same story
     : await db.from("watch_signals").select("id,headline").eq("article_id", articleId).maybeSingle();
   const { data: ev } = sig ? await db.from("source_evidence").select("body_text,evidence_kind").eq("signal_id", sig.id) : { data: [] };
-  const fastTrack = fastTrackEligible(p as never, ((ev ?? []) as { evidence_kind?: string; body_text: string | null }[]).some((r) => r.evidence_kind === "full_source" && (r.body_text ?? "").length >= 200));
+  const fastTrack = fastTrackEligible(p as never, ((ev ?? []) as { evidence_kind?: string; body_text: string | null }[]).some((r) => r.evidence_kind === "full_source" && (r.body_text ?? "").length >= 200), !!opts.lowRiskSecondary);
   const evRows = (ev ?? []) as { body_text: string | null; evidence_kind?: string }[];
   const evidence = evRows.map((r) => r.body_text ?? "").join("\n\n") + (opts.extraEvidence ? `\n\n${opts.extraEvidence}` : "");
   // Company-response search: the announcement itself, not court filings (a complaint or order recounts the party's past

@@ -5,7 +5,7 @@ import { verifiedWireRelease, wirePlatform } from "./wire";
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
-import { sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
+import { isLowRiskSecondary, sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
@@ -24,7 +24,7 @@ export const DAILY_MAX = 12; // canonical stories per 24 h; EN+ES+PT count once
 export const COVERS = { corporate: "a1b2c3d4-0000-4000-8000-000000000001", industry: "a1b2c3d4-0000-4000-8000-000000000002" } as const;
 const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"];
 // The seven Direct Selling News leads held on 2026-10-10 only because the URL date was not read (one-time reopen; new holds carry rule date_v2).
-const DATE_REOPEN = new Set(["15f21493-bbd2-4a37-8804-0a3e88ce56e5", "1eb050e3-db92-453c-800a-513e640f8abe", "ecb95af8-6f99-4536-a8d9-1066f6a0dfab", "1092692c-51e7-4fe5-afd9-26da453e70ac", "77167347-218d-48ce-8279-d1970d4f309a", "27e4a232-d538-4648-9afc-0c29dfcf842c", "676af538-e763-4020-972f-baf7d7036cb8"]);
+export const DATE_REOPEN = new Set(["15f21493-bbd2-4a37-8804-0a3e88ce56e5", "1eb050e3-db92-453c-800a-513e640f8abe", "ecb95af8-6f99-4536-a8d9-1066f6a0dfab", "1092692c-51e7-4fe5-afd9-26da453e70ac", "77167347-218d-48ce-8279-d1970d4f309a", "27e4a232-d538-4648-9afc-0c29dfcf842c", "676af538-e763-4020-972f-baf7d7036cb8"]);
 
 /** A specific, identifiable story: not a page-change snapshot, and a URL that points below the site root. */
 export function isRealStory(headline: string, url: string | null) {
@@ -187,20 +187,24 @@ export async function autoDraftOnce(db: Db) {
       const reasons: string[] = [];
       if (REVIEW_TYPES.has(type)) reasons.push(`event_type_requires_editor: ${type}`);
       if (isGenericTitle(g.title)) reasons.push("generic_title");
-      if (!["tier_a", "tier_b"].includes(w.tier) && !(wire && companyId)) reasons.push(`secondary_source_only: ${w.label} — needs primary confirmation by an editor`);
-      if (g.removed || g.open_questions.length) reasons.push("ai_text_not_fully_supported_by_source");
+      const secondary = !["tier_a", "tier_b"].includes(w.tier) && !(wire && companyId);
+      const lowRisk = secondary && isLowRiskSecondary(type, `${s.headline} ${g.title} ${g.dek} ${g.body_paragraphs.join(" ")}`);
+      if (secondary && !lowRisk) reasons.push(`secondary_source_only: ${w.label} — needs primary confirmation by an editor`);
+      if (lowRisk && Object.keys(pending).length) reasons.push(`missing_language: ${Object.keys(pending).join(",")}`);
+      // Low-risk secondary: the "To verify" list is checked sentence by sentence against the full article in autoPublish.
+      if (!lowRisk && (g.removed || g.open_questions.length)) reasons.push("ai_text_not_fully_supported_by_source");
       const all = [enId, ...versions.map((v) => v.id)];
       if (reasons.length) {
         for (const a of all) await log("EDITORIAL_REVIEW", s.id, { reasons, sources: [s.url] }, a);
         return { drafted: s.id, articleId: enId, decision: "EDITORIAL_REVIEW", reasons, versions: versions.map((v) => v.lang), pending };
       }
       const { autoPublish } = await import("./autopublish.server");
-      const auto = await autoPublish(db, enId).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
+      const auto = await autoPublish(db, enId, { lowRiskSecondary: lowRisk }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message], state: "draft" }));
       const out: Record<string, unknown> = { en: auto };
       if (auto.outcome === "published") {
         for (const v of versions) {
           if (v.removed) { out[v.lang] = { outcome: "needs_editorial_review", reasons: ["translation_text_not_supported"] }; continue; }
-          out[v.lang] = await autoPublish(db, v.id, { signalId: s.id, extraEvidence: `${g.title} ${g.dek} ${g.body_paragraphs.join(" ")} ${JSON.stringify(en.facts)}` }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
+          out[v.lang] = await autoPublish(db, v.id, { signalId: s.id, lowRiskSecondary: lowRisk, extraEvidence: `${g.title} ${g.dek} ${g.body_paragraphs.join(" ")} ${JSON.stringify(en.facts)}` }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
         }
       }
       await log(auto.outcome === "published" ? "AUTO_PUBLISH" : "EDITORIAL_REVIEW", s.id, { results: out, sources: [s.url] }, enId);
