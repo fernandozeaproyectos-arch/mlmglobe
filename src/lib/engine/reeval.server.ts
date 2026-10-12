@@ -7,8 +7,8 @@ import type { Draft } from "./grounding";
 
 const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
-// Second one-time pass: only Mary Kay (company link fixed) and The Real Brokerage (title fixed).
-export const REEVAL_V2 = ["1eb050e3-db92-453c-800a-513e640f8abe", "27e4a232-d538-4648-9afc-0c29dfcf842c"];
+// Final one-time pass: Mary Kay (ES/PT), The Real Brokerage and the factual USANA version. Marker must match ^[A-Z_]+$.
+export const REEVAL_FINAL = ["1eb050e3-db92-453c-800a-513e640f8abe", "27e4a232-d538-4648-9afc-0c29dfcf842c", "77167347-218d-48ce-8279-d1970d4f309a"];
 
 export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Iterable<string> = DATE_REOPEN, marker = "SECONDARY_POLICY_REEVAL") {
   const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", marker);
@@ -54,8 +54,9 @@ export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Ite
     if (versions.length < 2) { out["outcome"] = "EDITORIAL_REVIEW"; out["reason"] = "missing language"; results.push(out); continue; }
     const r = await autoPublish(db, a.id, { lowRiskSecondary: true, signalId: sid }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
     out["en"] = r;
-    if (r.outcome === "published") for (const v of versions) out[v.lang] = await autoPublish(db, v.id, { lowRiskSecondary: true, signalId: sid, extraEvidence: enText }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
-    out["outcome"] = r.outcome === "published" ? "AUTO_PUBLISH" : "EDITORIAL_REVIEW";
+    const enLive = r.outcome === "published" || a.state === "published";
+    if (enLive) for (const v of versions) out[v.lang] = await autoPublish(db, v.id, { lowRiskSecondary: true, signalId: sid, extraEvidence: enText }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
+    out["outcome"] = enLive ? "AUTO_PUBLISH" : "EDITORIAL_REVIEW";
     await db.from("editorial_events").insert({ event_type: out["outcome"] as string, signal_id: sid, article_id: a.id, details: { policy: "low_risk_secondary_v1", results: out } } as never);
     results.push(out);
   }
