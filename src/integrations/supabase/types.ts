@@ -4693,6 +4693,7 @@ export type Database = {
           normalized_url: string
           notes: string | null
           owner_profile_id: string | null
+          poll_interval_minutes: number | null
           query_template: string | null
           requires_credentials: boolean
           requires_subscription: boolean
@@ -4732,6 +4733,7 @@ export type Database = {
           normalized_url: string
           notes?: string | null
           owner_profile_id?: string | null
+          poll_interval_minutes?: number | null
           query_template?: string | null
           requires_credentials?: boolean
           requires_subscription?: boolean
@@ -4771,6 +4773,7 @@ export type Database = {
           normalized_url?: string
           notes?: string | null
           owner_profile_id?: string | null
+          poll_interval_minutes?: number | null
           query_template?: string | null
           requires_credentials?: boolean
           requires_subscription?: boolean
