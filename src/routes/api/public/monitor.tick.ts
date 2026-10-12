@@ -34,6 +34,8 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
               const runs: unknown[] = [];
               for (let i = 0; i < 2; i++) { const r = await autoDraftOnce(supabaseAdmin as never); runs.push(r); if ((r as { skipped?: string }).skipped && !(r as { signal?: string }).signal) break; }
               autoDraft = runs;
+              const { reevaluateSecondaryDrafts } = await import("@/lib/engine/reeval.server");
+              runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never).catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
             } catch (e) {
               autoDraft = { error: (e as Error).message.slice(0, 200) };
             } finally {
