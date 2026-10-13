@@ -89,7 +89,7 @@ export function eventType(h: string): EventType {
   if (/\b(appoint\w*|names?|named|promot\w*|hires?|ceo|chief|president|steps? down|retir\w*|resign\w*|successor)\b/.test(t)) return "leadership";
   if (/\b(acquir\w*|acquisition|merger|merges?)\b/.test(t)) return "acquisition";
   if (/\b(partner\w*|alliance|agreement|collaborat\w*)\b/.test(t)) return "partnership";
-  if (/\blaunch\w*|introduc\w*|unveil\w*/.test(t)) return "launch";
+  if (/\blaunch\w*|introduc\w*|unveil\w*|debut\w*/.test(t)) return "launch";
   if (/\b(expan\w*|enters?|entry|opens?|opening)\b/.test(t)) return "expansion";
   if (/\b(convention|summit|conference|event|award\w*|recogni\w*|honou?r\w*)\b/.test(t)) return "event";
   return "other";
