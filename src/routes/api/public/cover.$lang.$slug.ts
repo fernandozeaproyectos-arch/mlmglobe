@@ -25,12 +25,13 @@ export const Route = createFileRoute("/api/public/cover/$lang/$slug")({
         if (!path) return new Response("Not found", { status: 404 });
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: m } = await supabaseAdmin.from("media_assets").select("rights_status,storage_path").eq("storage_path", path).maybeSingle();
-        if (!m || !APPROVED.includes(m.rights_status as string) || m.storage_path !== path || !path.endsWith(".webp")) {
+        const type = path.endsWith(".webp") ? "image/webp" : path.endsWith(".jpg") ? "image/jpeg" : path.endsWith(".png") ? "image/png" : null;
+        if (!m || !APPROVED.includes(m.rights_status as string) || m.storage_path !== path || !type) {
           return new Response("Not found", { status: 404 });
         }
         const { data: blob, error } = await supabaseAdmin.storage.from("media-variants").download(path);
         if (error || !blob) return new Response("Not found", { status: 404 });
-        return new Response(blob, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+        return new Response(blob, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
       },
     },
   },
