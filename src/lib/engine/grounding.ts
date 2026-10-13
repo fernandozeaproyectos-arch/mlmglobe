@@ -63,6 +63,8 @@ function entityIndex(source: string) {
 export function entitySupported(name: string, source: string, idx = entityIndex(source)) {
   const n = nameNorm(name); if (!n) return true;
   if (idx.text.includes(` ${n} `)) return true;
+  // ES/PT country names translated from the English source ("the US" -> "Estados Unidos").
+  if (/^(estados unidos|eua|ee uu)$/.test(n) && /\b(u\.?s\.?a?|united states)\b/i.test(source)) return true;
   const words = n.split(" ");
   const initials = words.filter((w) => !STOPW.has(w)).map((w) => w[0]).join("");
   if (initials.length >= 2 && idx.acronyms.has(initials)) return true; // e.g. Federal Trade Commission <-> FTC

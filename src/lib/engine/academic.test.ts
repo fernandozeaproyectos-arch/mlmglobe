@@ -16,3 +16,7 @@ describe("grounding punctuation", () => {
   it("quote closing period vs comma", () => expect(unsupportedClaims('She called it "a big change for our team."', "“it is a big change for our team,” said she")).toEqual([]));
   it("unsupported quote still flagged", () => expect(unsupportedClaims('She said "a total revolution in sports."', "it is a big change for our team")).not.toEqual([]));
 });
+describe("country translation", () => {
+  it("Estados Unidos supported by the US", () => expect(unsupportedClaims("La empresa opera en Estados Unidos y México.", "entrepreneurs in both Mexico and the US and México")).toEqual([]));
+  it("Estados Unidos without US in source is flagged", () => expect(unsupportedClaims("La empresa opera en Estados Unidos.", "entrepreneurs in Mexico")).not.toEqual([]));
+});
