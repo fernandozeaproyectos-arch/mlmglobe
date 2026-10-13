@@ -123,7 +123,7 @@ function Detail() {
         {a.image_path && (
           <figure className="mt-8">
             <img src={coverUrl(lang, a.slug, a.image_path)} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
-            {a.image_caption?.startsWith("wm|") ? <CommonsCredit caption={a.image_caption} credit={a.image_credit ?? ""} lang={lang} /> : (a.image_caption || a.image_credit) && (
+            {/^(wm|ov)\|/.test(a.image_caption ?? "") ? <CommonsCredit caption={a.image_caption} credit={a.image_credit ?? ""} lang={lang} /> : (a.image_caption || a.image_credit) && (
               <figcaption className="mt-2 text-sm text-muted-foreground">
                 {a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit && <span>{a.image_credit}</span>}
               </figcaption>
@@ -282,14 +282,15 @@ function Detail() {
 
 /** Wikimedia Commons attribution: caption holds "wm|authorUrl|fileUrl|licenseUrl|adapted"; credit holds "Author / Wikimedia Commons — License". */
 function CommonsCredit({ caption, credit, lang }: { caption: string; credit: string; lang: string }) {
-  const [, authorUrl, fileUrl, licenseUrl, adapted] = caption.split("|");
-  const m = credit.match(/^(.*) \/ Wikimedia Commons — (.*)$/);
+  const [kind, authorUrl, fileUrl, licenseUrl, adapted, repo] = caption.split("|");
+  const ov = kind === "ov";
+  const m = ov ? credit.match(/^(.*) \/ .*, via Openverse — (.*)$/) : credit.match(/^(.*) \/ Wikimedia Commons — (.*)$/);
   const author = m?.[1] ?? credit, license = m?.[2] ?? "";
   const T = ({ en: ["Illustrative image. Photo: ", " Adapted for editorial format."], es: ["Imagen ilustrativa. Foto: ", " Adaptada para formato editorial."], pt: ["Imagem ilustrativa. Foto: ", " Adaptada para formato editorial."] } as Record<string, [string, string]>)[lang] ?? ["Illustrative image. Photo: ", " Adapted for editorial format."];
   const A = ({ href, children }: { href: string | undefined; children: ReactNode }) => <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
   return (
     <figcaption className="mt-2 text-sm text-muted-foreground">
-      {T[0]}<A href={authorUrl || fileUrl}>{author}</A> / <A href={fileUrl}>Wikimedia Commons</A> — {licenseUrl ? <A href={licenseUrl}>{license}</A> : license}{adapted === "1" && T[1]}
+      {T[0]}<A href={authorUrl || fileUrl}>{author}</A> / {ov ? <><A href={fileUrl}>{repo}</A>, via <A href="https://openverse.org">Openverse</A></> : <A href={fileUrl}>Wikimedia Commons</A>} — {licenseUrl ? <A href={licenseUrl}>{license}</A> : license}{adapted === "1" && T[1]}
     </figcaption>
   );
 }
