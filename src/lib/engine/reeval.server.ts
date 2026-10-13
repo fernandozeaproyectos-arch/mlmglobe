@@ -43,6 +43,8 @@ export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Ite
         if (error || !art) throw new Error(error?.message ?? "insert failed");
         const aid = (art as { id: string }).id;
         await db.from("translations").insert({ source_article_id: a.id, target_article_id: aid } as never);
+        const { data: subs } = await db.from("article_companies").select("company_id,response_required").eq("article_id", a.id);
+        if (subs?.length) await db.from("article_companies").insert((subs as { company_id: string; response_required: boolean }[]).map((x) => ({ ...x, article_id: aid })) as never);
         if (a.primary_source_id) await db.rpc("set_article_primary_source" as never, { p_article_id: aid, p_source_id: a.primary_source_id } as never);
         versions.push({ id: aid, lang });
         aiNote = { lang, model: WRITER_MODEL, ...loc.usage, retries: loc.retries };
