@@ -191,9 +191,8 @@ export async function autoDraftOnce(db: Db) {
       const secondary = !["tier_a", "tier_b"].includes(w.tier) && !(wire && companyId);
       const lowRisk = secondary && isLowRiskSecondary(type, `${s.headline} ${g.title} ${g.dek} ${g.body_paragraphs.join(" ")}`);
       if (secondary && !lowRisk) reasons.push(`secondary_source_only: ${w.label} — needs primary confirmation by an editor`);
-      if (lowRisk && Object.keys(pending).length) reasons.push(`missing_language: ${Object.keys(pending).join(",")}`);
       // Low-risk secondary: the "To verify" list is checked sentence by sentence against the full article in autoPublish.
-      if (!lowRisk && (g.removed || g.open_questions.length)) reasons.push("ai_text_not_fully_supported_by_source");
+      if (!lowRisk && g.open_questions.length) reasons.push("ai_text_not_fully_supported_by_source");
       const all = [enId, ...versions.map((v) => v.id)];
       if (reasons.length) {
         for (const a of all) await log("EDITORIAL_REVIEW", s.id, { reasons, sources: [s.url] }, a);
@@ -204,7 +203,6 @@ export async function autoDraftOnce(db: Db) {
       const out: Record<string, unknown> = { en: auto };
       if (auto.outcome === "published") {
         for (const v of versions) {
-          if (v.removed) { out[v.lang] = { outcome: "needs_editorial_review", reasons: ["translation_text_not_supported"] }; continue; }
           out[v.lang] = await autoPublish(db, v.id, { signalId: s.id, lowRiskSecondary: lowRisk, extraEvidence: `${g.title} ${g.dek} ${g.body_paragraphs.join(" ")} ${JSON.stringify(en.facts)}` }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
         }
       }

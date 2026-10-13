@@ -55,7 +55,6 @@ export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Ite
     const lowRisk = isLowRiskSecondary(type, `${s.headline} ${enText}`);
     const out: Record<string, unknown> = { signal: sid, headline: s.headline, type, low_risk: lowRisk, ai: aiNote };
     if (!lowRisk) { out["outcome"] = "EDITORIAL_REVIEW"; out["reason"] = ["results", "results_date", "guidance"].includes(type) ? "financial results need official company confirmation" : "sensitive topic or category not authorized for secondary auto-publication"; results.push(out); continue; }
-    if (versions.length < 2) { out["outcome"] = "EDITORIAL_REVIEW"; out["reason"] = "missing language"; results.push(out); continue; }
     const r = await autoPublish(db, a.id, { lowRiskSecondary: true, signalId: sid }).catch((e) => ({ outcome: "needs_editorial_review", reasons: [(e as Error).message] }));
     out["en"] = r;
     const enLive = r.outcome === "published" || a.state === "published";
@@ -66,4 +65,12 @@ export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Ite
   }
   await db.from("editorial_events").insert({ event_type: marker, details: { results } } as never);
   return { results };
+}
+
+/** Signals from the last 7 days whose drafts are still held (never published, never rejected), newest first, max 12. */
+export async function recentHeldSignals(db: SupabaseClient, limit = 12) {
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data } = await db.from("watch_signals").select("id,article_id,articles:article_id(state)").gte("observed_at", since).not("article_id", "is", null).order("observed_at", { ascending: false }).limit(60);
+  return ((data ?? []) as unknown as { id: string; articles: { state: string } | null }[])
+    .filter((r) => ["draft", "in_review", "pending_verification"].includes(r.articles?.state ?? "")).slice(0, limit).map((r) => r.id);
 }

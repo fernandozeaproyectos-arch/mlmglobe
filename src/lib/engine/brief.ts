@@ -96,8 +96,8 @@ export function eventType(h: string): EventType {
 }
 /** Freshness window: periodic financial information 30 days, everything else 7 days. */
 export const freshnessDays = (t: EventType) => (["results", "results_date", "guidance"].includes(t) ? 30 : 7);
-/** Types that always go to an editor (financial, compensation, rankings, legal/regulatory, closures, unclassified). */
-export const REVIEW_TYPES = new Set<EventType>(["results", "results_date", "guidance", "legal", "ranking", "compensation", "closure", "other"]);
+/** Types that always go to an editor (financial, compensation, rankings, legal/regulatory, closures). General industry news ("other") follows the low-risk rules and the sensitive-topic filter. */
+export const REVIEW_TYPES = new Set<EventType>(["results", "results_date", "guidance", "legal", "ranking", "compensation", "closure"]);
 /** Industry/regulation neutral cover for financial, regulatory and general industry news; corporate cover otherwise. */
 /** Owned MLMGlobe category covers (no headline in the image; the page shows it). One per event family. */
 export const CATEGORY_COVERS = {
@@ -196,7 +196,7 @@ export function sufficiency(text: string, headline: string, companyNames: string
 }
 
 /** Low-risk categories a secondary media source (e.g. Direct Selling News) may auto-publish after every check passes. */
-export const LOW_RISK_SECONDARY_TYPES = new Set<EventType>(["leadership", "partnership", "launch", "expansion", "event"]);
+export const LOW_RISK_SECONDARY_TYPES = new Set<EventType>(["leadership", "partnership", "launch", "expansion", "event", "other"]);
 const SENSITIVE_TOPIC = /\b(hormon\w*|therap\w*|medic\w*|clinic\w*|cellular health|stem cells?|disease|cure\w*|treat\w*|heal(?!th\b)\w*|income|earn(ings?|ed|s)?|commission\w*|compensation|lawsuit|court|regulat\w*|investigat\w*|closure|bankrupt\w*|safety|recall\w*)\b/i;
 export function isLowRiskSecondary(type: EventType, text: string) {
   return LOW_RISK_SECONDARY_TYPES.has(type) && !SENSITIVE_TOPIC.test(text.replace(/\bearn(?:ed|s)?\s+(?:(?:a|an|the|his|her|their)\s+)?(?:\w+\s+)?(?:ph\.?\s?d\.?|doctorate|degree|diploma|mba|certification|award|recognition)/gi, " "));
