@@ -30,7 +30,7 @@ export function contextConflict(meta: string, query: string): boolean {
   const words = t.split(/[\s,;:()]+/).filter(Boolean);
   for (let i = 0; i < words.length; i++) {
     if (!INSTITUTION.test(words[i])) continue;
-    const near = [words[i - 1], words[i + 1], words[i + 2] === "the" ? words[i + 3] : words[i + 2]].filter((w) => w && /^[A-Z]/.test(w) && !/^(File|The|A|An)$/.test(w) && !/^(of|the)$/.test(w));
+    const near = [words[i - 2], words[i - 1], words[i + 1], words[i + 2] === "the" ? words[i + 3] : words[i + 2]].filter((w) => w && /^[A-Z]/.test(w) && !/^(File|The|A|An)$/.test(w) && !/^(of|the)$/.test(w));
     if (near.some((w) => !q.includes(w.toLowerCase().replace(/[^a-zà-ÿ]/g, "")))) return true;
   }
   if (/\b(?:hotel|university|college|school|stadium|arena|campus)\s+(?:of\s+)?[A-Z]/.test(t)) return true;
