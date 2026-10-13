@@ -20,15 +20,19 @@ export const QUERIES: Record<Family, string[]> = {
 export const EXCLUDED_FILES = new Set(["https://commons.wikimedia.org/wiki/File:Dark_violete_nail_polish_and_shimmer.jpg"]);
 const REJECT = /\b(people|person|persons|portrait|men|women|man|woman|girl|boy|crowd|selfie|logo|logos|trademark|brand|advertis|company|headquarters|salon|shop|store)\b/i;
 const strip = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-const INSTITUTION = /\b(hotel|hotels|resort|inn|casino|university|universidad|college|school|academy|campus|stadium|arena|mall|store|shop|tower|plaza|museum|church|cathedral|airport|station|inc|corp|corporation|ltd|llc|gmbh)\b/i;
+const INSTITUTION = /\b(hotel|hotels|resort|inn|casino|university|universidad|college|school|academy|campus|stadium|arena|mall|store|shop|tower|plaza|museum|church|cathedral|airport|station|goods|outlet|inc|corp|corporation|ltd|llc|gmbh)\b/i;
 /**
  * Context conflict: the metadata names a specific institution/building/place not present in the search query.
  * Rejects "Roosevelt Hotel", "Peak to Peak Charter School", "Hotel lobbies in New Orleans", "…, Lafayette, Colorado".
  */
 export function contextConflict(meta: string, query: string): boolean {
   const q = query.toLowerCase(), t = meta.replace(/_/g, " ");
-  const named = t.match(/\b(?:[A-Z][\w'’.-]+\s+){1,4}(?:of\s+(?:the\s+)?[A-Z][\w'’.-]+)?/g) ?? [];
-  if (named.some((n) => INSTITUTION.test(n) && !n.split(/\s+/).every((w) => q.includes(w.toLowerCase())))) return true;
+  const words = t.split(/[\s,;:()]+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    if (!INSTITUTION.test(words[i])) continue;
+    const near = [words[i - 1], words[i + 1], words[i + 2] === "the" ? words[i + 3] : words[i + 2]].filter((w) => w && /^[A-Z]/.test(w) && !/^(File|The|A|An)$/.test(w) && !/^(of|the)$/.test(w));
+    if (near.some((w) => !q.includes(w.toLowerCase().replace(/[^a-zà-ÿ]/g, "")))) return true;
+  }
   if (/\b(?:hotel|university|college|school|stadium|arena|campus)\s+(?:of\s+)?[A-Z]/.test(t)) return true;
   for (const m of t.matchAll(/\b(?:in|of|at)\s+((?:[A-Z][a-zé'’.-]+\s?){1,3})/g)) {
     const place = m[1].trim().toLowerCase();
