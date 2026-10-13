@@ -286,7 +286,7 @@ function CommonsCredit({ caption, credit, lang }: { caption: string; credit: str
   const m = credit.match(/^(.*) \/ Wikimedia Commons — (.*)$/);
   const author = m?.[1] ?? credit, license = m?.[2] ?? "";
   const T = ({ en: ["Illustrative image. Photo: ", " Adapted for editorial format."], es: ["Imagen ilustrativa. Foto: ", " Adaptada para formato editorial."], pt: ["Imagem ilustrativa. Foto: ", " Adaptada para formato editorial."] } as Record<string, [string, string]>)[lang] ?? ["Illustrative image. Photo: ", " Adapted for editorial format."];
-  const A = ({ href, children }: { href?: string; children: ReactNode }) => <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+  const A = ({ href, children }: { href: string | undefined; children: ReactNode }) => <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
   return (
     <figcaption className="mt-2 text-sm text-muted-foreground">
       {T[0]}<A href={authorUrl || fileUrl}>{author}</A> / <A href={fileUrl}>Wikimedia Commons</A> — {licenseUrl ? <A href={licenseUrl}>{license}</A> : license}{adapted === "1" && T[1]}
