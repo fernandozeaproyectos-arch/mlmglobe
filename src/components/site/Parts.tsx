@@ -1,3 +1,4 @@
+import { coverUrl } from "@/lib/public/seo";
 import type { ReactNode } from "react";
 import { fmtDate, path, t, type Lang } from "@/lib/public/i18n";
 import isotype from "@/assets/mlm-isotype.png.asset.json";
@@ -70,7 +71,7 @@ export function ArticleItem({ lang, a, size = "md", withImage = false, priority 
   const L = t(lang);
   const fmt = L.formats_map[a.format as keyof typeof L.formats_map] ?? "";
   const href = path(lang, "news", a.slug);
-  const img = withImage && a.image_path ? `/api/public/cover/${lang}/${a.slug}` : null;
+  const img = withImage && a.image_path ? coverUrl(lang, a.slug, a.image_path) : null;
   if (size === "lg") {
     return (
       <article className="group">

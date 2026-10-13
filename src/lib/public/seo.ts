@@ -60,3 +60,9 @@ export function publisher(origin: string, name: string) {
 
 export const stripHtml = (s: string | null | undefined) => (s ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 export const clip = (s: string, n = 155) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** Versioned cover URL: the version changes only when the cover file (image_path) changes, so caches refresh exactly then. */
+export function coverUrl(lang: string, slug: string, imagePath: string, origin = "") {
+  let h = 5381; for (const c of imagePath) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return `${origin}/api/public/cover/${lang}/${slug}?v=${h.toString(36)}`;
+}

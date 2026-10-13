@@ -63,6 +63,8 @@ function entityIndex(source: string) {
 export function entitySupported(name: string, source: string, idx = entityIndex(source)) {
   const n = nameNorm(name); if (!n) return true;
   if (idx.text.includes(` ${n} `)) return true;
+  // ES/PT country names translated from the English source ("the US" -> "Estados Unidos").
+  if (/^(estados unidos|eua|ee uu)$/.test(n) && /\b(u\.?s\.?a?|united states)\b/i.test(source)) return true;
   const words = n.split(" ");
   const initials = words.filter((w) => !STOPW.has(w)).map((w) => w[0]).join("");
   if (initials.length >= 2 && idx.acronyms.has(initials)) return true; // e.g. Federal Trade Commission <-> FTC
@@ -85,12 +87,16 @@ export function unsupportedClaims(rawText: string, rawSource: string, selfNames:
   const out: string[] = [];
   // A quarter is a claim like a figure: "Q4" needs "fourth quarter" (or "Q4") in the source.
   for (const m of rawText.matchAll(/\bQ([1-4])\b/g)) if (!src.includes(norm(`${ORD[Number(m[1]) - 1]} quarter`).trim())) out.push(`figure: ${m[0]}`);
-  for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!).trim())) out.push(`quote: "${m[1]}"`);
+  for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!.replace(/[.,;:!?]+\s*$/, "")).trim())) out.push(`quote: "${m[1]}"`); // closing punctuation may differ
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
   const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
   // Line breaks are structural separators (a heading and the next paragraph are never one name).
   for (const m of text.split(/\n+/).flatMap((line) => [...line.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'.-]*(?:[^\S\n]+[A-Z\u00C0-\u00DD][\p{L}'.-]*)+)/gu)])) {
-    const words = m[1]!.replace(/[.,]+$/, "").split(/\s+/); if (STOP.test(words[0]!)) words.shift();
+    let words = m[1]!.replace(/[.,]+$/, "").split(/\s+/);
+    // A sentence end inside the run ("USANA Foundation. According") separates two phrases; keep the first.
+    const cut = words.findIndex((w, i) => i < words.length - 1 && /[a-z\u00e0-\u00fd]{2,}\.$/i.test(w) && w.replace(/\./g, "").length > 2);
+    if (cut >= 0) words = words.slice(0, cut + 1).map((w, i) => (i === cut ? w.replace(/\.$/, "") : w));
+    if (STOP.test(words[0]!)) words.shift();
     if (words.length < 2) continue;
     // Capitalisation alone is not evidence: keep only the distinctive words that the source does not support.
     const odd = words.filter((w) => { const k = nameNorm(w); return k && !COMMON.has(k) && !STOPW.has(k) && !idx.toks.has(stem(k)); });
