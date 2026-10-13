@@ -1,3 +1,4 @@
+import { coverUrl } from "@/lib/public/seo";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
 import { fmtDate, othersFor, path, t, type Lang, type Section } from "@/lib/public/i18n";
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/$lang/$section/$slug")({
         author: a.author_name ? { "@type": "Person", name: a.author_name, ...(a.author_slug ? { url: `${origin}${path(lang, "authors", a.author_slug)}` } : {}) } : undefined,
         publisher: publisher(origin, "MLM Globe"),
       });
-      const image = a.image_path ? `${origin}/api/public/cover/${lang}/${a.slug}` : null;
+      const image = a.image_path ? coverUrl(lang, a.slug, a.image_path, origin) : null;
       if (image && s === "news") (ld[1] as Record<string, unknown>)["image"] = image;
       return seo({ origin, lang, title: `${a.title} | MLM Globe`, description, path: self, ogType: "article", alternates, largePreview: true, jsonLd: ld, image });
     }
@@ -120,7 +121,7 @@ function Detail() {
          </div>
         {a.image_path && (
           <figure className="mt-8">
-            <img src={`/api/public/cover/${lang}/${a.slug}`} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
+            <img src={coverUrl(lang, a.slug, a.image_path)} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
             {(a.image_caption || a.image_credit) && (
               <figcaption className="mt-2 text-sm text-muted-foreground">
                 {a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit && <span>{a.image_credit}</span>}
