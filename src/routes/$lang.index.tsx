@@ -40,7 +40,7 @@ function Home() {
   const s0 = shell.settings;
   const secondary = rest.slice(0, 2);
   const tertiary = rest.slice(2, 6);
-  const latestList = rest.slice(6, 14);
+  const latestList = d.articles.slice(0, 8); // newest published first, same language
   return (
     <div className="space-y-16">
       <h1 className="sr-only">{`MLM Globe — ${L.descriptor}`}</h1>

@@ -66,3 +66,12 @@ describe("AI News engine rules", () => {
     expect(briefFacts("Net sales rose 12% to $1.2 billion in the third quarter of 2026.\nThe company appointed Jane Roe as Chief Financial Officer in October 2026.").length).toBe(2);
   });
 });
+
+import { isLowRiskSecondary } from "./brief";
+describe("low-risk general industry news", () => {
+  it("unclassified industry news is not forced to review", () => expect(REVIEW_TYPES.has("other")).toBe(false));
+  it("general news auto-publishes only without sensitive topics", () => {
+    expect(isLowRiskSecondary("other", "Company X celebrates 20 years in Mexico")).toBe(true);
+    expect(isLowRiskSecondary("other", "Company X distributors earn record commissions")).toBe(false);
+  });
+});
