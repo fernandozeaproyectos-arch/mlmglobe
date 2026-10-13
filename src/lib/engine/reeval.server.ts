@@ -74,3 +74,28 @@ export async function recentHeldSignals(db: SupabaseClient, limit = 12) {
   return ((data ?? []) as unknown as { id: string; articles: { state: string } | null }[])
     .filter((r) => ["draft", "in_review", "pending_verification"].includes(r.articles?.state ?? "")).slice(0, limit).map((r) => r.id);
 }
+
+/** Language retry: a published story's ES/PT version that is still a draft gets exactly one more automatic check
+ *  (no AI, no rewrite of the correct languages); a second failure sends only that language to Review. */
+export async function retryPendingLanguages(db: SupabaseClient) {
+  const since = new Date(Date.now() - 3 * 864e5).toISOString();
+  const { data: evs } = await db.from("editorial_events").select("article_id,signal_id").eq("event_type", "AUTO_PUBLISH").gte("occurred_at", since).not("article_id", "is", null);
+  const { autoPublish } = await import("./autopublish.server");
+  const out: Record<string, unknown>[] = [];
+  for (const e of (evs ?? []) as { article_id: string; signal_id: string | null }[]) {
+    const { data: en } = await db.from("articles").select("state,title,dek,body_html").eq("id", e.article_id).maybeSingle();
+    const a = en as { state: string; title: string; dek: string | null; body_html: string | null } | null;
+    if (a?.state !== "published") continue;
+    const { data: tr } = await db.from("translations").select("target_article_id,articles:target_article_id(article_language,state)").eq("source_article_id", e.article_id);
+    for (const t of (tr ?? []) as unknown as { target_article_id: string; articles: { article_language: string; state: string } }[]) {
+      if (t.articles.state !== "draft") continue;
+      const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).in("event_type", ["LANG_RETRY", "LANG_RETRY_FAILED"]).eq("article_id", t.target_article_id);
+      if (count) continue; // already retried once: stays in Review
+      const r = await autoPublish(db, t.target_article_id, { ...(e.signal_id ? { signalId: e.signal_id } : {}), lowRiskSecondary: true, extraEvidence: `${a.title} ${a.dek ?? ""} ${strip(a.body_html ?? "")}` }).catch((x) => ({ outcome: "needs_editorial_review", reasons: [(x as Error).message] }));
+      const ok = r.outcome === "published";
+      await db.from("editorial_events").insert({ event_type: ok ? "LANG_RETRY" : "LANG_RETRY_FAILED", signal_id: e.signal_id, article_id: t.target_article_id, details: { lang: t.articles.article_language, result: r, ai_calls: 0, ...(ok ? {} : { needs: "editor review (this language only)" }) } } as never);
+      out.push({ article: t.target_article_id, lang: t.articles.article_language, outcome: r.outcome });
+    }
+  }
+  return { language_retries: out };
+}

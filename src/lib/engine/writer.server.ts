@@ -17,7 +17,7 @@ const STANDARD = `MLM Globe editorial standard: 300–700 words when the evidenc
 Explain what happened, who, when (state the source's real announcement date), where, why it matters for the direct-selling industry, and what comes next ONLY if the evidence says so.
 Keep names, titles, companies, figures, currencies, percentages, periods and dates exactly as in the evidence. Attribute statements ("according to the company"). Separate confirmed facts, party statements and editorial context. MLM Globe is the author of the writing, never the primary source of the facts.
 Never copy sentences or structure from the source. Never claim income, health or success guarantees.
-Title: specific — company or person + concrete event + market/country + quarter and year + main figure where relevant. Never generic ("Company announces expansion", "Company reports financial results", "Quarterly results announced").`;
+Title: specific — company or person + concrete event + market/country where relevant. Add quarter, year and main figure only for financial results or when the source itself highlights them; appointments, partnerships, launches and expansions get natural event-based headlines without a quarter. Never generic ("Company announces expansion", "Company reports financial results", "Quarterly results announced").`;
 
 async function call(prompt: string, instructions: string) {
   const key = process.env["LOVABLE_API_KEY"];
