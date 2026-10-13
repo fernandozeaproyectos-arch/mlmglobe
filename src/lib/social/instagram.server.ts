@@ -74,11 +74,49 @@ export async function postPackage(db: Admin, id: string) {
 }
 
 /** Scheduled run: posts at most one approved package per run, only when automatic posting is on. */
+/** JPEG to post for a media row: its own .jpg variant if Instagram's 4:5–1.91:1 range fits, else the JPEG copy of a category cover. */
+export function socialImagePath(m: { id: string; storage_path?: string; variants?: any; width?: number; height?: number } | null, fallbackCover: string) {
+  const p: string = m?.variants?.social?.path ?? m?.storage_path ?? "";
+  const w = Number(m?.variants?.social?.width ?? m?.width), h = Number(m?.variants?.social?.height ?? m?.height);
+  if (/\.jpe?g$/i.test(p) && w > 0 && h > 0 && w / h >= 0.8 && w / h <= 1.91) return p;
+  return `social/${/^a1b2c3d4-0000-4000-8000-0000000002\d\d$/.test(m?.id ?? "") ? m!.id : fallbackCover}.jpg`;
+}
+
+/** Fully automatic: makes packages for EN news published in the last 3 days, sets images from the cover and approves them. */
+export async function autoPrepare(db: Admin) {
+  const since = new Date(Date.now() - 3 * 86400_000).toISOString();
+  const { data: arts } = await db.from("articles").select("id,slug,title,dek,nature,published_at,media_assets!articles_featured_image_id_fkey(id,storage_path,variants,width,height,rights_status,processing_status),article_topics(topics(name_en))")
+    .eq("state", "published").eq("article_language", "en").gte("published_at", since).limit(30);
+  if (!arts?.length) return { prepared: 0 };
+  const { data: approver } = await db.from("profiles").select("id").eq("role", "admin").eq("active", true).order("created_at").limit(1).maybeSingle();
+  if (!approver) return { prepared: 0, error: "no active admin profile for the approval record" };
+  const { data: have } = await db.from("social_packages").select("id,article_id,status,feed_path").in("article_id", arts.map((a: any) => a.id));
+  const { buildCaption, SITE } = await import("./caption");
+  let prepared = 0;
+  for (const a of arts as any[]) {
+    const m = a.media_assets;
+    const img = socialImagePath(m && m.rights_status !== "rights_not_confirmed" && m.processing_status === "ready" ? m : null, "a1b2c3d4-0000-4000-8000-000000000208");
+    let pk = (have ?? []).find((x: any) => x.article_id === a.id);
+    if (!pk) {
+      const url = `${SITE}/en/${a.nature === "partner" ? "partner" : "news"}/${a.slug}`;
+      const topics = (a.article_topics ?? []).map((t: any) => t.topics?.name_en).filter(Boolean);
+      const r = await db.from("social_packages").insert({ article_id: a.id, public_url: url, ...buildCaption({ lang: "en", title: a.title, dek: a.dek, url, topics }) }).select("id,article_id,status,feed_path").single();
+      if (r.error) continue; pk = r.data;
+    }
+    if (pk.status !== "needs_images" && pk.status !== "ready") continue;
+    const paths = pk.feed_path ? {} : { feed_path: img, story_path: img };
+    const u = await db.from("social_packages").update({ ...paths, status: "approved", approved_by: approver.id, approved_at: new Date().toISOString() }).eq("id", pk.id);
+    if (!u.error) { prepared++; await log(db, pk.id, "auto_approved", { image: pk.feed_path ?? img }); }
+  }
+  return { prepared };
+}
+
 export async function socialTick(db: Admin) {
   const { data: s } = await db.from("social_settings").select("*").eq("id", 1).single();
   if (!s?.auto_post) return { skipped: "automatic posting is off" };
   if (s.paused) return { skipped: "paused after errors" };
   if (!process.env["INSTAGRAM_ACCESS_TOKEN"]) return { skipped: "Instagram not connected" };
+  await autoPrepare(db).catch(() => null);
   const { data } = await db.from("social_packages").select("id, articles!inner(published_at)").eq("status", "approved").order("published_at", { referencedTable: "articles", ascending: false }).limit(50);
   const next = (data ?? []).sort((a: any, b: any) => String(b.articles?.published_at).localeCompare(String(a.articles?.published_at)))[0];
   if (!next) return { skipped: "nothing approved" };
