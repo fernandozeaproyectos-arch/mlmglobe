@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
               autoDraft = runs;
               const { reevaluateSecondaryDrafts, REEVAL_FINAL, recentHeldSignals } = await import("@/lib/engine/reeval.server");
               runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never).catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
-              runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never, await recentHeldSignals(supabaseAdmin as never), "RECOVERY_SEVEN_DAYS_V").catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
+              runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never, await recentHeldSignals(supabaseAdmin as never), "RECOVERY_SEVEN_DAYS_W").catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
               runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never, REEVAL_FINAL, "SECONDARY_POLICY_REEVAL_FINAL").catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
             } catch (e) {
               autoDraft = { error: (e as Error).message.slice(0, 200) };
