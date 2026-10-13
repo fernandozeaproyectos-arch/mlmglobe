@@ -41,7 +41,7 @@ export async function stockCover(db: Db, type: EventType): Promise<string | null
     const q = new URL("https://commons.wikimedia.org/w/api.php");
     q.search = new URLSearchParams({
       action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrlimit: "30",
-      gsrsearch: `${QUERIES[fam]} filetype:bitmap`, prop: "imageinfo", iiprop: "url|extmetadata|mime|size", iiurlwidth: "1200",
+      gsrsearch: `${QUERIES[fam]} filetype:bitmap haswbstatement:P275=Q6938433|P275=Q20007257|P275=Q14947546|P275=Q19125117|P275=Q18810333`, prop: "imageinfo", iiprop: "url|extmetadata|mime|size", iiurlwidth: "1200",
     }).toString();
     const r = await fetch(q, { headers: { "User-Agent": "MLMGlobe/1.0 (https://mlmglobe.com; hello@mlmglobe.com)" }, signal: AbortSignal.timeout(10_000) });
     if (!r.ok) return null;
