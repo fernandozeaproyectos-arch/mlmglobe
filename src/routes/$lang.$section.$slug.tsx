@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { coverUrl } from "@/lib/public/seo";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
