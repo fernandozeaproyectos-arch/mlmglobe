@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { coverUrl } from "@/lib/public/seo";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getArticle, getAuthor, getCompany, getEdition, getMarket, getPerson } from "@/lib/public/public.functions";
@@ -122,7 +123,7 @@ function Detail() {
         {a.image_path && (
           <figure className="mt-8">
             <img src={coverUrl(lang, a.slug, a.image_path)} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
-            {(a.image_caption || a.image_credit) && (
+            {a.image_caption?.startsWith("wm|") ? <CommonsCredit caption={a.image_caption} credit={a.image_credit ?? ""} lang={lang} /> : (a.image_caption || a.image_credit) && (
               <figcaption className="mt-2 text-sm text-muted-foreground">
                 {a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit && <span>{a.image_credit}</span>}
               </figcaption>
@@ -276,5 +277,19 @@ function Detail() {
       )}
       {d.corrections.length > 0 && <section className="mt-10 border-l-2 border-brand pl-4"><h2 className="font-display text-xl text-brand">{L.corrections}</h2><ul className="mt-2 space-y-1 text-sm">{d.corrections.filter((c: any) => c.public_note).map((c: any, i: number) => <li key={i}>{fmtDate(c.created_at, lang)} — {c.public_note}</li>)}</ul></section>}
     </div>
+  );
+}
+
+/** Wikimedia Commons attribution: caption holds "wm|authorUrl|fileUrl|licenseUrl|adapted"; credit holds "Author / Wikimedia Commons — License". */
+function CommonsCredit({ caption, credit, lang }: { caption: string; credit: string; lang: string }) {
+  const [, authorUrl, fileUrl, licenseUrl, adapted] = caption.split("|");
+  const m = credit.match(/^(.*) \/ Wikimedia Commons — (.*)$/);
+  const author = m?.[1] ?? credit, license = m?.[2] ?? "";
+  const T = ({ en: ["Illustrative image. Photo: ", " Adapted for editorial format."], es: ["Imagen ilustrativa. Foto: ", " Adaptada para formato editorial."], pt: ["Imagem ilustrativa. Foto: ", " Adaptada para formato editorial."] } as Record<string, [string, string]>)[lang] ?? ["Illustrative image. Photo: ", " Adapted for editorial format."];
+  const A = ({ href, children }: { href: string | undefined; children: ReactNode }) => <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+  return (
+    <figcaption className="mt-2 text-sm text-muted-foreground">
+      {T[0]}<A href={authorUrl || fileUrl}>{author}</A> / <A href={fileUrl}>Wikimedia Commons</A> — {licenseUrl ? <A href={licenseUrl}>{license}</A> : license}{adapted === "1" && T[1]}
+    </figcaption>
   );
 }
