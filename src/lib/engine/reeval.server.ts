@@ -91,7 +91,7 @@ export async function retryPendingLanguages(db: SupabaseClient) {
       if (t.articles.state !== "draft") continue;
       const { count } = await db.from("editorial_events").select("id", { count: "exact", head: true }).in("event_type", ["LANG_RETRY", "LANG_RETRY_FAILED"]).eq("article_id", t.target_article_id);
       if (count) continue; // already retried once: stays in Review
-      const r = await autoPublish(db, t.target_article_id, { signalId: e.signal_id ?? undefined, lowRiskSecondary: true, extraEvidence: `${a.title} ${a.dek ?? ""} ${strip(a.body_html ?? "")}` }).catch((x) => ({ outcome: "needs_editorial_review", reasons: [(x as Error).message] }));
+      const r = await autoPublish(db, t.target_article_id, { ...(e.signal_id ? { signalId: e.signal_id } : {}), lowRiskSecondary: true, extraEvidence: `${a.title} ${a.dek ?? ""} ${strip(a.body_html ?? "")}` }).catch((x) => ({ outcome: "needs_editorial_review", reasons: [(x as Error).message] }));
       const ok = r.outcome === "published";
       await db.from("editorial_events").insert({ event_type: ok ? "LANG_RETRY" : "LANG_RETRY_FAILED", signal_id: e.signal_id, article_id: t.target_article_id, details: { lang: t.articles.article_language, result: r, ai_calls: 0, ...(ok ? {} : { needs: "editor review (this language only)" }) } } as never);
       out.push({ article: t.target_article_id, lang: t.articles.article_language, outcome: r.outcome });
