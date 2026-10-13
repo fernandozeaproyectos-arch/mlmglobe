@@ -10,7 +10,7 @@ const FAMILY: Record<string, Family> = Object.fromEntries(Object.entries(CATEGOR
 
 // Object/place subjects only: no people, brands or facilities that could be tied to the story.
 export const QUERIES: Record<Family, string> = {
-  product: "cosmetics bottles still life", leadership: "office building facade", partnership: "documents desk pen",
+  product: "cosmetics", leadership: "office building facade", partnership: "documents desk pen",
   expansion: "city skyline", event: "empty auditorium seats", results: "stock market chart",
   regulation: "courthouse building", industry: "cardboard boxes warehouse",
 };
