@@ -99,6 +99,17 @@ export const freshnessDays = (t: EventType) => (["results", "results_date", "gui
 /** Types that always go to an editor (financial, compensation, rankings, legal/regulatory, closures, unclassified). */
 export const REVIEW_TYPES = new Set<EventType>(["results", "results_date", "guidance", "legal", "ranking", "compensation", "closure", "other"]);
 /** Industry/regulation neutral cover for financial, regulatory and general industry news; corporate cover otherwise. */
+/** Owned MLMGlobe category covers (no headline in the image; the page shows it). One per event family. */
+export const CATEGORY_COVERS = {
+  product: "a1b2c3d4-0000-4000-8000-000000000201", leadership: "a1b2c3d4-0000-4000-8000-000000000202",
+  partnership: "a1b2c3d4-0000-4000-8000-000000000203", expansion: "a1b2c3d4-0000-4000-8000-000000000204",
+  event: "a1b2c3d4-0000-4000-8000-000000000205", results: "a1b2c3d4-0000-4000-8000-000000000206",
+  regulation: "a1b2c3d4-0000-4000-8000-000000000207", industry: "a1b2c3d4-0000-4000-8000-000000000208",
+} as const;
+export function coverFor(t: EventType): string {
+  const m: Partial<Record<EventType, keyof typeof CATEGORY_COVERS>> = { launch: "product", leadership: "leadership", partnership: "partnership", acquisition: "partnership", expansion: "expansion", event: "event", results: "results", results_date: "results", guidance: "results", legal: "regulation", compensation: "regulation", closure: "regulation" };
+  return CATEGORY_COVERS[m[t] ?? "industry"];
+}
 export const usesIndustryCover = (t: EventType) => ["results", "results_date", "guidance", "legal", "ranking", "compensation", "closure", "other"].includes(t);
 
 const ORD: Record<string, string> = { first: "Q1", second: "Q2", third: "Q3", fourth: "Q4", "1st": "Q1", "2nd": "Q2", "3rd": "Q3", "4th": "Q4" };

@@ -5,7 +5,7 @@ import { verifiedWireRelease, wirePlatform } from "./wire";
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
-import { isLowRiskSecondary, sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
+import { isLowRiskSecondary, sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover, coverFor } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
@@ -135,7 +135,7 @@ export async function autoDraftOnce(db: Db) {
       } as never);
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
       const enId = id as unknown as string;
-      const cover = usesIndustryCover(type) ? COVERS.industry : COVERS.corporate;
+      const cover = coverFor(type); // falls back to the neutral COVERS only if this media row is missing (DB guard)
       await db.from("articles").update({ featured_image_id: cover } as never).eq("id", enId);
       await log("AUTO_DRAFT_CREATED", s.id, { removed_paragraphs: g.removed, to_verify: g.open_questions.length, cover }, enId);
 
