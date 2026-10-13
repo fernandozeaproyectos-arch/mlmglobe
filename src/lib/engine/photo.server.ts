@@ -27,7 +27,7 @@ export function acceptableLicense(short: string, url: string): boolean {
 }
 
 async function fetchImage(url: string): Promise<{ bytes: Uint8Array; mime: string }> {
-  checkUrl(url, ["upload.wikimedia.org"]);
+  checkUrl(url, ["upload.wikimedia.org", "thumb.wikimedia.org"]);
   const r = await fetch(url, { headers: { "User-Agent": "MLMGlobe/1.0 (https://mlmglobe.com; hello@mlmglobe.com)" }, signal: AbortSignal.timeout(15_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const b = new Uint8Array(await r.arrayBuffer());
