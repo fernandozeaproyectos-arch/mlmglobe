@@ -98,7 +98,7 @@ export async function autoPrepare(db: Admin) {
     const img = socialImagePath(m && m.rights_status !== "rights_not_confirmed" && m.processing_status === "ready" ? m : null, "a1b2c3d4-0000-4000-8000-000000000208");
     let pk = (have ?? []).find((x: any) => x.article_id === a.id);
     if (!pk) {
-      const url = `${SITE}/en/${a.nature === "partner" ? "partner" : "news"}/${a.slug}`;
+      const url = `${SITE}${(await import("@/lib/public/i18n")).path("en", a.nature === "partner" ? "partner" : "news", a.slug)}`;
       const topics = (a.article_topics ?? []).map((t: any) => t.topics?.name_en).filter(Boolean);
       const r = await db.from("social_packages").insert({ article_id: a.id, public_url: url, ...buildCaption({ lang: "en", title: a.title, dek: a.dek, url, topics }) }).select("id,article_id,status,feed_path").single();
       if (r.error) continue; pk = r.data;
