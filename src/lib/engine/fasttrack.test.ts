@@ -66,3 +66,12 @@ describe("health word boundary", () => {
     expect(sens("It cures and treats people.")).toBe(true);
   });
 });
+
+import { unsupportedClaims as uc } from "./grounding";
+describe("quarter from source date", () => {
+  it("a dated October source supports Q4, not Q3", () => {
+    const src = "Amway today announced that George Aquino has been named president, effective Oct. 12, 2026.";
+    expect(uc("Aquino to lead AHC in Q4 2026", src).filter((c) => c.includes("Q4"))).toEqual([]);
+    expect(uc("Aquino to lead AHC in Q3 2026", src).some((c) => c.includes("Q3"))).toBe(true);
+  });
+});

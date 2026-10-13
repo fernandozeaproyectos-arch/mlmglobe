@@ -86,7 +86,9 @@ export function unsupportedClaims(rawText: string, rawSource: string, selfNames:
   for (const n of [...srcNums]) { const v = Number(n); if (Number.isFinite(v) && v >= 1e6 && Number.isInteger(v)) { srcNums.add(String(+(v / 1e6).toFixed(3))); if (v >= 1e9) srcNums.add(String(+(v / 1e9).toFixed(3))); } }
   const out: string[] = [];
   // A quarter is a claim like a figure: "Q4" needs "fourth quarter" (or "Q4") in the source.
-  for (const m of rawText.matchAll(/\bQ([1-4])\b/g)) if (!src.includes(norm(`${ORD[Number(m[1]) - 1]} quarter`).trim())) out.push(`figure: ${m[0]}`);
+  // A dated source also supports its own calendar quarter ("Oct. 12, 2026" or "10/12/2026" supports "Q4").
+  const MON = [/\b(jan|feb|mar)[a-z]*\.?\s+\d|\b0?[1-3]\/\d{1,2}\/20\d\d/i, /\b(apr|may|jun)[a-z]*\.?\s+\d|\b0?[4-6]\/\d{1,2}\/20\d\d/i, /\b(jul|aug|sep)[a-z]*\.?\s+\d|\b0?[7-9]\/\d{1,2}\/20\d\d/i, /\b(oct|nov|dec)[a-z]*\.?\s+\d|\b1[0-2]\/\d{1,2}\/20\d\d/i];
+  for (const m of rawText.matchAll(/\bQ([1-4])\b/g)) if (!src.includes(norm(`${ORD[Number(m[1]) - 1]} quarter`).trim()) && !MON[Number(m[1]) - 1]!.test(rawSource)) out.push(`figure: ${m[0]}`);
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!.replace(/[.,;:!?]+\s*$/, "")).trim())) out.push(`quote: "${m[1]}"`); // closing punctuation may differ
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
   const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
