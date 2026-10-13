@@ -37,7 +37,7 @@ async function fetchImage(url: string): Promise<Uint8Array> {
 
 /** Returns a licensed media id for this story, or null (caller falls back to the owned category cover). */
 export async function stockCover(db: Db, type: EventType): Promise<string | null> {
-  const key = process.env.UNSPLASH_ACCESS_KEY;
+  const key = process.env['UNSPLASH_ACCESS_KEY'];
   if (!key) return null;
   const fam = FAMILY[coverFor(type)] ?? "industry";
   try {
@@ -62,11 +62,11 @@ export async function stockCover(db: Db, type: EventType): Promise<string | null
         if (up.error) throw new Error(up.error.message);
         variants[name] = { path, width: w, height: h };
       }
-      variants.social = variants.article;
+      const art = variants['article']!; variants['social'] = art;
       const name = String(p.user?.name ?? "Unsplash photographer").slice(0, 120);
       const [en, es, pt] = ALT[fam];
       const { error } = await db.from("media_assets").insert({
-        id, storage_path: variants.article.path, mime_type: "image/webp", variants, width: 1200, height: 630,
+        id, storage_path: art.path, mime_type: "image/webp", variants, width: 1200, height: 630,
         processing_status: "ready", rights_status: "licensed", image_source: page, credit: `${name} / Unsplash`,
         rights_basis: "Unsplash License (https://unsplash.com/license) — provider Unsplash",
         rights_internal_notes: `Automatic stock cover (${fam}) via Unsplash API on ${new Date().toISOString()}. Photo id ${p.id}; file ${p.urls.raw}. Not a photo of the event.`,
