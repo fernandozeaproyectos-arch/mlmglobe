@@ -27,7 +27,7 @@ export function acceptableLicense(short: string, url: string): boolean {
   return /^cc by \d(\.\d)?$/.test(s) && /^https:\/\/creativecommons\.org\/licenses\/by\/\d/.test(url);
 }
 
-export type CommonsPick = { pageid: number; title: string; author: string; authorUrl: string; page: string; original: string; thumb: string; license: string; licenseUrl: string; query: string };
+export type CommonsPick = { pageid: number; title: string; author: string; authorUrl: string; page: string; original: string; thumb: string; license: string; licenseUrl: string; query: string; w: number; h: number };
 
 /** First acceptable file for the queries (in order), skipping files already used by another story. */
 export async function findCommons(queries: string[], isUsed: (page: string) => Promise<boolean>, max = 30): Promise<CommonsPick | null> {
@@ -49,7 +49,7 @@ export async function findCommons(queries: string[], isUsed: (page: string) => P
       if (await isUsed(page)) continue;
       const href = String(m.Artist?.value ?? "").match(/href="([^"]+)"/)?.[1] ?? "";
       const authorUrl = href.startsWith("//") ? `https:${href}` : href.startsWith("/") ? `https://commons.wikimedia.org${href}` : /^https:\/\//.test(href) ? href : "";
-      return { pageid: p.pageid, title: p.title, author, authorUrl, page, original: ii.url, thumb: ii.thumburl, license, licenseUrl: licUrl, query };
+      return { pageid: p.pageid, title: p.title, author, authorUrl, page, original: ii.url, thumb: ii.thumburl, license, licenseUrl: licUrl, query, w: Number(ii.thumbwidth) || 1200, h: Number(ii.thumbheight) || 630 };
     }
   }
   return null;
@@ -87,7 +87,7 @@ export async function stockCover(db: Db, type: EventType, story = "new automatic
     const id = crypto.randomUUID(); const path = `${id}/article.${mime === "image/png" ? "png" : "jpg"}`;
     const up = await db.storage.from("media-variants").upload(path, bytes, { contentType: mime });
     if (up.error) return null;
-    const { error } = await db.from("media_assets").insert({ id, ...commonsRow(p, path, mime, 1200, 0, story), content_sha256: await sha256(bytes) } as never);
+    const { error } = await db.from("media_assets").insert({ id, ...commonsRow(p, path, mime, p.w, p.h, story), content_sha256: await sha256(bytes) } as never);
     if (error) { await db.storage.from("media-variants").remove([path]); return null; }
     return id;
   } catch { return null; }
