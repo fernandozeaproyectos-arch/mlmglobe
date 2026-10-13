@@ -29,17 +29,17 @@ export function contextConflict(meta: string, query: string): boolean {
   const q = query.toLowerCase(), t = meta.replace(/_/g, " ");
   const words = t.split(/[\s,;:()]+/).filter(Boolean);
   for (let i = 0; i < words.length; i++) {
-    if (!INSTITUTION.test(words[i])) continue;
-    const near = [words[i - 2], words[i - 1], words[i + 1], words[i + 2] === "the" ? words[i + 3] : words[i + 2]].filter((w) => w && /^[A-Z]/.test(w) && !/^(File|The|A|An)$/.test(w) && !/^(of|the)$/.test(w));
+    if (!INSTITUTION.test(words[i] ?? "")) continue;
+    const near = [words[i - 2], words[i - 1], words[i + 1], words[i + 2] === "the" ? words[i + 3] : words[i + 2]].filter((w): w is string => !!w && /^[A-Z]/.test(w) && !/^(File|The|A|An)$/.test(w) && !/^(of|the)$/.test(w));
     if (near.some((w) => !q.includes(w.toLowerCase().replace(/[^a-zà-ÿ]/g, "")))) return true;
   }
   if (/\b(?:hotel|university|college|school|stadium|arena|campus)\s+(?:of\s+)?[A-Z]/.test(t)) return true;
   for (const m of t.matchAll(/\b(?:in|of|at)\s+((?:[A-Z][a-zé'’.-]+\s?){1,3})/g)) {
-    const place = m[1].trim().toLowerCase();
+    const place = (m[1] ?? "").trim().toLowerCase();
     if (!["the", "a"].includes(place) && !q.includes(place)) return true;
   }
   for (const m of t.matchAll(/,\s*([A-Z][a-zé]+(?:\s[A-Z][a-zé]+)?)\s*,\s*([A-Z][a-zé]+(?:\s[A-Z][a-zé]+)?|USA|UK)\b/g)) {
-    if (!q.includes(m[1].toLowerCase())) return true;
+    if (!q.includes((m[1] ?? "").toLowerCase())) return true;
   }
   return false;
 }
