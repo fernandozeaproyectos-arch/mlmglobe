@@ -135,7 +135,8 @@ export async function autoDraftOnce(db: Db) {
       } as never);
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
       const enId = id as unknown as string;
-      const cover = coverFor(type); // falls back to the neutral COVERS only if this media row is missing (DB guard)
+      const { stockCover } = await import("./photo.server");
+      const cover = (await stockCover(db, type)) ?? coverFor(type); // licensed Unsplash photo, else owned category cover
       await db.from("articles").update({ featured_image_id: cover } as never).eq("id", enId);
       await log("AUTO_DRAFT_CREATED", s.id, { removed_paragraphs: g.removed, to_verify: g.open_questions.length, cover }, enId);
 
