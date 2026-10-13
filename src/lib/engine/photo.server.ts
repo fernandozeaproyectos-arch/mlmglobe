@@ -65,7 +65,8 @@ export async function findCommons(queries: string[], isUsed: (page: string) => P
       const isPd = /^(cc0|public domain|pdm)/i.test(license);
       if (!acceptableLicense(license, licUrl) || !author || (!isPd && !licUrl) || !ii.descriptionurl || !ii.thumburl) continue;
       if (strip(m.Restrictions?.value)) continue; // trademark/personality rights etc.
-      if (REJECT.test(`${p.title} ${strip(m.Categories?.value)} ${strip(m.ImageDescription?.value)}`)) continue;
+      const meta = `${p.title}. ${strip(m.Categories?.value).replace(/\|/g, ". ")}. ${strip(m.ImageDescription?.value)}. ${strip(m.ObjectName?.value)}`;
+      if (REJECT.test(meta) || contextConflict(meta, query)) continue;
       const page = String(ii.descriptionurl);
       if (EXCLUDED_FILES.has(page) || await isUsed(page)) continue;
       const href = String(m.Artist?.value ?? "").match(/href="([^"]+)"/)?.[1] ?? "";
@@ -134,7 +135,8 @@ export async function findOpenverse(queries: string[], isUsed: (page: string) =>
     for (const x of results) {
       const author = strip(x.creator).slice(0, 120), page = String(x.foreign_landing_url ?? "");
       if (!author || !/^https:\/\//.test(page) || !/^https:\/\//.test(String(x.url ?? "")) || x.mature) continue;
-      if (REJECT.test(`${x.title ?? ""} ${(x.tags ?? []).map((t: { name: string }) => t.name).join(" ")}`)) continue;
+      const meta = `${x.title ?? ""}. ${(x.tags ?? []).map((t: { name: string }) => t.name).join(". ")}`;
+      if (REJECT.test(meta) || contextConflict(meta, query)) continue;
       if (await isUsed(page)) continue;
       try {
         const html = new TextDecoder().decode(await fetchCapped(page, 3_000_000, "text/html"));
