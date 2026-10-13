@@ -122,7 +122,7 @@ function Detail() {
         {a.image_path && (
           <figure className="mt-8">
             <img src={coverUrl(lang, a.slug, a.image_path)} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
-            {(a.image_caption || a.image_credit) && (
+            {a.image_caption?.startsWith("wm|") ? <CommonsCredit caption={a.image_caption} credit={a.image_credit ?? ""} lang={lang} /> : (a.image_caption || a.image_credit) && (
               <figcaption className="mt-2 text-sm text-muted-foreground">
                 {a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit && <span>{a.image_credit}</span>}
               </figcaption>
