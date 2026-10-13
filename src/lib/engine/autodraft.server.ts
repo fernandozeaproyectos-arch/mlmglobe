@@ -5,7 +5,7 @@ import { verifiedWireRelease, wirePlatform } from "./wire";
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
-import { isLowRiskSecondary, sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover, coverFor } from "./brief";
+import { isLowRiskSecondary, sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, coverFor } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
