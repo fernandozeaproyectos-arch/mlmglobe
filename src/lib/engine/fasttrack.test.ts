@@ -75,3 +75,12 @@ describe("quarter from source date", () => {
     expect(ucq("Aquino to lead AHC in Q3 2026", src).some((c) => c.includes("Q3"))).toBe(true);
   });
 });
+
+describe("multilingual equivalents", () => {
+  const src = "GRAND RAPIDS, Mich., 10/12/2026 – Amway named George Aquino president, effective Oct. 12, 2026, with hotels in Michigan, Florida and the British Virgin Islands.";
+  for (const t of ["Q4 2026", "fourth quarter of 2026", "cuarto trimestre de 2026", "quarto trimestre de 2026", "4º trimestre de 2026"])
+    it(`${t} is supported by an October source date`, () => expect(ucq(`Aquino asume en el ${t}`, src)).toEqual([]));
+  it("a quarter outside the source date is still flagged", () => expect(ucq("Aquino asume en el 3º trimestre de 2026", src).length).toBeGreaterThan(0));
+  for (const p of ["Islas Vírgenes Británicas", "Ilhas Virgens Britânicas"])
+    it(`${p} matches British Virgin Islands`, () => expect(ucq(`Hoteles en Michigan, Florida y las ${p}.`, src)).toEqual([]));
+});

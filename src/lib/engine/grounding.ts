@@ -75,7 +75,12 @@ export function entitySupported(name: string, source: string, idx = entityIndex(
 const ORD = ["first", "second", "third", "fourth"];
 /** Quarter shorthand (Q1–Q4) is one token: "Q3 2026" = "third quarter 2026" (deterministic, no fuzzy matching). */
 export const normalizeQuarters = (t: string) => t.replace(/\bQ([1-4])\b/g, (_m, d: string) => `${ORD[Number(d) - 1]} quarter`);
-export function unsupportedClaims(rawText: string, rawSource: string, selfNames: string[] = []) {
+/** Localized quarters and place names mapped to one English form before checking (same meaning, other language). */
+const QUARTER_WORDS: [RegExp, string][] = [[/\b(?:primer|primeiro|1(?:º|o|er)?)\s+trimestre\b/gi, "Q1"], [/\b(?:segundo|2(?:º|o)?)\s+trimestre\b/gi, "Q2"], [/\b(?:tercer|terceiro|3(?:º|o|er)?)\s+trimestre\b/gi, "Q3"], [/\b(?:cuarto|quarto|4(?:º|o)?)\s+trimestre\b/gi, "Q4"], [/\b(first|second|third|fourth)\s+quarter\b/gi, "$1 quarter"]];
+const PLACE_EQUIV: [RegExp, string][] = [[/\b(?:Islas\s+V[ií]rgenes\s+Brit[aá]nicas|Ilhas\s+Virgens\s+Brit[aâ]nicas)\b/gi, "British Virgin Islands"]];
+export const canonicalTerms = (t: string) => [...QUARTER_WORDS, ...PLACE_EQUIV].reduce((a, [re, to]) => a.replace(re, to), t).replace(/\bQ([1-4])\b(\s+(?:de|of)\s+)(20\d\d)/g, "Q$1 $3");
+export function unsupportedClaims(rawText0: string, rawSource: string, selfNames: string[] = []) {
+  const rawText = canonicalTerms(rawText0);
   const text = normalizeQuarters(rawText), source = normalizeQuarters(rawSource);
   const self = new Set(selfNames.map(nameNorm).filter((n) => n.includes(" ")));
   const src = norm(source);
