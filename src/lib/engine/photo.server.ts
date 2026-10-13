@@ -20,6 +20,29 @@ export const QUERIES: Record<Family, string[]> = {
 export const EXCLUDED_FILES = new Set(["https://commons.wikimedia.org/wiki/File:Dark_violete_nail_polish_and_shimmer.jpg"]);
 const REJECT = /\b(people|person|persons|portrait|men|women|man|woman|girl|boy|crowd|selfie|logo|logos|trademark|brand|advertis|company|headquarters|salon|shop|store)\b/i;
 const strip = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+const INSTITUTION = /\b(hotel|hotels|resort|inn|casino|university|universidad|college|school|academy|campus|stadium|arena|mall|store|shop|tower|plaza|museum|church|cathedral|airport|station|goods|outlet|inc|corp|corporation|ltd|llc|gmbh)\b/i;
+/**
+ * Context conflict: the metadata names a specific institution/building/place not present in the search query.
+ * Rejects "Roosevelt Hotel", "Peak to Peak Charter School", "Hotel lobbies in New Orleans", "…, Lafayette, Colorado".
+ */
+export function contextConflict(meta: string, query: string): boolean {
+  const q = query.toLowerCase(), t = meta.replace(/_/g, " ");
+  const words = t.split(/[\s,;:()]+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    if (!INSTITUTION.test(words[i] ?? "")) continue;
+    const near = [words[i - 2], words[i - 1], words[i + 1], words[i + 2] === "the" ? words[i + 3] : words[i + 2]].filter((w): w is string => !!w && /^[A-Z]/.test(w) && !/^(File|The|A|An)$/.test(w) && !/^(of|the)$/.test(w));
+    if (near.some((w) => !q.includes(w.toLowerCase().replace(/[^a-zà-ÿ]/g, "")))) return true;
+  }
+  if (/\b(?:hotel|university|college|school|stadium|arena|campus)\s+(?:of\s+)?[A-Z]/.test(t)) return true;
+  for (const m of t.matchAll(/\b(?:in|of|at)\s+((?:[A-Z][a-zé'’.-]+\s?){1,3})/g)) {
+    const place = (m[1] ?? "").trim().toLowerCase();
+    if (!["the", "a"].includes(place) && !q.includes(place)) return true;
+  }
+  for (const m of t.matchAll(/,\s*([A-Z][a-zé]+(?:\s[A-Z][a-zé]+)?)\s*,\s*([A-Z][a-zé]+(?:\s[A-Z][a-zé]+)?|USA|UK)\b/g)) {
+    if (!q.includes((m[1] ?? "").toLowerCase())) return true;
+  }
+  return false;
+}
 
 /** Only CC0, Public Domain (mark) or CC BY x.x; everything else (SA, NC, ND, GFDL, unknown) is rejected. */
 export function acceptableLicense(short: string, url: string): boolean {
@@ -46,7 +69,8 @@ export async function findCommons(queries: string[], isUsed: (page: string) => P
       const isPd = /^(cc0|public domain|pdm)/i.test(license);
       if (!acceptableLicense(license, licUrl) || !author || (!isPd && !licUrl) || !ii.descriptionurl || !ii.thumburl) continue;
       if (strip(m.Restrictions?.value)) continue; // trademark/personality rights etc.
-      if (REJECT.test(`${p.title} ${strip(m.Categories?.value)} ${strip(m.ImageDescription?.value)}`)) continue;
+      const meta = `${p.title}. ${strip(m.Categories?.value).replace(/\|/g, ". ")}. ${strip(m.ImageDescription?.value)}. ${strip(m.ObjectName?.value)}`;
+      if (REJECT.test(meta) || contextConflict(meta, query)) continue;
       const page = String(ii.descriptionurl);
       if (EXCLUDED_FILES.has(page) || await isUsed(page)) continue;
       const href = String(m.Artist?.value ?? "").match(/href="([^"]+)"/)?.[1] ?? "";
@@ -115,7 +139,8 @@ export async function findOpenverse(queries: string[], isUsed: (page: string) =>
     for (const x of results) {
       const author = strip(x.creator).slice(0, 120), page = String(x.foreign_landing_url ?? "");
       if (!author || !/^https:\/\//.test(page) || !/^https:\/\//.test(String(x.url ?? "")) || x.mature) continue;
-      if (REJECT.test(`${x.title ?? ""} ${(x.tags ?? []).map((t: { name: string }) => t.name).join(" ")}`)) continue;
+      const meta = `${x.title ?? ""}. ${(x.tags ?? []).map((t: { name: string }) => t.name).join(". ")}`;
+      if (REJECT.test(meta) || contextConflict(meta, query)) continue;
       if (await isUsed(page)) continue;
       try {
         const html = new TextDecoder().decode(await fetchCapped(page, 3_000_000, "text/html"));
