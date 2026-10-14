@@ -33,7 +33,8 @@ export function visualAnchors(headline: string, text: string, company?: string):
   if (!city) {
     const m = headline.match(/\b([A-Z][a-zà-ÿ]+(?:\s[A-Z][a-zà-ÿ]+)?)\s+(?:Business|Development|Distribution|Experience|Training)\s+Center/);
     const after = m ? headline.slice((m.index ?? 0) + m[0].length) : "";
-    if (m?.[1] && isPlaceWord(m[1]) && COUNTRY_RE.test(after)) { city = m[1]; region = undefined; country = after.match(COUNTRY_RE)?.[1]; }
+    const c = (m?.[1] ?? "").replace(/\s(?:Business|Development|Distribution|Experience|Training)$/, "");
+    if (c && isPlaceWord(c) && COUNTRY_RE.test(after)) { city = c; region = undefined; country = after.match(COUNTRY_RE)?.[1]; }
   }
   const sector = SECTOR.find(([re]) => re.test(all))?.[1];
   return { company, city, region, country, sector };
