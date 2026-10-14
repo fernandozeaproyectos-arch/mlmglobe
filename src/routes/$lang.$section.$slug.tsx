@@ -282,11 +282,13 @@ function Detail() {
 
 /** Wikimedia Commons attribution: caption holds "wm|authorUrl|fileUrl|licenseUrl|adapted"; credit holds "Author / Wikimedia Commons — License". */
 function CommonsCredit({ caption, credit, lang }: { caption: string; credit: string; lang: string }) {
-  const [kind, authorUrl, fileUrl, licenseUrl, adapted, repo] = caption.split("|");
+  const [kind, authorUrl, fileUrl, licenseUrl, adapted, repo, loc] = caption.split("|");
   const ov = kind === "ov";
   const m = ov ? credit.match(/^(.*) \/ .*, via Openverse — (.*)$/) : credit.match(/^(.*) \/ Wikimedia Commons — (.*)$/);
   const author = m?.[1] ?? credit, license = m?.[2] ?? "";
-  const T = ({ en: ["Illustrative image. Photo: ", " Adapted for editorial format."], es: ["Imagen ilustrativa. Foto: ", " Adaptada para formato editorial."], pt: ["Imagem ilustrativa. Foto: ", " Adaptada para formato editorial."] } as Record<string, [string, string]>)[lang] ?? ["Illustrative image. Photo: ", " Adapted for editorial format."];
+  const lead = loc ? ({ en: `Illustrative image of ${loc}. Photo: `, es: `Imagen ilustrativa de ${loc}. Foto: `, pt: `Imagem ilustrativa de ${loc}. Foto: ` } as Record<string, string>)[lang] : undefined;
+  const T0 = ({ en: ["Illustrative image. Photo: ", " Adapted for editorial format."], es: ["Imagen ilustrativa. Foto: ", " Adaptada para formato editorial."], pt: ["Imagem ilustrativa. Foto: ", " Adaptada para formato editorial."] } as Record<string, [string, string]>)[lang] ?? ["Illustrative image. Photo: ", " Adapted for editorial format."];
+  const T: [string, string] = [lead ?? T0[0], T0[1]];
   const A = ({ href, children }: { href: string | undefined; children: ReactNode }) => <a className="underline" href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
   return (
     <figcaption className="mt-2 text-sm text-muted-foreground">

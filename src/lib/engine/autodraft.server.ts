@@ -136,7 +136,7 @@ export async function autoDraftOnce(db: Db) {
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
       const enId = id as unknown as string;
       const { stockCover } = await import("./photo.server");
-      const cover = (await stockCover(db, type)) ?? coverFor(type); // Wikimedia Commons illustrative photo, else owned category cover
+      const cover = (await stockCover(db, type, s.headline, text)) ?? coverFor(type); // Wikimedia Commons illustrative photo, else owned category cover
       await db.from("articles").update({ featured_image_id: cover } as never).eq("id", enId);
       await log("AUTO_DRAFT_CREATED", s.id, { removed_paragraphs: g.removed, to_verify: g.open_questions.length, cover }, enId);
 

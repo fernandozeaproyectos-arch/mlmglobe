@@ -2,6 +2,7 @@
 // Accepts only CC0, Public Domain or CC BY (no SA/NC/ND/GFDL/unknown), with author, file page, file URL and license.
 // Stores the 1200px copy in MLMGlobe storage. Returns null on any problem; the caller keeps the owned category cover.
 import { CATEGORY_COVERS, coverFor, type EventType } from "./brief";
+import { visualAnchors, anchorQueries } from "./anchors";
 import { checkUrl, sniff, sha256 } from "../imports/editorial-images.server";
 
 type Db = any; // service-role client
@@ -52,6 +53,13 @@ export function acceptableLicense(short: string, url: string): boolean {
   return /^cc by \d(\.\d)?$/.test(s) && /^https:\/\/creativecommons\.org\/licenses\/by\/\d/.test(url);
 }
 
+/** Localized alt text; a location photo says so explicitly. */
+export function altTexts(query: string, loc: string) {
+  return loc
+    ? { alt_en: `Illustrative image of ${loc}`, alt_es: `Imagen ilustrativa de ${loc}`, alt_pt: `Imagem ilustrativa de ${loc}` }
+    : { alt_en: `Illustrative image (${query}), not a photo of the event`, alt_es: `Imagen ilustrativa (${query}), no del acontecimiento`, alt_pt: `Imagem ilustrativa (${query}), não do acontecimento` };
+}
+
 export type CommonsPick = { pageid: number; title: string; author: string; authorUrl: string; page: string; original: string; thumb: string; license: string; licenseUrl: string; query: string; w: number; h: number };
 
 /** First acceptable file for the queries (in order), skipping files already used by another story. */
@@ -91,22 +99,23 @@ export async function fetchImage(url: string): Promise<{ bytes: Uint8Array; mime
 }
 
 /** Media row fields for a pick (credit + structured caption "wm|authorUrl|fileUrl|licenseUrl|adapted"). */
-export function commonsRow(p: CommonsPick, path: string, mime: string, w: number, h: number, story: string) {
+export function commonsRow(p: CommonsPick, path: string, mime: string, w: number, h: number, story: string, loc = "") {
   const v = { path, width: w, height: h };
-  const cap = `wm|${p.authorUrl}|${p.page}|${p.licenseUrl}|1`;
+  const cap = `wm|${p.authorUrl}|${p.page}|${p.licenseUrl}|1||${loc}`;
   return {
     storage_path: path, mime_type: mime, variants: { article: v, card: v, social: v }, width: w, height: h,
     processing_status: "ready", rights_status: "licensed", image_source: p.page, credit: `${p.author} / Wikimedia Commons — ${p.license}`,
     rights_basis: `${p.license}${p.licenseUrl ? ` (${p.licenseUrl})` : ""} — Wikimedia Commons; license read from the file page metadata`,
     rights_internal_notes: JSON.stringify({ provider: "wikimedia_commons", pageid: p.pageid, title: p.title, author: p.author, author_url: p.authorUrl, file_page: p.page, original_url: p.original, license: p.license, license_url: p.licenseUrl, downloaded_at: new Date().toISOString(), query: p.query, modifications: "resized to 1200px width by Wikimedia thumbnailer", story }),
-    alt_en: `Illustrative image (${p.query}), not a photo of the event`, alt_es: `Imagen ilustrativa (${p.query}), no del acontecimiento`, alt_pt: `Imagem ilustrativa (${p.query}), não do acontecimento`,
+    ...altTexts(p.query, loc),
     caption_en: cap, caption_es: cap, caption_pt: cap,
   };
 }
 
-export async function stockCover(db: Db, type: EventType, story = "new automatic story"): Promise<string | null> {
+export async function stockCover(db: Db, type: EventType, story = "new automatic story", text = "", company?: string): Promise<string | null> {
   const fam = FAMILY[coverFor(type)] ?? "industry";
-  return (await storyPhoto(db, QUERIES[fam], story))?.id ?? null; // Wikimedia, then Openverse; null keeps the category cover
+  const { queries, locations } = anchorQueries(visualAnchors(story, text, company), QUERIES[fam]);
+  return (await storyPhoto(db, queries, story, locations))?.id ?? null; // Wikimedia, then Openverse; null keeps the category cover
 }
 
 // ---------------- Openverse (public API, no key): second source after Wikimedia Commons ----------------
@@ -156,29 +165,29 @@ export async function findOpenverse(queries: string[], isUsed: (page: string) =>
 }
 
 /** Media row for an Openverse pick (caption "ov|authorUrl|pageUrl|licenseUrl|adapted|repo"). */
-export function openverseRow(p: OpenversePick, path: string, mime: string, story: string) {
+export function openverseRow(p: OpenversePick, path: string, mime: string, story: string, loc = "") {
   const v = { path, width: 1200, height: 630 };
-  const cap = `ov|${p.authorUrl}|${p.page}|${p.licenseUrl}|1|${p.repo}`;
+  const cap = `ov|${p.authorUrl}|${p.page}|${p.licenseUrl}|1|${p.repo}|${loc}`;
   return {
     storage_path: path, mime_type: mime, variants: { article: v, card: v, social: v }, processing_status: "ready", rights_status: "licensed",
     image_source: p.page, credit: `${p.author} / ${p.repo}, via Openverse — ${p.license}`,
     rights_basis: `${p.license} (${p.licenseUrl}) — found via Openverse; license confirmed on the original page before download`,
     rights_internal_notes: JSON.stringify({ provider: "openverse", openverse_id: p.id, title: p.title, author: p.author, author_url: p.authorUrl, repository: p.repo, file_page: p.page, original_url: p.original, license: p.license, license_url: p.licenseUrl, query: p.query, downloaded_at: new Date().toISOString(), modifications: "displayed cropped to editorial format", story }),
-    alt_en: `Illustrative image (${p.query}), not a photo of the event`, alt_es: `Imagen ilustrativa (${p.query}), no del acontecimiento`, alt_pt: `Imagem ilustrativa (${p.query}), não do acontecimento`,
+    ...altTexts(p.query, loc),
     caption_en: cap, caption_es: cap, caption_pt: cap,
   };
 }
 
 /** Wikimedia (one search) then Openverse (up to three searches); null = keep the category cover. */
-export async function storyPhoto(db: Db, queries: string[], story: string): Promise<{ id: string; provider: string; query: string; page: string } | null> {
+export async function storyPhoto(db: Db, queries: string[], story: string, locations: Record<string, string> = {}): Promise<{ id: string; provider: string; query: string; page: string } | null> {
   const used = async (page: string) => !!(await db.from("media_assets").select("id").eq("image_source", page).limit(1)).data?.length;
   try {
-    const c = await findCommons(queries.slice(0, 1), used);
+    const c = await findCommons(queries.slice(0, 5), used);
     if (c) {
       const { bytes, mime } = await fetchImage(c.thumb);
       const id = crypto.randomUUID(); const path = `${id}/article.${mime === "image/png" ? "png" : "jpg"}`;
       if (!(await db.storage.from("media-variants").upload(path, bytes, { contentType: mime })).error) {
-        const { error } = await db.from("media_assets").insert({ id, ...commonsRow(c, path, mime, c.w, c.h, story), content_sha256: await sha256(bytes) } as never);
+        const { error } = await db.from("media_assets").insert({ id, ...commonsRow(c, path, mime, c.w, c.h, story, locations[c.query] ?? ""), content_sha256: await sha256(bytes) } as never);
         if (!error) return { id, provider: "wikimedia", query: c.query, page: c.page };
         await db.storage.from("media-variants").remove([path]);
       }
@@ -189,7 +198,7 @@ export async function storyPhoto(db: Db, queries: string[], story: string): Prom
     if (!o) return null;
     const id = crypto.randomUUID(); const path = `${id}/article.${o.mime === "image/png" ? "png" : "jpg"}`;
     if ((await db.storage.from("media-variants").upload(path, o.bytes, { contentType: o.mime })).error) return null;
-    const { error } = await db.from("media_assets").insert({ id, ...openverseRow(o, path, o.mime, story), content_sha256: await sha256(o.bytes) } as never);
+    const { error } = await db.from("media_assets").insert({ id, ...openverseRow(o, path, o.mime, story, locations[o.query] ?? ""), content_sha256: await sha256(o.bytes) } as never);
     if (error) { await db.storage.from("media-variants").remove([path]); return null; }
     return { id, provider: "openverse", query: o.query, page: o.page };
   } catch { return null; }
