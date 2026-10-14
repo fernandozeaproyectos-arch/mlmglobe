@@ -15,6 +15,7 @@ describe("visual anchors photo search", () => {
   it("combines location + sector", () => {
     expect(OM.sector).toBe("business");
     expect(anchorQueries(OM, []).queries[0]).toBe("Monterrey Nuevo León business district");
+    expect(anchorQueries(AHC, []).queries).not.toContain("Michigan skyline");
   });
   it("never invents a city that is not in the text", () =>
     expect(visualAnchors("USANA partners with athletics program", "The program supports student athletes.").city).toBeUndefined());

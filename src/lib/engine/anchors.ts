@@ -17,19 +17,23 @@ export type Anchors = { company?: string | undefined; city?: string | undefined;
 /** City/region/country/sector found verbatim in the text; nothing is inferred. */
 export function visualAnchors(headline: string, text: string, company?: string): Anchors {
   const all = `${headline}\n${text}`;
-  const region = all.match(REGION_RE)?.[1];
-  const country = all.match(COUNTRY_RE)?.[1];
+  let region = all.match(REGION_RE)?.[1];
+  let country = all.match(COUNTRY_RE)?.[1];
   let city: string | undefined;
   const isPlaceWord = (c: string) => !NOT_CITY.test(c) && !REGION_RE.test(c) && !COUNTRY_RE.test(c) && (!company || !company.includes(c));
   // "in Grand Rapids, Michigan" / "in Monterrey, Mexico" / "based in Monterrey" / "Monterrey Business Development Center"
   for (const m of all.matchAll(/\b(?:in|based in|at|en|em)\s+((?:[A-Z][a-zà-ÿ]+\s){0,2}[A-Z][a-zà-ÿ]+),?\s+(?:[A-Z]|\b)/g)) {
-    const c = (m[1] ?? "").trim();
+    const c = (m[1] ?? "").replace(/(\s(?:Business|Development|Distribution|Experience|Training|Center|Office))+$/, "").trim();
     const next = all.slice((m.index ?? 0) + m[0].length - 1, (m.index ?? 0) + m[0].length + 30);
-    if (isPlaceWord(c) && (REGION_RE.test(next) || COUNTRY_RE.test(next))) { city = c; break; }
+    if (isPlaceWord(c) && (REGION_RE.test(next) || COUNTRY_RE.test(next))) {
+      city = c; region = next.match(REGION_RE)?.[1]; country = next.match(COUNTRY_RE)?.[1] ?? (region && new RegExp(MX).test(region) ? "Mexico" : region ? "United States" : country);
+      break;
+    }
   }
   if (!city) {
     const m = headline.match(/\b([A-Z][a-zà-ÿ]+(?:\s[A-Z][a-zà-ÿ]+)?)\s+(?:Business|Development|Distribution|Experience|Training)\s+Center/);
-    if (m?.[1] && isPlaceWord(m[1]) && /\b(?:in|en)\s+(Mexico|México)\b|Mexico/.test(all)) city = m[1];
+    const after = m ? headline.slice((m.index ?? 0) + m[0].length) : "";
+    if (m?.[1] && isPlaceWord(m[1]) && COUNTRY_RE.test(after)) { city = m[1]; region = undefined; country = after.match(COUNTRY_RE)?.[1]; }
   }
   const sector = SECTOR.find(([re]) => re.test(all))?.[1];
   return { company, city, region, country, sector };
@@ -51,7 +55,7 @@ export function anchorQueries(a: Anchors, family: string[]): { queries: string[]
     if (a.sector === "business") add(`${place} business district`, label);
     for (const v of ["skyline", "cityscape", "panorama"]) add(`${place} ${v}`, label);
   }
-  if (a.region) for (const v of ["skyline", "cityscape"]) add(`${a.region} ${v}`, a.region);
+  if (a.region && !a.city) for (const v of ["skyline", "cityscape"]) add(`${a.region} ${v}`, a.region); // a known city never falls back to other cities of its region
   for (const q of GENERIC[a.sector ?? ""] ?? []) add(q);
   for (const q of family) add(q);
   return { queries: out.slice(0, 8), locations };
