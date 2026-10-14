@@ -12,7 +12,7 @@ const SECTOR: [RegExp, string][] = [
   [/\bnutrition|supplement|wellness/i, "nutrition"], [/\bbusiness development|office|headquarters|center|centre/i, "business"],
 ];
 
-export type Anchors = { company?: string; city?: string; region?: string; country?: string; sector?: string };
+export type Anchors = { company?: string | undefined; city?: string | undefined; region?: string | undefined; country?: string | undefined; sector?: string | undefined };
 
 /** City/region/country/sector found verbatim in the text; nothing is inferred. */
 export function visualAnchors(headline: string, text: string, company?: string): Anchors {
