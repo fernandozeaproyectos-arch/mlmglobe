@@ -1,4 +1,5 @@
 - [x] Identify why the latest news lacks photographs without auditing unrelated systems.
 - [x] Use article content and workplace anchors in existing photo recovery.
-- [ ] Assign a visually reviewed, licensed photograph to Atomy across EN/ES/PT.
-- [ ] Verify visible production photographs and report remaining deployment requirements.
+- [x] Assign a visually reviewed, licensed photograph to Atomy across EN/ES/PT.
+- [x] Verify visible production photographs on homepage, article, desktop/mobile and social image responses.
+- [ ] Publish the tested search correction for future automated runs (awaiting explicit publishing request).
