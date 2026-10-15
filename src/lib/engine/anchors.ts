@@ -9,7 +9,7 @@ const NOT_CITY = /^(The|A|An|Q[1-4]|January|February|March|April|May|June|July|A
 const SECTOR: [RegExp, string][] = [
   [/\bhotel|hospitality|resort/i, "hospitality"], [/\bnail|manicure/i, "nail care"], [/\bskin ?care|cosmetic|beauty|makeup/i, "cosmetics"],
   [/\bhair ?care|shampoo/i, "hair care"], [/\bathlet|sport/i, "sports"], [/\breal estate|brokerage|realtor/i, "real estate"],
-  [/\bnutrition|supplement|wellness/i, "nutrition"], [/\bbusiness development|office|headquarters|center|centre/i, "business"],
+  [/\bnutrition|supplement|wellness/i, "nutrition"], [/\bbusiness development|office|headquarters|center|centre|workplace|workplaces|employee|employees/i, "business"],
 ];
 
 export type Anchors = { company?: string | undefined; city?: string | undefined; region?: string | undefined; country?: string | undefined; sector?: string | undefined };
