@@ -47,7 +47,9 @@ const COMMON = new Set(("says said say announces announced announce takes took t
   "fine fines fined penalty penalties recovery refunds refund money monetary claims claim alleged allegedly accused accuses the a an and or of for to in on at by " +
   "with from as its their this that these those how why what who when where is are be been has have had not no " +
   // generic section-heading words (e.g. "Procedural Status", "What Happens Next"), never names
-  "procedural status background next steps happens overview involved requirements allegations").split(" "));
+  "procedural status background next steps happens overview involved requirements allegations " +
+  // ordinary award/ranking headline words (e.g. "Atomy Takes Top Position"), never names on their own
+  "top position positions best workplace workplaces place award awards honored honoured honors wins win won earns earned receives received named silver gold bronze innovative product products winner winners").split(" "));
 const STOPW = new Set(["of", "and", "for", "the", "de", "del", "la", "y", "on", "in", "&"]);
 
 function entityIndex(source: string) {
