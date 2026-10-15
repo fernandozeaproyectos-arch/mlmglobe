@@ -26,7 +26,7 @@ const SENSITIVE_CLAIMS = /\b(income|earn\w*|commissions?|get rich|cures?|treats?
  *  income claims; only these exact phrases are removed before the sensitive check, every other "earn…" still needs an editor. */
 const CORPORATE_EARNINGS = /\b(?:(?:quarterly|annual|(?:first|second|third|fourth)[- ]quarter|Q[1-4]|fiscal(?: year)?|20\d\d)\s+)*earnings\s+(?:release|call|report|results|date|webcast|conference call|per share)\b/gi;
 /** Academic/award phrasing ("earned his Ph.D.", "earned a degree") is not an income claim. */
-export const ACADEMIC_EARNED = /\bearn(?:ed|s)?\s+(?:(?:a|an|the|his|her|their)\s+)?(?:(?:bachelor'?s|master'?s|doctoral|undergraduate|graduate|law|medical)\s+)?(?:ph\.?\s?d\.?|doctorate|degree|diploma|bachelor'?s|master'?s|mba|certification|award|recognition|title)\b/gi;
+export const ACADEMIC_EARNED = /\bearn(?:ed|s)?\s+(?:(?:a|an|the|his|her|their)\s+)?(?:(?:bachelor'?s|master'?s|doctoral|undergraduate|graduate|law|medical)\s+)?(?:ph\.?\s?d\.?|doctorate|degree|diploma|bachelor'?s|master'?s|mba|certification|award|recognition|title|silver|gold|bronze|first place|top spot)\b/gi;
 export const withoutCorporateEarnings = (t: string) => t.replace(CORPORATE_EARNINGS, " ").replace(ACADEMIC_EARNED, " ");
 /** Legal/regulatory matters: on the fast track these always need an editor, whatever the wording. */
 const LEGAL_MATTER = /\b(settle\w*|ftc|federal trade commission|attorneys? general|consent decree|injunction|investigat\w*|complaint|subpoena|cease and desist)\b/i;

@@ -10,6 +10,9 @@ const strip = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").tri
 // Final one-time pass: Mary Kay (ES/PT), The Real Brokerage and the factual USANA version. Marker must match ^[A-Z_]+$.
 export const REEVAL_FINAL = ["1eb050e3-db92-453c-800a-513e640f8abe", "27e4a232-d538-4648-9afc-0c29dfcf842c", "77167347-218d-48ce-8279-d1970d4f309a"];
 
+/** One-time low-risk DSN re-evaluation (Atomy award, ASEA award). */
+export const REEVAL_DSN_LOWRISK = ["315c47cc-0eeb-47cc-a746-c7cd54d0dbd5", "94f8dd84-09bb-4853-902d-64c7bb6ce27d"];
+
 export const REEVAL_USANA = ["77167347-218d-48ce-8279-d1970d4f309a"]; // USANA signal (the earlier id was Mary Kay's)
 
 export async function reevaluateSecondaryDrafts(db: SupabaseClient, signals: Iterable<string> = DATE_REOPEN, marker = "SECONDARY_POLICY_REEVAL") {
