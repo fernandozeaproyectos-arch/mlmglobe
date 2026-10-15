@@ -56,8 +56,14 @@ export async function postPackage(db: Admin, id: string) {
     const feedId = await publish(account, token, { image_url: feedUrl, caption: normalizeCaption(p.caption) });
     await db.from("social_packages").update({ ig_feed_id: feedId }).eq("id", id);
     let storyId: string | null = null;
-    try { storyId = await publish(account, token, { image_url: storyUrl, media_type: "STORIES" }); }
-    catch (e) { await log(db, id, "story_failed", { error: (e as Error).message }); }
+    // Stories sometimes fail with "Media ID is not available" when Instagram is still processing; wait and retry once.
+    for (let attempt = 1; attempt <= 2 && !storyId; attempt++) {
+      try { storyId = await publish(account, token, { image_url: storyUrl, media_type: "STORIES" }); }
+      catch (e) {
+        await log(db, id, "story_failed", { error: (e as Error).message, attempt });
+        if (attempt === 1) await new Promise((r) => setTimeout(r, 10000));
+      }
+    }
     const link = await graph(feedId, { fields: "permalink", access_token: token }, "GET").catch(() => ({}));
     await db.from("social_packages").update({ status: "posted", ig_story_id: storyId, ig_permalink: link.permalink ?? null, posted_at: new Date().toISOString(), last_error: null }).eq("id", id);
     await db.from("social_settings").update({ consecutive_failures: 0, updated_at: new Date().toISOString() }).eq("id", 1);
