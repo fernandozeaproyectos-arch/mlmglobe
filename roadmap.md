@@ -2,4 +2,6 @@
 - [x] Use article content and workplace anchors in existing photo recovery.
 - [x] Assign a visually reviewed, licensed photograph to Atomy across EN/ES/PT.
 - [x] Verify visible production photographs on homepage, article, desktop/mobile and social image responses.
+- [x] Ensure future searches reach related generic alternatives across both existing providers despite individual search failures.
+- [x] Test relevance, provider fallback and future automatic cover selection.
 - [ ] Publish the tested search correction for future automated runs (awaiting explicit publishing request).

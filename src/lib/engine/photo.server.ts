@@ -3,6 +3,7 @@
 // Stores the 1200px copy in MLMGlobe storage. Returns null on any problem; the caller keeps the owned category cover.
 import { CATEGORY_COVERS, coverFor, type EventType } from "./brief";
 import { visualAnchors, anchorQueries } from "./anchors";
+import { photoMatchesQuery, openverseQueries } from "./photo-search";
 import { checkUrl, sniff, sha256 } from "../imports/editorial-images.server";
 
 type Db = any; // service-role client
@@ -19,7 +20,7 @@ export const QUERIES: Record<Family, string[]> = {
 };
 /** Files rejected after visual review (visible third-party brand). */
 export const EXCLUDED_FILES = new Set(["https://commons.wikimedia.org/wiki/File:Dark_violete_nail_polish_and_shimmer.jpg"]);
-const REJECT = /\b(people|person|persons|portrait|men|women|man|woman|girl|boy|crowd|selfie|logo|logos|trademark|brand|advertis|company|headquarters|salon|shop|store)\b/i;
+const REJECT = /\b(people|person|persons|portrait|men|women|man|woman|girl|boy|crowd|selfie|logo|logos|trademark|brand|advertis|company|headquarters|hq|salon|shop|store)\b/i;
 const strip = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 const INSTITUTION = /\b(hotel|hotels|resort|inn|casino|university|universidad|college|school|academy|campus|stadium|arena|mall|store|shop|tower|plaza|museum|church|cathedral|airport|station|goods|outlet|inc|corp|corporation|ltd|llc|gmbh)\b/i;
 /**
@@ -67,9 +68,11 @@ export async function findCommons(queries: string[], isUsed: (page: string) => P
   for (const query of queries) {
     const q = new URL("https://commons.wikimedia.org/w/api.php");
     q.search = new URLSearchParams({ action: "query", format: "json", generator: "search", gsrnamespace: "6", gsrlimit: String(max), gsrsearch: `${query} filetype:bitmap ${LICENSES}`, prop: "imageinfo", iiprop: "url|extmetadata|mime|size", iiurlwidth: "1200" }).toString();
-    const r = await fetch(q, { headers: UA, signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(q, { headers: UA, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    if (!r) continue;
     if (!r.ok) continue;
-    const pages = Object.values(((await r.json()) as { query?: { pages?: Record<string, any> } }).query?.pages ?? {}).sort((a: any, b: any) => (a.index ?? 0) - (b.index ?? 0));
+    const payload = await r.json().catch(() => null) as { query?: { pages?: Record<string, any> } } | null;
+    const pages = Object.values(payload?.query?.pages ?? {}).sort((a: any, b: any) => (a.index ?? 0) - (b.index ?? 0));
     for (const p of pages) {
       const ii = p?.imageinfo?.[0]; const m = ii?.extmetadata ?? {};
       if (!ii || !["image/jpeg", "image/png"].includes(ii.mime) || ii.width < 1200 || ii.width / ii.height < 1.3 || ii.width / ii.height > 2.2) continue;
@@ -78,7 +81,7 @@ export async function findCommons(queries: string[], isUsed: (page: string) => P
       if (!acceptableLicense(license, licUrl) || !author || (!isPd && !licUrl) || !ii.descriptionurl || !ii.thumburl) continue;
       if (strip(m.Restrictions?.value)) continue; // trademark/personality rights etc.
       const meta = `${p.title}. ${strip(m.Categories?.value).replace(/\|/g, ". ")}. ${strip(m.ImageDescription?.value)}. ${strip(m.ObjectName?.value)}`;
-      if (REJECT.test(meta) || contextConflict(meta, query)) continue;
+      if (REJECT.test(meta) || contextConflict(meta, query) || !photoMatchesQuery(meta, query)) continue;
       const page = String(ii.descriptionurl);
       if (EXCLUDED_FILES.has(page) || await isUsed(page)) continue;
       const href = String(m.Artist?.value ?? "").match(/href="([^"]+)"/)?.[1] ?? "";
@@ -140,7 +143,7 @@ async function fetchCapped(url: string, max: number, accept: string) {
 
 /** Up to `queries.length` Openverse searches (Wikimedia excluded, already evaluated); first verified, unused, safe result. */
 export async function findOpenverse(queries: string[], isUsed: (page: string) => Promise<boolean>): Promise<(OpenversePick & { bytes: Uint8Array; mime: string }) | null> {
-  for (const query of queries.slice(0, 3)) {
+  for (const query of openverseQueries(queries)) {
     const q = new URL("https://api.openverse.org/v1/images/");
     q.search = new URLSearchParams({ q: query, license: "cc0,pdm,by", excluded_source: "wikimedia", category: "photograph", aspect_ratio: "wide", size: "large", mature: "false", page_size: "20" }).toString();
     let results: any[] = [];
@@ -149,7 +152,7 @@ export async function findOpenverse(queries: string[], isUsed: (page: string) =>
       const author = strip(x.creator).slice(0, 120), page = String(x.foreign_landing_url ?? "");
       if (!author || !/^https:\/\//.test(page) || !/^https:\/\//.test(String(x.url ?? "")) || x.mature) continue;
       const meta = `${x.title ?? ""}. ${(x.tags ?? []).map((t: { name: string }) => t.name).join(". ")}`;
-      if (REJECT.test(meta) || contextConflict(meta, query)) continue;
+      if (REJECT.test(meta) || contextConflict(meta, query) || !photoMatchesQuery(meta, query)) continue;
       if (await isUsed(page)) continue;
       try {
         const html = new TextDecoder().decode(await fetchCapped(page, 3_000_000, "text/html"));
@@ -178,11 +181,11 @@ export function openverseRow(p: OpenversePick, path: string, mime: string, story
   };
 }
 
-/** Wikimedia (one search) then Openverse (up to three searches); null = keep the category cover. */
+/** Wikimedia (up to eight progressive searches) then Openverse (three diverse queries); null keeps the category cover. */
 export async function storyPhoto(db: Db, queries: string[], story: string, locations: Record<string, string> = {}): Promise<{ id: string; provider: string; query: string; page: string } | null> {
   const used = async (page: string) => !!(await db.from("media_assets").select("id").eq("image_source", page).limit(1)).data?.length;
   try {
-    const c = await findCommons(queries.slice(0, 5), used);
+    const c = await findCommons(queries.slice(0, 8), used);
     if (c) {
       const { bytes, mime } = await fetchImage(c.thumb);
       const id = crypto.randomUUID(); const path = `${id}/article.${mime === "image/png" ? "png" : "jpg"}`;
