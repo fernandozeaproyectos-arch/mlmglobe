@@ -12,6 +12,9 @@ describe("future cover search", () => {
     expect(photoMatchesQuery("Modern hotel interior", "modern business office interior")).toBe(false);
     expect(photoMatchesQuery("Office desks and chairs", "modern business office interior")).toBe(true);
   });
+  it("rejects an identified headquarters despite a matching room topic", () => {
+    expect(photoMatchesQuery("NOIRLab HQ Conference Room", "meeting room")).toBe(false);
+  });
   it("Openverse reaches a generic alternative after geographic queries", () => {
     expect(openverseQueries(["Monterrey skyline", "Monterrey cityscape", "Monterrey panorama", "meeting room", "office desks", "office interior"])).toEqual(["Monterrey skyline", "meeting room", "office interior"]);
   });

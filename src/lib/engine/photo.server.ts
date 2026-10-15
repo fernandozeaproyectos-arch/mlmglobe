@@ -20,7 +20,7 @@ export const QUERIES: Record<Family, string[]> = {
 };
 /** Files rejected after visual review (visible third-party brand). */
 export const EXCLUDED_FILES = new Set(["https://commons.wikimedia.org/wiki/File:Dark_violete_nail_polish_and_shimmer.jpg"]);
-const REJECT = /\b(people|person|persons|portrait|men|women|man|woman|girl|boy|crowd|selfie|logo|logos|trademark|brand|advertis|company|headquarters|salon|shop|store)\b/i;
+const REJECT = /\b(people|person|persons|portrait|men|women|man|woman|girl|boy|crowd|selfie|logo|logos|trademark|brand|advertis|company|headquarters|hq|salon|shop|store)\b/i;
 const strip = (h: unknown) => String(h ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 const INSTITUTION = /\b(hotel|hotels|resort|inn|casino|university|universidad|college|school|academy|campus|stadium|arena|mall|store|shop|tower|plaza|museum|church|cathedral|airport|station|goods|outlet|inc|corp|corporation|ltd|llc|gmbh)\b/i;
 /**
