@@ -52,7 +52,8 @@ export async function postPackage(db: Admin, id: string) {
     const urls = await db.storage.from("media-variants").createSignedUrls([p.feed_path, p.story_path], 3600);
     if (urls.error) throw new Error(urls.error.message);
     const [feedUrl, storyUrl] = urls.data.map((u: { signedUrl: string }) => u.signedUrl);
-    const feedId = await publish(account, token, { image_url: feedUrl, caption: p.caption });
+    const { normalizeCaption } = await import("./caption");
+    const feedId = await publish(account, token, { image_url: feedUrl, caption: normalizeCaption(p.caption) });
     await db.from("social_packages").update({ ig_feed_id: feedId }).eq("id", id);
     let storyId: string | null = null;
     try { storyId = await publish(account, token, { image_url: storyUrl, media_type: "STORIES" }); }
