@@ -110,10 +110,22 @@ export async function autoPrepare(db: Admin) {
       const r = await db.from("social_packages").insert({ article_id: a.id, public_url: url, ...buildCaption({ lang: "en", title: a.title, dek: a.dek, url, topics }) }).select("id,article_id,status,feed_path").single();
       if (r.error) continue; pk = r.data;
     }
+    const plain = !pk.feed_path || pk.feed_path === pk.story_path; // no designed images yet
+    if (pk.status === "approved" && plain) {
+      const { composeSocialImages } = await import("./compose.server");
+      const d = await composeSocialImages(db, pk.id, pk.feed_path ?? img, a.title, SITE);
+      if (d) { await db.from("social_packages").update(d).eq("id", pk.id); await log(db, pk.id, "designed", d); }
+      continue;
+    }
     if (pk.status !== "needs_images" && pk.status !== "ready") continue;
-    const paths = pk.feed_path ? {} : { feed_path: img, story_path: img };
+    let paths: object = pk.feed_path && !plain ? {} : { feed_path: img, story_path: img };
+    if (plain) {
+      const { composeSocialImages } = await import("./compose.server");
+      const d = await composeSocialImages(db, pk.id, pk.feed_path ?? img, a.title, SITE);
+      if (d) paths = d;
+    }
     const u = await db.from("social_packages").update({ ...paths, status: "approved", approved_by: approver.id, approved_at: new Date().toISOString() }).eq("id", pk.id);
-    if (!u.error) { prepared++; await log(db, pk.id, "auto_approved", { image: pk.feed_path ?? img }); }
+    if (!u.error) { prepared++; await log(db, pk.id, "auto_approved", { image: (paths as any).feed_path ?? pk.feed_path }); }
   }
   return { prepared };
 }
