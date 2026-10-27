@@ -54,7 +54,9 @@ async function compose(ph: typeof import("@cf-wasm/photon"), photo: Uint8Array, 
 /** Makes the designed post + Story for a package from a photo already in storage. Returns null on any failure. */
 export async function composeSocialImages(db: Admin, pkgId: string, photoPath: string, title: string, site: string) {
   try {
-    const ph = await import("@cf-wasm/photon");
+    // Kept out of the server bundle: bundling photon broke every page on the live site at startup.
+    const spec = ["@cf-wasm", "photon"].join("/");
+    const ph = (await import(/* @vite-ignore */ spec)) as typeof import("@cf-wasm/photon");
     const { default: logo } = await import("@/assets/mlm-logo-white.png.asset.json");
     const dl = await db.storage.from(BUCKET).download(photoPath);
     if (dl.error || !dl.data) return null;
