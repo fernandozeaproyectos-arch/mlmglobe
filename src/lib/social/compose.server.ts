@@ -14,7 +14,7 @@ export function wrapTitle(title: string, maxChars: number, maxLines = 5) {
   return lines;
 }
 
-async function compose(ph: typeof import("@cf-wasm/photon"), photo: Uint8Array, logoBytes: Uint8Array, W: number, H: number, title: string) {
+async function compose(ph: any, photo: Uint8Array, logoBytes: Uint8Array, W: number, H: number, title: string) {
   let img = ph.PhotonImage.new_from_byteslice(photo);
   const iw = img.get_width(), ih = img.get_height(), sr = iw / ih, tr = W / H;
   const sw = Math.round(sr > tr ? ih * tr : iw), sh = Math.round(sr > tr ? ih : iw / tr);
@@ -56,7 +56,7 @@ export async function composeSocialImages(db: Admin, pkgId: string, photoPath: s
   try {
     // The live runtime cannot load the WASM image library; posts use the plain cover until a safe method exists.
     return null;
-    const ph = null as unknown as typeof import("@cf-wasm/photon");
+    const ph = null as unknown as any;
     const { default: logo } = await import("@/assets/mlm-logo-white.png.asset.json");
     const dl = await db.storage.from(BUCKET).download(photoPath);
     if (dl.error || !dl.data) return null;
