@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SECTIONS, canAccess, type Profile } from "@/lib/admin-access";
 import { ErrorState, Loading } from "@/components/admin/states";
@@ -46,6 +46,13 @@ function useSignOut() {
 function AdminLayout() {
   const { adminAuth } = Route.useRouteContext();
   const signOut = useSignOut();
+  const isAdmin = adminAuth.status !== "signed_out" && adminAuth.status !== "error" && adminAuth.profile?.active && adminAuth.profile?.role === "admin";
+  useEffect(() => {
+    if (!isAdmin) return;
+    const go = () => import("@/lib/social/auto-design").then((m) => m.designPendingPackages()).catch(() => 0);
+    go(); const t = setInterval(go, 10 * 60_000);
+    return () => clearInterval(t);
+  }, [isAdmin]);
 
   if (adminAuth.status === "signed_out") return <SignIn />;
   if (adminAuth.status === "error")
