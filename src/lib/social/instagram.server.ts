@@ -5,28 +5,48 @@ type Admin = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const GRAPH = "https://graph.instagram.com/v21.0";
 const MAX_FAILURES = 3;
 
-function creds() {
-  const token = process.env["INSTAGRAM_ACCESS_TOKEN"], account = process.env["INSTAGRAM_ACCOUNT_ID"];
-  if (!token || !account) throw new Error("Instagram is not connected yet (missing access token or account ID).");
-  return { token, account };
-}
+import { instagramCredentials } from "./credentials.server";
 
 async function graph(path: string, params: Record<string, string>, method: "GET" | "POST" = "POST") {
   const q = new URLSearchParams(params);
-  const r = await fetch(`${GRAPH}/${path}${method === "GET" ? `?${q}` : ""}`, method === "POST" ? { method, body: q, signal: AbortSignal.timeout(20000) } : { signal: AbortSignal.timeout(20000) });
+  const headers: Record<string, string> = {};
+  if (method === "GET" && params["access_token"]) {
+    headers["Authorization"] = `Bearer ${params["access_token"]}`;
+    q.delete("access_token");
+  }
+  const r = await fetch(`${GRAPH}/${path}${method === "GET" ? `?${q}` : ""}`, method === "POST" ? { method, body: q, signal: AbortSignal.timeout(20000) } : { headers, signal: AbortSignal.timeout(20000) });
   const body = await r.text();
   if (!r.ok) throw new Error(`Instagram [${r.status}]: ${(params["access_token"] ? body.replaceAll(params["access_token"], "[redacted]") : body).slice(0, 300)}`);
   return JSON.parse(body);
 }
 
 /** Admin status probe: validates the actual account/token with Meta, without publishing. */
-export async function connectionStatus() {
+export async function connectionStatus(db?: Parameters<typeof instagramCredentials>[0]) {
   try {
-    const { token, account } = creds();
+    const { token, account } = await instagramCredentials(db);
     const profile = await graph(account, { fields: "id,username", access_token: token }, "GET");
-    if (String(profile.id) !== account) throw new Error("Instagram account ID does not match the token account");
-    return { connected: true, error: null };
-  } catch (e) { return { connected: false, error: (e as Error).message }; }
+    // A successful lookup validates this configured account. Meta can return an app-scoped
+    // id distinct from the professional account ID used in the publishing URL.
+    if (!profile.id || !profile.username) throw new Error("Instagram did not return a valid account profile");
+    return { connected: true, username: String(profile.username), error: null };
+  } catch (e) { return { connected: false, username: null, error: (e as Error).message }; }
+}
+
+/** Only called after admin authentication. Validate the token before replacing stored credentials. */
+export async function updateInstagramCredentials(db: any, token: string, expectedUsername: string, actorId: string) {
+  // Do not echo Graph request/response bodies: this endpoint receives a secret.
+  let profile: { user_id?: string; username?: string };
+  try { profile = await graph("me", { fields: "user_id,username", access_token: token }, "GET"); }
+  catch { throw new Error("Instagram rechazó el token o no pudo validarlo. La conexión anterior no se ha cambiado."); }
+  const username = expectedUsername.replace(/^@/, "").trim().toLowerCase();
+  if (!profile.user_id || !/^\d+$/.test(String(profile.user_id)) || profile.username?.toLowerCase() !== username) {
+    throw new Error("El token no corresponde al usuario de Instagram indicado. La conexión anterior no se ha cambiado.");
+  }
+  try {
+    const { error } = await db.rpc("social_save_instagram_credentials", { p_token: token, p_account: String(profile.user_id), p_username: profile.username, p_actor: actorId });
+    if (error) throw new Error("save failed");
+  } catch { throw new Error("No se pudo guardar la conexión segura. Comprueba que la migración de Instagram esté aplicada."); }
+  return { connected: true, username: profile.username };
 }
 
 async function publish(account: string, token: string, params: Record<string, string>) {
@@ -46,7 +66,7 @@ const log = (db: Admin, package_id: string | null, action: string, detail: objec
   db.from("social_post_log").insert({ package_id, action, detail });
 
 export async function postPackage(db: Admin, id: string) {
-  const { token, account } = creds();
+  const { token, account } = await instagramCredentials(db);
   const { data: s } = await db.from("social_settings").select("*").eq("id", 1).single();
   if (s?.paused) throw new Error("Posting is paused after repeated errors. Resume it in Social first.");
   const { data: p, error } = await db.from("social_packages").select("*, articles(state)").eq("id", id).single();
@@ -180,7 +200,8 @@ export async function socialTick(db: Admin) {
   if (settingsError) return { preparation, error: settingsError.message };
   if (!s?.auto_post) return { preparation, skipped: "automatic posting is off" };
   if (s.paused) return { preparation, skipped: "paused after errors" };
-  if (!process.env["INSTAGRAM_ACCESS_TOKEN"] || !process.env["INSTAGRAM_ACCOUNT_ID"]) return { preparation, skipped: "Instagram not connected (token or account ID missing)" };
+  try { await instagramCredentials(db); }
+  catch (e) { return { preparation, skipped: (e as Error).message }; }
   const { data, error } = await db.from("social_packages").select("id, articles!inner(published_at)")
     .in("status", ["approved", "failed"]).is("ig_feed_id", null).not("approved_by", "is", null)
     .lt("attempts", MAX_FAILURES).order("published_at", { referencedTable: "articles", ascending: false }).limit(50);

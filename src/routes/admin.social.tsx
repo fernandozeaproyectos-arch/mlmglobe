@@ -8,7 +8,7 @@ import { Empty, ErrorState, Loading } from "@/components/admin/states";
 import { dbMessage, must } from "@/lib/articles";
 import { previewUrl } from "@/lib/media-upload";
 import { makeSocialImages } from "@/lib/social/images";
-import { generateSocialPackages, instagramStatus, postSocialPackage } from "@/lib/social/social.functions";
+import { generateSocialPackages, instagramStatus, postSocialPackage, updateInstagramConnection } from "@/lib/social/social.functions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const Route = createFileRoute("/admin/social")({
@@ -25,6 +25,7 @@ function Social({ uid }: { uid: string }) {
   const gen = useServerFn(generateSocialPackages);
   const post = useServerFn(postSocialPackage);
   const status = useServerFn(instagramStatus);
+  const updateConnection = useServerFn(updateInstagramConnection);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const conn = useQuery({ queryKey: ["ig-status"], queryFn: () => status() });
@@ -47,6 +48,34 @@ function Social({ uid }: { uid: string }) {
     <div>
       <p className="mb-2 text-sm">Instagram: <strong>{conn.isLoading ? "checking connection…" : conn.data?.connected ? "verified with Instagram" : "connection could not be verified"}</strong></p>
       {conn.data?.error && <p role="alert" className="mb-3 text-sm text-destructive">{conn.data.error}</p>}
+      <details className="mb-4 rounded border p-3" open={!conn.isLoading && !conn.data?.connected}>
+        <summary className="cursor-pointer font-semibold">Actualizar conexión de Instagram</summary>
+        <form className="mt-3 space-y-3 text-sm" autoComplete="off" onSubmit={async (event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const values = new FormData(form);
+          const token = String(values.get("instagram-token") ?? "").trim();
+          const username = String(values.get("instagram-username") ?? "").trim();
+          form.reset(); // Clear the secret immediately, including on failed validation.
+          setBusy("connection"); setMsg(null);
+          try {
+            const result = await updateConnection({ data: { token, username } });
+            setMsg(`Conexión de @${result.username} validada y guardada. Los próximos ciclos usarán la nueva conexión según la configuración de publicación actual.`);
+            qc.invalidateQueries({ queryKey: ["ig-status"] }); refresh();
+          } catch (error) { setMsg(dbMessage(error)); }
+          finally { setBusy(null); }
+        }}>
+          <p>Introduce el token de Instagram Login y el usuario de la cuenta que debe publicar. Se validan con Instagram antes de reemplazar la conexión anterior.</p>
+          <label className="block">Usuario de Instagram
+            <input className="mt-1 block w-full rounded border p-2" name="instagram-username" required defaultValue={conn.data?.username ?? ""} placeholder="@usuario" autoCapitalize="none" spellCheck={false} maxLength={31} />
+          </label>
+          <label className="block">Nuevo token de acceso
+            <input className="mt-1 block w-full rounded border p-2" name="instagram-token" type="password" required autoComplete="new-password" autoCapitalize="none" spellCheck={false} minLength={20} maxLength={4096} />
+          </label>
+          <p className="text-xs text-muted-foreground">El token se guarda cifrado en el servidor y no se muestra después. No hace falta introducir un ID de cuenta: Instagram lo devuelve durante la validación.</p>
+          <button type="submit" disabled={!!busy} className="rounded border bg-primary px-3 py-1.5 text-primary-foreground">{busy === "connection" ? "Validando…" : "Validar y actualizar conexión"}</button>
+        </form>
+      </details>
       {s && (
         <div className="mb-4 flex flex-wrap gap-3 text-sm">
           <label><input type="checkbox" checked={s.auto_post} onChange={(e) => run("set", () => must(supabase.from("social_settings" as never).update({ auto_post: e.target.checked } as never).eq("id", 1)), "Saved.")} /> Post approved packages automatically</label>

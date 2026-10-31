@@ -13,6 +13,7 @@ function database(responses: Record<string, any[]>) {
   const queries: any[] = [];
   return {
     queries,
+    rpc: vi.fn(async () => ({ data: null, error: null })),
     storage: {
       from: () => ({
         createSignedUrls: async () => ({
