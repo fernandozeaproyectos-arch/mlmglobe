@@ -52,5 +52,20 @@ export const instagramStatus = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await requireAdmin(context.supabase, context.userId);
     const { connectionStatus } = await import("./instagram.server");
-    return connectionStatus();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return connectionStatus(supabaseAdmin);
+  });
+
+/** A secret is accepted only through an authenticated POST; never returned or logged. */
+export const updateInstagramConnection = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    token: z.string().trim().min(20, "Introduce un token válido").max(4096).regex(/^[A-Za-z0-9_.-]+$/, "Formato de token inválido"),
+    username: z.string().trim().regex(/^@?[A-Za-z0-9_.]{1,30}$/, "Introduce el usuario de Instagram"),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { updateInstagramCredentials } = await import("./instagram.server");
+    return updateInstagramCredentials(supabaseAdmin, data.token, data.username, context.userId);
   });
