@@ -1,6 +1,8 @@
 // Hallucination safeguards: every quote, number, date and proper name in the AI draft must appear in the saved source text.
 // Unsupported paragraphs are removed from the body and moved to "To verify before publication".
 
+import { PLACES } from "./editorial-lexicon";
+
 export type Draft = { title: string; dek: string; body_paragraphs: string[]; seo_title: string; seo_description: string; open_questions: string[] };
 
 export const SYSTEM_PROMPT = `You are an editor at MLM Globe, a direct-selling trade publication. Write an ORIGINAL news draft using ONLY the source material given.
@@ -79,7 +81,10 @@ const ORD = ["first", "second", "third", "fourth"];
 export const normalizeQuarters = (t: string) => t.replace(/\bQ([1-4])\b/g, (_m, d: string) => `${ORD[Number(d) - 1]} quarter`);
 /** Localized quarters and place names mapped to one English form before checking (same meaning, other language). */
 const QUARTER_WORDS: [RegExp, string][] = [[/\b(?:primer|primeiro|1(?:º|o|er)?)\s+trimestre\b/gi, "Q1"], [/\b(?:segundo|2(?:º|o)?)\s+trimestre\b/gi, "Q2"], [/\b(?:tercer|terceiro|3(?:º|o|er)?)\s+trimestre\b/gi, "Q3"], [/\b(?:cuarto|quarto|4(?:º|o)?)\s+trimestre\b/gi, "Q4"], [/\b(first|second|third|fourth)\s+quarter\b/gi, "$1 quarter"]];
-const PLACE_EQUIV: [RegExp, string][] = [[/\b(?:Islas\s+V[ií]rgenes\s+Brit[aá]nicas|Ilhas\s+Virgens\s+Brit[aâ]nicas)\b/gi, "British Virgin Islands"]];
+const PLACE_EQUIV: [RegExp, string][] = [[/\b(?:Islas\s+V[ií]rgenes\s+Brit[aá]nicas|Ilhas\s+Virgens\s+Brit[aâ]nicas)\b/gi, "British Virgin Islands"],
+  ...Object.entries(PLACES).flatMap(([en, localized]): [RegExp, string][] => [...new Set(localized)].filter((name) => name !== en)
+    .map((name) => [new RegExp(`(?<![\\p{L}])${name}(?![\\p{L}])`, "giu"), en])),
+];
 export const canonicalTerms = (t: string) => [...QUARTER_WORDS, ...PLACE_EQUIV].reduce((a, [re, to]) => a.replace(re, to), t).replace(/\bQ([1-4])\b(\s+(?:de|of)\s+)(20\d\d)/g, "Q$1 $3");
 export function unsupportedClaims(rawText0: string, rawSource: string, selfNames: string[] = []) {
   const rawText = canonicalTerms(rawText0);
@@ -98,7 +103,7 @@ export function unsupportedClaims(rawText0: string, rawSource: string, selfNames
   for (const m of rawText.matchAll(/\bQ([1-4])\b/g)) if (!src.includes(norm(`${ORD[Number(m[1]) - 1]} quarter`).trim()) && !MON[Number(m[1]) - 1]!.test(rawSource)) out.push(`figure: ${m[0]}`);
   for (const m of text.matchAll(/["\u201c\u00ab]([^"\u201d\u00bb]{8,})["\u201d\u00bb]/g)) if (!src.includes(norm(m[1]!.replace(/[.,;:!?]+\s*$/, "")).trim())) out.push(`quote: "${m[1]}"`); // closing punctuation may differ
   for (const m of text.matchAll(/(\d[\d.,]*\d|\d)(\s?%)?/g)) if (!srcNums.has(digits(m[1]!))) out.push(`figure: ${m[0].trim()}`);
-  const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Este|Esta)$/;
+  const STOP = /^(The|A|An|In|On|At|According|This|That|These|Its|El|La|Los|Las|Un|Una|En|Según|Segundo|Este|Esta)$/;
   // Line breaks are structural separators (a heading and the next paragraph are never one name).
   for (const m of text.split(/\n+/).flatMap((line) => [...line.matchAll(/\b([A-Z\u00C0-\u00DD][\p{L}'.-]*(?:[^\S\n]+[A-Z\u00C0-\u00DD][\p{L}'.-]*)+)/gu)])) {
     let words = m[1]!.replace(/[.,]+$/, "").split(/\s+/);
@@ -125,7 +130,7 @@ export function groundDraft(d: Draft, source: string) {
     const bad = unsupportedClaims(p, source);
     if (bad.length) verify.push(`Removed from body — not found in the source (${bad.join("; ")}): ${p}`); else kept.push(p);
   }
-  const titleBad = unsupportedClaims(`${d.title} ${d.dek}`, source);
+  const titleBad = unsupportedClaims(`${d.title}\n${d.dek}`, source);
   if (titleBad.length) verify.push(`Headline/dek contain details not found in the source: ${titleBad.join("; ")}`);
   return { ...d, body_paragraphs: kept, open_questions: verify, removed: (d.body_paragraphs?.length ?? 0) - kept.length };
 }

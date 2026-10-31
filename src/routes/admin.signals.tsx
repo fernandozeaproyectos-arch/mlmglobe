@@ -121,7 +121,7 @@ function DraftButton({ signalId, onErr }: { signalId: string; onErr: (e: string 
         try { const r = await gen({ data: { signalId, authorId: author, language: lang } }); setDone(r.articleId); if (r.removedParagraphs) onErr(`Draft created. ${r.removedParagraphs} paragraph(s) moved to "To verify" because they were not supported by the source.`); }
         catch (e) { onErr((e as Error).message); }
         setBusy(false); qc.invalidateQueries({ queryKey: ["signals"] });
-      }}>{busy ? "Generating…" : "Generate AI draft"}</button>
+      }}>{busy ? "Generating…" : "Generate RSS rules draft"}</button>
       {done && <a className="underline" href={`/admin/review?article=${done}`}>Open in editorial review</a>}
       {!authors.data?.length && !authors.isLoading && <span>No active author yet.</span>}
     </span>

@@ -1,0 +1,27 @@
+# RSS newsroom without AI
+
+The scheduled, manual and regeneration paths use `rss-rules-v1`. No model key, AI gateway or translation service is called. Previously published articles are preserved.
+
+The existing RSS/Atom monitor, full-source retrieval, author, source verification, freshness, duplicate, relevance, cover and publication rules remain in place. Scheduled checks still use bounded batches, source pauses, three-failure stops and a single-flight lease. The existing editorial limits remain **two attempted stories per run and 12 per day**; a half-hour check is not a publication quota.
+
+`rss-writer.ts` extracts affirmative, complete, supported clauses into a private structured fact sheet. It requires a specific event consistent with the discovery headline and at least two facts. It handles appointments, partnerships, launches/launch announcements, market entry, expansion, acquisition and hosted/scheduled events, plus supported date, purpose, workforce and geographic details. It can also read the documented native ES/PT clause patterns. It deliberately does not attempt arbitrary natural-language understanding: unsupported syntax, missing information, ambiguous modality and unrecognized events are sent to editorial review. Financial, sensitive and legal stories retain their existing restrictions.
+
+`editorial-lexicon.ts` contains **135 complete constructions across EN/ES/PT**, 12 attribution constructions and 26 explicit place equivalents. Variations are stable for each URL/language. They change grammatical structure without converting a planned event into a completed one, inventing claims or replacing verbs with stronger synonyms. Source claims about a partnership purpose or product inspiration use short, explicitly attributed original-language quotations. Official names and job titles are retained. English is never saved as an untranslated ES/PT body. Legacy drafts without a structured fact sheet keep missing translations pending.
+
+Successful automatic drafts log `RSS_WRITER_USAGE` with `ai_calls: 0`, zero tokens/credits and the private fact sheet. Unknown grammar is recorded as `EDITORIAL_REVIEW` and never falls back to AI. Regeneration keeps the existing revision snapshot and slug.
+
+## Activation
+
+1. Merge and deploy the application code to the existing Lovable production project. Git synchronization alone does not prove that the public application has been published.
+2. Apply `supabase/migrations/20261031000100_rss_news_half_hour.sql` to the connected Supabase database **after** the zero-AI application is live. This replaces database cron jobs for the monitoring endpoint with one job at `:00` and `:30`. It uses the existing `engine_cron_token` in Vault; no credential is added to source code or the job command.
+3. If a separate Lovable or external scheduler already calls this endpoint, leave only one scheduler active. The migration can replace database jobs only.
+4. Verify the database job without exposing secrets:
+
+   ```sql
+   SELECT jobname, schedule, active FROM cron.job
+   WHERE jobname = 'mlmglobe-rss-news';
+   ```
+
+5. After a scheduled run, inspect `cron.job_run_details`, the pg_net HTTP response status, monitoring runs and editorial events. Confirm `RSS_WRITER_USAGE`, zero AI usage, the correct languages and all normal publication blockers. A successful cron SQL command only confirms that the HTTP request was queued; it does not prove that the website processed it or published an article.
+
+The runtime used for implementation has GitHub source access, but no Lovable deployment or Supabase administrative credential. The production migration, public deployment and live scheduled publication must therefore be verified in those services.
