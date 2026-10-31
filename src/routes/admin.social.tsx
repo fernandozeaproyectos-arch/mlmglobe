@@ -33,7 +33,8 @@ function Social({ uid }: { uid: string }) {
     queryKey: ["social-packages"],
     queryFn: () => must(supabase.from("social_packages" as never).select("*, articles(title,article_language,featured_image_id,media_assets!articles_featured_image_id_fkey(variants))").order("created_at", { ascending: false }).limit(100)) as Promise<any[]>,
   });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["social-packages"] }); qc.invalidateQueries({ queryKey: ["social-settings"] }); };
+  const logs = useQuery({ queryKey: ["social-log"], queryFn: () => must(supabase.from("social_post_log" as never).select("id,action,detail,created_at").order("created_at", { ascending: false }).limit(15)) as Promise<any[]> });
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["social-log"] }); qc.invalidateQueries({ queryKey: ["social-packages"] }); qc.invalidateQueries({ queryKey: ["social-settings"] }); };
   const run = async (key: string, fn: () => Promise<unknown>, ok: string) => {
     setBusy(key); setMsg(null);
     try { await fn(); setMsg(ok); } catch (e) { setMsg(dbMessage(e)); }
@@ -44,7 +45,8 @@ function Social({ uid }: { uid: string }) {
 
   return (
     <div>
-      <p className="mb-2 text-sm">Instagram: <strong>{conn.data?.connected ? "connected" : "not connected (access token and account ID missing)"}</strong></p>
+      <p className="mb-2 text-sm">Instagram: <strong>{conn.isLoading ? "checking connection…" : conn.data?.connected ? "verified with Instagram" : "connection could not be verified"}</strong></p>
+      {conn.data?.error && <p role="alert" className="mb-3 text-sm text-destructive">{conn.data.error}</p>}
       {s && (
         <div className="mb-4 flex flex-wrap gap-3 text-sm">
           <label><input type="checkbox" checked={s.auto_post} onChange={(e) => run("set", () => must(supabase.from("social_settings" as never).update({ auto_post: e.target.checked } as never).eq("id", 1)), "Saved.")} /> Post approved packages automatically</label>
@@ -68,6 +70,9 @@ function Social({ uid }: { uid: string }) {
         setMsg(`Prepared and approved ${ok} English stories for the schedule.${bad.length ? ` Skipped: ${bad.join("; ")}` : ""}`);
       }, "")}>Prepare all (English) for the schedule</button>
       <p className="mb-3 text-xs text-muted-foreground">Schedule: 08:00, 12:30 and 19:30 Mexico City time, newest story first, one per time. Runs only when "Post approved packages automatically" is on.</p>
+      <details className="mb-4 text-sm"><summary>Recent Instagram activity and errors</summary>
+        {logs.error ? <ErrorState error={logs.error} /> : <ul>{(logs.data ?? []).map((entry) => <li key={entry.id}>{new Date(entry.created_at).toLocaleString()} · {entry.action}{entry.detail?.error ? ` · ${entry.detail.error}` : ""}</li>)}</ul>}
+      </details>
       {msg && <p role="status" className="mb-3 text-sm">{msg}</p>}
       {pk.isLoading ? <Loading /> : pk.error ? <ErrorState error={pk.error} /> : !pk.data?.length ? <Empty>No packages yet.</Empty> : (
         <ul className="space-y-4">
