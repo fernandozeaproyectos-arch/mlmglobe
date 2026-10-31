@@ -51,7 +51,7 @@ function Review({ role }: { role: Role }) {
     <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
       <aside aria-label="Review queue">
         <h2 className="font-semibold">Queue ({rows.length})</h2>
-        {queue.isLoading ? <Loading /> : queue.error ? <ErrorState error={queue.error} /> : !rows.length ? <Empty>No AI or converted drafts are waiting for review.</Empty> : (
+        {queue.isLoading ? <Loading /> : queue.error ? <ErrorState error={queue.error} /> : !rows.length ? <Empty>No rules or converted drafts are waiting for review.</Empty> : (
           <ul className="mt-2 space-y-1 text-sm">{rows.map((r) => {
             const a = r.articles as unknown as { id: string; title: string; state: string; article_language: string };
             return <li key={r.id}><button type="button" onClick={() => nav({ search: { article: a.id } })} className={`w-full rounded border p-2 text-left ${article === a.id ? "border-primary" : ""}`}><span className="block font-medium">{a.title}</span><span className="text-xs">{a.state} · {a.article_language} · relevance {r.relevance_score ?? "—"}</span></button></li>;
@@ -125,7 +125,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
           <h3 className="font-semibold">Attached article sources</h3>
           <ul className="list-disc pl-5 text-xs">{src.length ? src.map((x, i) => { const so = x.sources as unknown as { url: string; publication_name: string; tier: string }; return <li key={i}>{x.role}: {so.publication_name} ({so.tier}) — {so.url}</li>; }) : <li>none</li>}</ul>
         </section>
-        <section aria-label="AI draft" className="space-y-2 rounded border p-3 text-sm">
+        <section aria-label="Rules draft" className="space-y-2 rounded border p-3 text-sm">
           <h2 className="font-semibold">Draft</h2>
           <p>State: <strong>{s}</strong> · Language: {art.article_language} · Author: {(art.authors as { display_name: string } | null)?.display_name ?? "—"}</p>
           <p className="text-xs">Slug: {art.slug} · Canonical: /{art.article_language}/{art.article_language !== "en" ? "noticias" : "news"}/{art.slug} (set automatically from language and slug; private until published)</p>
@@ -137,7 +137,7 @@ function Detail({ id, role }: { id: string; role: Role }) {
           <label className="block">SEO description ({seoD.length}/170)<textarea className="w-full rounded border p-1" maxLength={170} value={seoD} onChange={(e) => setSeoD(e.target.value)} /></label>
           <button type="button" className="rounded border px-2" onClick={saveSeo}>Save SEO</button>
           <a className="ml-3 underline" href={`/admin/articles/${id}`}>Open full editor</a>
-          <p className="text-xs">New AI drafts are generated manually from Signals (choose the detection, an active author and the language, then click Generate).</p>
+          <p className="text-xs">News drafts are created by RSS rules after scheduled checks every 30 minutes. Editors can also generate supported drafts from Signals.</p>
         </section>
       </div>
       {sig && <EvidencePanel articleId={art.id} articleState={art.state} signalId={sig.id} pkg={pkg} role={role} sensitive={SENSITIVE_KINDS.has(w?.kind ?? "") || !!sig.requires_legal_review} draftAt={sig.draft_generated_at ?? art.created_at} body={art.body_html ?? ""} excerpt={sig.source_excerpt ?? sig.summary ?? ""} url={sig.url ?? ""} />}
@@ -171,9 +171,9 @@ function EvidencePanel({ articleId, articleState, signalId, pkg, role, sensitive
   const retrieve = useServerFn(retrieveSourceEvidence);
   const regen = useServerFn(regenerateDraft);
   const regenerate = async () => {
-    if (!window.confirm("Regenerate this draft from the stored evidence? This uses ONE AI generation (credits), saves the current version to revision history first, and never publishes. It will not retry automatically.")) return;
+    if (!window.confirm("Regenerate this draft from the stored evidence? This uses RSS rules without AI credits, saves the current version to revision history first, and never publishes. It will not retry automatically.")) return;
     setBusy(true); setNote(null);
-    try { const r = await regen({ data: { articleId, confirm: true } }); setNote(`Draft regenerated with 1 AI call (no retry) from ${r.evidenceUsed.length} evidence record(s). Previous version saved. ${r.toVerify} item(s) to verify; ${r.removedParagraphs} paragraph(s) moved out by the grounding check. Still a draft.`); }
+    try { const r = await regen({ data: { articleId, confirm: true } }); setNote(`Draft regenerated using RSS rules (zero AI calls) from ${r.evidenceUsed.length} evidence record(s). Previous version saved. ${r.toVerify} item(s) to verify; ${r.removedParagraphs} paragraph(s) moved out by the grounding check. Still a draft.`); }
     catch (e) { setNote(`Regeneration failed and was not retried: ${(e as Error).message}`); }
     finally { setBusy(false); qc.invalidateQueries({ queryKey: ["review"] }); }
   };
@@ -195,11 +195,11 @@ function EvidencePanel({ articleId, articleState, signalId, pkg, role, sensitive
       <div className="rounded bg-muted p-2 text-xs">
         <p><strong>Evidence readiness:</strong> {ready.level === "deep" ? "sufficient for a deep/complex regulatory story" : ready.level === "standard" ? "sufficient for a standard news article" : ready.level === "brief" ? "sufficient for a brief only" : "insufficient"} · primary text {ready.primaryChars.toLocaleString()} characters · supporting official documents {ready.supportingDocs} · fact-bearing sentences {ready.substantiveFacts} · full source: {ready.fullSourceStatus.replace(/_/g, " ")}{sensitive ? " · sensitive story" : ""}</p>
         {ready.warnings.map((x) => <p key={x} className="text-destructive">{x}</p>)}
-        <p>Generation is always manual. New evidence never starts an AI generation by itself. {ready.generateAllowed ? "A future draft may be generated from this package." : "Generate is blocked until the evidence is sufficient."}</p>
-        <p>Regenerate using updated evidence: editors/admins only, requires confirmation, uses one AI generation (credits), keeps the draft state and web address, and saves the previous version first.</p>
+        <p>RSS rules create routine news after scheduled checks. Retrieving evidence here does not regenerate this draft. {ready.generateAllowed ? "A future draft may be generated from this package." : "Generate is blocked until the evidence is sufficient."}</p>
+        <p>Regenerate using updated evidence: editors/admins only, requires confirmation, uses RSS rules without AI credits, keeps the draft state and web address, and saves the previous version first.</p>
       </div>
       {roleIn(role, ["admin", "editor"]) && <button type="button" className="rounded border px-3 py-1" disabled={busy} onClick={run}>{busy ? "Working…" : "Retrieve full source evidence (no AI)"}</button>}
-      {roleIn(role, ["admin", "editor"]) && articleState === "draft" && ready.generateAllowed && <button type="button" className="ml-2 rounded border border-primary px-3 py-1" disabled={busy} onClick={regenerate}>Regenerate draft from evidence (1 AI call)</button>}
+      {roleIn(role, ["admin", "editor"]) && articleState === "draft" && ready.generateAllowed && <button type="button" className="ml-2 rounded border border-primary px-3 py-1" disabled={busy} onClick={regenerate}>Regenerate draft from evidence (RSS rules)</button>}
       {note && <p role="status" className="text-xs">{note}</p>}
       <ul className="space-y-2">{pkg.map((r) => (
         <li key={r.id} className="rounded border p-2 text-xs">

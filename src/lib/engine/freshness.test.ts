@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { briefFacts, eventKey, eventPeriod, eventType, factScore, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
 import { COVERS, DAILY_MAX, RUN_MAX, strongRelevance } from "./autodraft.server";
-import { ANOMALY_CREDITS, MAX_INPUT_CHARS, WRITER_MODEL } from "./writer.server";
+import { MAX_INPUT_CHARS, WRITER_MODEL } from "./writer.server";
 
 const NOW = Date.parse("2026-10-09T00:00:00Z");
 const ago = (d: number) => new Date(NOW - d * 86400_000).toISOString();
 const AUTODRAFT = readFileSync("src/lib/engine/autodraft.server.ts", "utf8");
 
-describe("AI News engine rules", () => {
+describe("RSS News engine rules", () => {
   it("freshness: 7 days for corporate news, 30 for financial results; unknown date is not automatic", () => {
     expect(freshness(ago(6), NOW, freshnessDays(eventType("Mary Kay appoints Jane Roe as CEO")))).toBe("fresh");
     expect(freshness(ago(10), NOW, freshnessDays(eventType("Mary Kay appoints Jane Roe as CEO")))).toBe("stale");
@@ -46,14 +46,14 @@ describe("AI News engine rules", () => {
     const ai = AUTODRAFT.indexOf("await writeEnglish(");
     for (const gate of ["AUTO_LEAD_DUPLICATE", "AUTO_LEAD_STALE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"]) expect(AUTODRAFT.indexOf(gate)).toBeLessThan(ai);
   });
-  it("limits: 6,000-token input, 0.30 anomaly flag, 2 per run, 12 per day, gpt-6-astra", () => {
+  it("limits: bounded input, 2 per run, 12 per day, zero-AI RSS writer", () => {
     expect(MAX_INPUT_CHARS).toBe(24000);
-    expect(ANOMALY_CREDITS).toBe(0.3);
+
     expect(RUN_MAX).toBe(2);
     expect(DAILY_MAX).toBe(12);
-    expect(WRITER_MODEL).toBe("openai/gpt-6-astra");
+    expect(WRITER_MODEL).toBe("rss-rules-v1");
   });
-  it("AI failure never publishes a template and never stops later stories", () => {
+  it("Rules failure never publishes an incomplete template and never stops later stories", () => {
     expect(AUTODRAFT).not.toMatch(/buildBrief/);
     expect(AUTODRAFT).toMatch(/AUTO_DRAFT_FAILED[\s\S]*continue;/);
   });

@@ -1,7 +1,7 @@
 import { verifiedWireRelease, wirePlatform } from "./wire";
 // Automatic News (service role, called after each scheduled monitoring tick, every 30 minutes).
-// Deterministic gates run BEFORE any AI call (source, relevance, freshness, duplicates, sufficiency, size).
-// Then one AI call writes the fact sheet + English article and one call each writes ES and PT from the same facts.
+// Existing gates run before deterministic fact extraction; all languages use the same structured fact sheet.
+// No AI calls, paid translation APIs, retries or AI credit consumption.
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
@@ -10,7 +10,7 @@ import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
 const STRONG_INDUSTRY = INDUSTRY_KEYWORDS.filter((k) => !["distributor", "distribuidor", "pyramid", "pirámide"].includes(k));
-/** Strong relevance before any AI: a non-generic matched company named in the story, or a strong direct-selling term. */
+/** Strong relevance before drafting: a non-generic matched company named in the story, or a strong direct-selling term. */
 export function strongRelevance(text: string, companyNames: string[]) {
   const hay = ` ${normTitle(text)} `;
   const has = (n: string) => normTitle(n).length > 2 && hay.includes(` ${normTitle(n)} `);
@@ -111,7 +111,7 @@ export async function autoDraftOnce(db: Db) {
     const dateSource = fullRec?.published_at ? "page_metadata" : uDate ? "canonical_url" : null;
     const fresh = freshness(pub, Date.now(), freshnessDays(type));
     if (fresh !== "fresh") { await log(fresh === "stale" ? "AUTO_LEAD_STALE" : "AUTO_LEAD_NO_DATE", s.id, { rule: "date_v3", published_at: pub, date_source: dateSource, window_days: freshnessDays(type), needs: "editor review", ai_calls: 0 }); continue; }
-    // Sufficiency and input size (no AI on weak or oversized sources).
+    // Sufficiency and input size before writing.
     const text = (fullRec?.body_text ?? source).trim();
     const pageTitle = (records.find((r) => r.evidence_kind === "full_source") as { title?: string | null } | undefined)?.title;
     if (fullRec && !titleMatches(pageTitle, s.headline)) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "extract_v1", reason: "page title does not match the candidate headline", page_title: pageTitle ?? null, needs: "editor review", ai_calls: 0 }); continue; }
@@ -126,7 +126,7 @@ export async function autoDraftOnce(db: Db) {
     await log("AUTO_DRAFT_ATTEMPT", s.id, { headline: s.headline, source: w.label, type, writer: WRITER_MODEL, ...(wire ?? {}) });
     const calls: Record<string, unknown>[] = [];
     try {
-      const en = await writeEnglish({ publication: w.label, url: s.url ?? "", headline: s.headline, published: pub, text });
+      const en = await writeEnglish({ publication: w.label, url: s.url ?? "", headline: s.headline, published: pub, text, subjects: coNames });
       calls.push({ lang: "en", model: WRITER_MODEL, ...en.usage, retries: en.retries });
       const g = groundDraft(en.draft, `${s.headline} ${text} ${w.label}`);
       const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {
@@ -182,7 +182,7 @@ export async function autoDraftOnce(db: Db) {
         } catch (e) { pending[lang] = (e as Error).message.slice(0, 200); }
       }
       const totalCredits = calls.reduce((a, c) => a + ((c["est_credits"] as number) ?? 0), 0);
-      await log("AI_USAGE", s.id, { model: WRITER_MODEL, calls, est_credits_story: Math.round(totalCredits * 10000) / 10000, anomalies: calls.filter((c) => c["anomaly"]).length, languages: ["en", ...versions.map((v) => v.lang)], pending }, enId);
+      await log("RSS_WRITER_USAGE", s.id, { writer: WRITER_MODEL, ai_calls: 0, fact_sheet: en.facts, calls, est_credits_story: Math.round(totalCredits * 10000) / 10000, anomalies: calls.filter((c) => c["anomaly"]).length, languages: ["en", ...versions.map((v) => v.lang)], pending }, enId);
 
       // Decision: sensitive types, generic titles or any removed/unsupported text always go to an editor.
       const reasons: string[] = [];
@@ -192,7 +192,7 @@ export async function autoDraftOnce(db: Db) {
       const lowRisk = secondary && isLowRiskSecondary(type, `${s.headline} ${g.title} ${g.dek} ${g.body_paragraphs.join(" ")}`);
       if (secondary && !lowRisk) reasons.push(`secondary_source_only: ${w.label} — needs primary confirmation by an editor`);
       // Low-risk secondary: the "To verify" list is checked sentence by sentence against the full article in autoPublish.
-      if (!lowRisk && g.open_questions.length) reasons.push("ai_text_not_fully_supported_by_source");
+      if (g.open_questions.length) reasons.push("rules_text_not_fully_supported_by_source");
       const all = [enId, ...versions.map((v) => v.id)];
       if (reasons.length) {
         for (const a of all) await log("EDITORIAL_REVIEW", s.id, { reasons, sources: [s.url] }, a);
@@ -210,7 +210,8 @@ export async function autoDraftOnce(db: Db) {
       return { drafted: s.id, articleId: enId, decision: auto.outcome === "published" ? "AUTO_PUBLISH" : "EDITORIAL_REVIEW", results: out, pending };
     } catch (e) {
       const msg = (e as Error).message.slice(0, 300);
-      await log("AUTO_DRAFT_FAILED", s.id, { error: msg, calls, needs: "editor review" });
+      await log("AUTO_DRAFT_FAILED", s.id, { error: msg, writer: WRITER_MODEL, ai_calls: 0, calls, needs: "editor review" });
+      if ((e as Error).name === "EditorialHold") await log("EDITORIAL_REVIEW", s.id, { reasons: [msg], writer: WRITER_MODEL, ai_calls: 0 });
       continue; // one failure never stops the next eligible story
     }
   }

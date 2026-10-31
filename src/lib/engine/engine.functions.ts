@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { SYSTEM_PROMPT, buildPrompt, deepGuidance, draftHtml, groundDraft, parseDraftJson } from "./grounding";
+import { draftHtml, groundDraft } from "./grounding";
 import { LIMITS, SENSITIVE_KINDS, evidencePackage, evidenceReadiness, type EvidenceRecord } from "./evidence";
 
 async function roleOf(sb: { from: (t: "profiles") => any }, uid: string) {
@@ -34,37 +34,13 @@ export const resetSourceFailures = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-async function streamDraft(prompt: string) {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) throw new Error("AI is not configured for this project.");
-  const r = await fetch("https://ai.gateway.lovable.dev/v1/responses", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Lovable-API-Key": key, Authorization: `Bearer ${key}`, "X-Lovable-AIG-SDK": "fetch" },
-    body: JSON.stringify({ model: "openai/gpt-6-astra", stream: true, store: false, reasoning: { effort: "low" }, instructions: SYSTEM_PROMPT, input: prompt }),
-  });
-  if (!r.ok || !r.body) {
-    const t = await r.text().catch(() => "");
-    let m = t.slice(0, 300); try { const j = JSON.parse(t); m = j.error?.message ?? j.message ?? m; } catch { /* keep text */ }
-    if (r.status === 402) throw new Error(`AI credits exhausted: ${m}`);
-    if (r.status === 429) throw new Error("AI is rate limited. Try again in a minute.");
-    throw new Error(`AI request failed (${r.status}): ${m}`);
-  }
-  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let out = "";
-  for (;;) {
-    const { done, value } = await reader.read(); if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i; while ((i = buf.indexOf("\n\n")) >= 0) {
-      const frame = buf.slice(0, i); buf = buf.slice(i + 2);
-      for (const line of frame.split("\n")) if (line.startsWith("data:")) {
-        const p = line.slice(5).trim(); if (!p || p === "[DONE]") continue;
-        let ev: { type?: string; delta?: string; message?: string };
-        try { ev = JSON.parse(p); } catch { continue; }
-        if (ev.type === "response.output_text.delta") out += ev.delta ?? "";
-        if (ev.type === "response.refusal.delta" || ev.type === "error") throw new Error(ev.message ?? "The AI declined this request.");
-      }
-    }
-  }
-  return parseDraftJson(out);
+/** Rules operate on the full source only; related documents must never be flattened into an event. */
+async function rulesDraft(records: EvidenceRecord[], p: { language: "en" | "es" | "pt"; publication: string; url: string; headline: string }) {
+  const full = records.find((r) => r.evidence_kind === "full_source" && r.extraction_status === "ok" && r.body_text);
+  if (!full?.body_text) throw new Error("A full saved source is required for RSS rules; discovery snippets are not enough.");
+  const { writeEnglish, writeLocalized } = await import("./writer.server");
+  const en = await writeEnglish({ ...p, text: full.body_text, published: full.published_at ?? null });
+  return p.language === "en" ? en.draft : (await writeLocalized(p.language, en.facts, en.draft, full.body_text)).draft;
 }
 
 /** Editor/admin: retrieve full primary-source evidence + a few directly linked official documents. Never calls AI, never edits a draft. */
@@ -106,7 +82,7 @@ export const generateDraft = createServerFn({ method: "POST" })
     if (!["new", "triaged"].includes(s.status)) throw new Error("Only open signals can be drafted.");
     const w = s.watchlist_items as unknown as { label: string; tier: string; kind: string } | null;
     if (w?.tier === "tier_e") throw new Error("Tier E sources are leads only and cannot back a draft.");
-    // Evidence-readiness gate (deterministic, before any AI call). Sensitive stories need full official evidence.
+    // Evidence-readiness gate (deterministic, before drafting). Sensitive stories need full official evidence.
     const { data: evRows } = await sb.from("source_evidence" as never).select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
     const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
     const records = [...((evRows ?? []) as EvidenceRecord[])];
@@ -115,7 +91,7 @@ export const generateDraft = createServerFn({ method: "POST" })
     if (!ready.generateAllowed) throw new Error(ready.warnings.join(" ") || "Evidence is not sufficient for a grounded draft.");
     const source = evidencePackage(records).text;
     if (source.length < 80) throw new Error("Not enough saved source text to write a grounded draft.");
-    const g = groundDraft(await streamDraft(buildPrompt({ language: data.language, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: source, maxChars: LIMITS.PACKAGE_CHARS })), `${s.headline} ${source} ${w?.label ?? ""}`);
+    const g = groundDraft(await rulesDraft(records, { language: data.language, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline }), `${s.headline} ${source} ${w?.label ?? ""}`);
     const slug = `${g.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
     const { data: id, error: e } = await sb.rpc("engine_create_draft" as never, {
       p_signal: s.id, p_author: data.authorId, p_language: data.language, p_title: g.title.slice(0, 200), p_dek: g.dek.slice(0, 400) || null,
@@ -130,7 +106,7 @@ export const generateDraft = createServerFn({ method: "POST" })
   });
 
 /** Editor/admin: regenerate an EXISTING draft once from its stored evidence package.
- *  Exactly one AI call, no retry. The previous version is saved to article_revisions first. Stays a draft; slug preserved. */
+ *  Zero AI calls, no retry. The previous version is saved to article_revisions first. Stays a draft; slug preserved. */
 export const regenerateDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ articleId: z.string().uuid(), confirm: z.literal(true) }).parse(d))
@@ -149,21 +125,18 @@ export const regenerateDraft = createServerFn({ method: "POST" })
     const ready = evidenceReadiness(records, SENSITIVE_KINDS.has(w?.kind ?? "") || !!s.requires_legal_review);
     if (!ready.generateAllowed) throw new Error(ready.warnings.join(" ") || "Evidence is not sufficient for a grounded draft.");
     const pkg = evidencePackage(records, ready.level === "deep" ? LIMITS.DEEP_PACKAGE_CHARS : LIMITS.PACKAGE_CHARS);
-    const { data: resp } = await sb.from("article_responses").select("response_status").eq("article_id", a.id);
-    const responseRecorded = (resp ?? []).length > 0;
     const { data: rev, error: re } = await sb.from("article_revisions" as never).insert({ article_id: a.id, title: a.title, dek: a.dek, body_html: a.body_html ?? "", seo_title: a.seo_title, seo_description: a.seo_description, slug: a.slug, reason: "Before regeneration from stored evidence package", created_by: context.userId } as never).select("id").single();
     if (re || !rev) throw new Error(`Could not save the previous version, so nothing was regenerated: ${re?.message ?? "no revision id"}`);
     const lang = a.article_language as "en" | "es" | "pt";
-    const prompt = buildPrompt({ language: lang, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline, text: pkg.text, maxChars: pkg.text.length, guidance: ready.level === "deep" ? deepGuidance(responseRecorded) : undefined });
-    const g = groundDraft(await streamDraft(prompt), `${s.headline} ${pkg.text} ${w?.label ?? ""} MLM Globe`); // single call, no retry
+    const g = groundDraft(await rulesDraft(records, { language: lang, publication: w?.label ?? "", url: s.url ?? "", headline: s.headline }), `${s.headline} ${pkg.text} ${w?.label ?? ""} MLM Globe`);
     const { error: ue } = await sb.from("articles").update({ title: g.title.slice(0, 200), dek: g.dek.slice(0, 400) || null, body_html: draftHtml(g, lang), seo_title: g.seo_title.slice(0, 70) || null, seo_description: g.seo_description.slice(0, 170) || null } as never).eq("id", a.id);
-    if (ue) throw new Error(`AI draft was produced but could not be saved: ${ue.message}`);
+    if (ue) throw new Error(`Rules draft was produced but could not be saved: ${ue.message}`);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     await supabaseAdmin.from("watch_signals").update({ draft_generated_at: new Date().toISOString() } as never).eq("id", s.id);
     // Dedicated regeneration event (not a generic edit), written through the user's client so the actor is the editor.
     await sb.rpc("record_article_regeneration" as never, { p_article: a.id, p_previous_revision: (rev as { id: string }).id,
-      p_details: { signal_id: s.id, evidence_used: pkg.used, package_chars: pkg.text.length, ai_calls: 1, retries: 0 } } as never);
-    return { aiCalls: 1, retries: 0, packageChars: pkg.text.length, evidenceUsed: pkg.used, removedParagraphs: g.removed, toVerify: g.open_questions.length };
+      p_details: { signal_id: s.id, evidence_used: pkg.used, package_chars: pkg.text.length, ai_calls: 0, writer: "rss-rules-v1", retries: 0 } } as never);
+    return { aiCalls: 0, retries: 0, packageChars: pkg.text.length, evidenceUsed: pkg.used, removedParagraphs: g.removed, toVerify: g.open_questions.length };
   });
 
 /** Editor/admin: run the existing automatic checks on one unpublished draft. Never publishes. */
