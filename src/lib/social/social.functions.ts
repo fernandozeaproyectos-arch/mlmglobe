@@ -51,5 +51,6 @@ export const instagramStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdmin(context.supabase, context.userId);
-    return { connected: !!process.env["INSTAGRAM_ACCESS_TOKEN"] && !!process.env["INSTAGRAM_ACCOUNT_ID"] };
+    const { connectionStatus } = await import("./instagram.server");
+    return connectionStatus();
   });
