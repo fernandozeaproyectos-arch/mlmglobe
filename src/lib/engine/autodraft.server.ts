@@ -1,3 +1,4 @@
+import { retryAllowed } from "./continuity";
 import { verifiedWireRelease, wirePlatform } from "./wire";
 // Automatic News (service role, called after each scheduled monitoring tick, every 30 minutes).
 // Existing gates run before deterministic fact extraction; all languages use the same structured fact sheet.
@@ -20,9 +21,9 @@ export function strongRelevance(text: string, companyNames: string[]) {
 type Db = SupabaseClient;
 const AUTHOR_SLUG = "mlm-globe-editorial";
 export const RUN_MAX = 2; // stories per 30-minute run (a maximum, not a quota)
-export const DAILY_MAX = 12; // canonical stories per 24 h; EN+ES+PT count once
+// No daily credit budget or end date: each scheduled cycle can create new eligible stories.
 export const COVERS = { corporate: "a1b2c3d4-0000-4000-8000-000000000001", industry: "a1b2c3d4-0000-4000-8000-000000000002" } as const;
-const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"];
+const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED", "RSS_RULES_HOLD", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"];
 // The seven Direct Selling News leads held on 2026-10-10 only because the URL date was not read (one-time reopen; new holds carry rule date_v2).
 export const DATE_REOPEN = new Set(["15f21493-bbd2-4a37-8804-0a3e88ce56e5", "1eb050e3-db92-453c-800a-513e640f8abe", "ecb95af8-6f99-4536-a8d9-1066f6a0dfab", "1092692c-51e7-4fe5-afd9-26da453e70ac", "77167347-218d-48ce-8279-d1970d4f309a", "27e4a232-d538-4648-9afc-0c29dfcf842c", "676af538-e763-4020-972f-baf7d7036cb8"]);
 
@@ -37,33 +38,36 @@ const slugOf = (t: string) => `${t.normalize("NFKD").replace(/[\u0300-\u036f]/g,
 
 export async function autoDraftOnce(db: Db) {
   const since = (ms: number) => new Date(Date.now() - ms).toISOString();
-  const count = async (ms: number) => (await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_ATTEMPT").gte("occurred_at", since(ms))).count ?? 0;
-  if ((await count(25 * 60_000)) >= RUN_MAX) return { skipped: "run limit reached" };
-  if ((await count(24 * 3600_000)) >= DAILY_MAX) return { skipped: "daily limit reached" };
+  const quota = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_CREATED").gte("occurred_at", since(25 * 60_000));
+  if (quota.error) throw new Error(quota.error.message);
+  if ((quota.count ?? 0) >= RUN_MAX) return { skipped: "run limit reached" };
   const { data: author } = await db.from("authors").select("id").eq("slug", AUTHOR_SLUG).eq("active", true).maybeSingle();
   if (!author) return { skipped: "MLM Globe Editorial author not active" };
   const log = (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) =>
     db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details } as never);
 
-  const { data: cands } = await db.from("watch_signals")
+  const { data: cands, error: candidatesError } = await db.from("watch_signals")
     .select("id,company_id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,verified_by,verified_at,source_type_on_conversion,source_language)")
     .eq("status", "new").eq("priority", "routine").eq("relevance_label", "relevant").eq("requires_legal_review", false)
     .is("article_id", null).is("draft_generated_at", null)
     .order("observed_at", { ascending: false, nullsFirst: false }).order("relevance_score", { ascending: false }).limit(50);
-  const { data: tried } = await db.from("editorial_events").select("signal_id,event_type,details").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
+  if (candidatesError) throw new Error(candidatesError.message);
+  const { data: tried, error: historyError } = await db.from("editorial_events").select("signal_id,event_type,details,occurred_at").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
+  if (historyError) throw new Error(historyError.message);
   // Wire leads held only for "no date" under the old provenance rule get one re-evaluation under the wire rule.
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
   const rule = (t: { details: unknown }) => (t.details as { rule?: string } | null)?.rule;
-  const triedIds = new Set((tried ?? []).filter((t) => !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
+  const triedIds = new Set((tried ?? []).filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
     ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string)))) &&
     // One-time reopen: these seven were judged "insufficient" on the homepage text saved instead of the article (new holds carry rule extract_v1).
     !(t.event_type === "AUTO_BRIEF_INSUFFICIENT" && DATE_REOPEN.has(t.signal_id as string) &&
       (!rule(t) || (rule(t) === "extract_v1" && (t.details as { reason?: string } | null)?.reason === "fewer than 2 substantive facts")))).map((t) => t.signal_id as string));
 
+  let inspected = 0;
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
     const w = s.watchlist_items;
-    if (triedIds.has(s.id) || !isRealStory(s.headline, s.url)) continue;
+    if (triedIds.has(s.id) || !retryAllowed((tried ?? []).filter((event) => event.signal_id === s.id)) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
     if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal sources: editors only
     // Relevance gate first (no network, no AI).
@@ -87,6 +91,7 @@ export async function autoDraftOnce(db: Db) {
         await log("AUTO_LEAD_DUPLICATE", s.id, { reason: "same company, event type and period already covered", key }); continue;
       }
     }
+    if (inspected++ >= 5) break; // bound external retrievals per pass; next half-hour continues the queue
     // Full source (tier A/B) then readiness.
     { // full article + source date for every non-E lead (secondary sources still go to an editor)
       const { retrieveEvidence } = await import("./evidence.server");
@@ -122,7 +127,7 @@ export async function autoDraftOnce(db: Db) {
     const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
     if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 
-    // Selected: record the attempt first (counts toward limits; never attempted twice).
+    // Record attempts for bounded technical retries; only created canonical drafts consume the run quota.
     await log("AUTO_DRAFT_ATTEMPT", s.id, { headline: s.headline, source: w.label, type, writer: WRITER_MODEL, ...(wire ?? {}) });
     const calls: Record<string, unknown>[] = [];
     try {
@@ -211,7 +216,10 @@ export async function autoDraftOnce(db: Db) {
     } catch (e) {
       const msg = (e as Error).message.slice(0, 300);
       await log("AUTO_DRAFT_FAILED", s.id, { error: msg, writer: WRITER_MODEL, ai_calls: 0, calls, needs: "editor review" });
-      if ((e as Error).name === "EditorialHold") await log("EDITORIAL_REVIEW", s.id, { reasons: [msg], writer: WRITER_MODEL, ai_calls: 0 });
+      if ((e as Error).name === "EditorialHold") {
+        await log("RSS_RULES_HOLD", s.id, { reason: msg, writer: WRITER_MODEL, ai_calls: 0 });
+        await log("EDITORIAL_REVIEW", s.id, { reasons: [msg], writer: WRITER_MODEL, ai_calls: 0 });
+      }
       continue; // one failure never stops the next eligible story
     }
   }

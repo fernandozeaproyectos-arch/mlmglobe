@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { briefFacts, eventKey, eventPeriod, eventType, factScore, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, usesIndustryCover } from "./brief";
-import { COVERS, DAILY_MAX, RUN_MAX, strongRelevance } from "./autodraft.server";
+import { COVERS, RUN_MAX, strongRelevance } from "./autodraft.server";
 import { MAX_INPUT_CHARS, WRITER_MODEL } from "./writer.server";
 
 const NOW = Date.parse("2026-10-09T00:00:00Z");
@@ -46,11 +46,11 @@ describe("RSS News engine rules", () => {
     const ai = AUTODRAFT.indexOf("await writeEnglish(");
     for (const gate of ["AUTO_LEAD_DUPLICATE", "AUTO_LEAD_STALE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"]) expect(AUTODRAFT.indexOf(gate)).toBeLessThan(ai);
   });
-  it("limits: bounded input, 2 per run, 12 per day, zero-AI RSS writer", () => {
+  it("limits: bounded input, 2 created stories per run, no daily credit cutoff", () => {
     expect(MAX_INPUT_CHARS).toBe(24000);
 
     expect(RUN_MAX).toBe(2);
-    expect(DAILY_MAX).toBe(12);
+    expect(AUTODRAFT).not.toContain("daily limit reached");
     expect(WRITER_MODEL).toBe("rss-rules-v1");
   });
   it("Rules failure never publishes an incomplete template and never stops later stories", () => {
