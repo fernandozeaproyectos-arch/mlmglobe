@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Guard, roleIn } from "@/components/admin/access";
 import { Empty, ErrorState, Loading } from "@/components/admin/states";
 import { must } from "@/lib/articles";
-import { resetSourceFailures, runMonitorNow } from "@/lib/engine/engine.functions";
+import { resetSourceFailures, runMonitorNow, newsroomStatus } from "@/lib/engine/engine.functions";
 import type { Role } from "@/lib/admin-access";
 
 export const Route = createFileRoute("/admin/monitoring")({
@@ -18,9 +18,11 @@ function Dashboard({ role }: { role: Role }) {
   const qc = useQueryClient();
   const run = useServerFn(runMonitorNow);
   const reset = useServerFn(resetSourceFailures);
+  const readStatus = useServerFn(newsroomStatus);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const canRun = roleIn(role, ["admin", "editor"]);
+  const continuity = useQuery({ queryKey: ["newsroom-continuity"], queryFn: () => readStatus(), enabled: canRun, refetchInterval: 60000 });
   const src = useQuery({ queryKey: ["mon-sources"], queryFn: () => must(supabase.from("watchlist_items").select("id,label,status,cadence,requires_subscription,requires_credentials,verification_status,blocks_automation,last_checked_at,last_success_at,last_error,items_detected,consecutive_failures,next_due_at").order("label")) });
   const runs = useQuery({ queryKey: ["mon-runs"], queryFn: () => must(supabase.from("monitoring_runs").select("*, watchlist_items(label)").order("started_at", { ascending: false }).limit(50)) });
   const go = async (id?: string) => {
@@ -33,7 +35,16 @@ function Dashboard({ role }: { role: Role }) {
   const eligible = rows.filter((s) => s.status === "active" && s.verification_status === "verified" && !s.requires_subscription && !s.requires_credentials && !s.blocks_automation && s.consecutive_failures < 3 && s.cadence !== "ad_hoc");
   return (
     <div className="space-y-6">
-      <p className="text-sm">{rows.length} sources · {eligible.length} eligible for automatic hourly-scheduled checks (by each source's frequency) · {rows.filter((s) => s.last_error).length} with errors. Automation only creates signals; it never creates or publishes articles by itself.</p>
+      {canRun && <section className="rounded border p-3 text-sm" aria-label="Newsroom continuity">
+        <h2 className="font-semibold">Publicación continua · cada 30 minutos · sin fecha de finalización</h2>
+        {continuity.isLoading ? <Loading /> : continuity.error ? <ErrorState error={continuity.error} /> : <>
+          <p>Último ciclo completado: {continuity.data?.lastCycle ? new Date(continuity.data.lastCycle).toLocaleString() : "sin registro"}</p>
+          <p>Última noticia en inglés: {continuity.data?.lastPublication ? new Date(continuity.data.lastPublication).toLocaleString() : "sin registro"}</p>
+          {(continuity.data?.warnings ?? []).map((warning) => <p key={warning} role="alert" className="text-destructive">{warning}</p>)}
+          <p>Los intentos fallidos no agotan un cupo diario. Se mantienen los controles de fuentes, actualidad y duplicados.</p>
+        </>}
+      </section>}
+      <p className="text-sm">{rows.length} sources · {eligible.length} eligible for automatic checks every 30 minutes (by each source's frequency) · {rows.filter((s) => s.last_error).length} with errors. Monitoring records signals; scheduled news cycles also create and publish stories that pass the editorial rules.</p>
       {canRun && <button type="button" className="rounded border px-3 py-1 text-sm" disabled={!!busy} onClick={() => go()}>{busy === "batch" ? "Running…" : "Run next due batch"}</button>}
       {msg && <p role="status" className="break-all rounded border p-2 text-xs">{msg}</p>}
       <section>

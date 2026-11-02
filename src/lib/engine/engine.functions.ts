@@ -154,3 +154,21 @@ export const runAutoChecks = createServerFn({ method: "POST" })
     const { data: blockers } = await supabaseAdmin.rpc("article_publication_blockers", { p_article_id: data.articleId });
     return { ...r, blockers: (blockers as string[] | null) ?? [] };
   });
+
+/** Read-only continuity status for newsroom operators. Never starts a cycle or publishes. */
+export const newsroomStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await roleOf(context.supabase as never, context.userId);
+    if (role !== "admin" && role !== "editor") throw new Error("Editors and admins only.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [cycle, news] = await Promise.all([
+      supabaseAdmin.from("editorial_events").select("occurred_at").eq("event_type", "NEWS_CYCLE_COMPLETED").order("occurred_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("articles").select("published_at").eq("state", "published").eq("article_language", "en").eq("format", "news").order("published_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
+    ]);
+    if (cycle.error || news.error) throw new Error("Could not read newsroom continuity status");
+    const { continuityWarnings } = await import("./continuity");
+    const lastCycle = cycle.data?.occurred_at ?? null;
+    const lastPublication = news.data?.published_at ?? null;
+    return { lastCycle, lastPublication, warnings: continuityWarnings(lastCycle, lastPublication) };
+  });

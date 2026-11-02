@@ -19,6 +19,7 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
         try {
           result = await tick(supabaseAdmin);
         } catch (e) {
+          await supabaseAdmin.from("editorial_events").insert({ event_type: "NEWS_CYCLE_FAILED", details: { error: (e as Error).message.slice(0, 300), stage: "monitor" } } as never);
           console.error("monitor tick failed", (e as Error).message);
           return Response.json({ error: "tick failed" }, { status: 500 });
         }
@@ -40,7 +41,7 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
               runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never, REEVAL_DSN_LOWRISK, "DSN_LOWRISK_REEVAL_A").catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
               runs.push(await (await import("@/lib/engine/photo.server")).photoBackfill(supabaseAdmin as never).catch((e) => ({ photo_error: (e as Error).message.slice(0, 200) })));
               runs.push(await retryPendingLanguages(supabaseAdmin as never).catch((e) => ({ lang_retry_error: (e as Error).message.slice(0, 200) })));
-              // Queue Instagram packages right after publication so the admin browser can design them before posting time.
+              // Prepare Instagram designs on the server after publication; no admin browser required.
               runs.push(await (await import("@/lib/social/instagram.server")).autoPrepare(supabaseAdmin as never).catch((e) => ({ social_prep_error: (e as Error).message.slice(0, 200) })));
               runs.push(await reevaluateSecondaryDrafts(supabaseAdmin as never, REEVAL_FINAL, "SECONDARY_POLICY_REEVAL_FINAL").catch((e) => ({ reeval_error: (e as Error).message.slice(0, 200) })));
             } catch (e) {
@@ -60,7 +61,14 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
             sec = { error: (e as Error).message.slice(0, 200) };
           }
         }
-        return Response.json({ ...result, autoDraft, sec });
+        const failed = !!(autoDraft as { error?: string })?.error;
+        const skipped = !!(autoDraft as { skipped?: string })?.skipped || "skipped" in result;
+        const heartbeat = await supabaseAdmin.from("editorial_events").insert({
+          event_type: failed ? "NEWS_CYCLE_FAILED" : skipped ? "NEWS_CYCLE_SKIPPED" : "NEWS_CYCLE_COMPLETED",
+          details: { monitor: result, drafting: autoDraft, ai_calls: 0 },
+        } as never);
+        if (heartbeat.error) return Response.json({ error: "Could not record news cycle" }, { status: 500 });
+        return Response.json({ ...result, autoDraft, sec }, { status: failed ? 500 : 200 });
       },
     },
   },
