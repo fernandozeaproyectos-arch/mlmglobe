@@ -1,3 +1,4 @@
+import { WRITER_MODEL } from "./writer.server";
 import { retryAllowed } from "./continuity";
 import { verifiedWireRelease, wirePlatform } from "./wire";
 // Automatic News (service role, called after each scheduled monitoring tick, every 30 minutes).
@@ -57,7 +58,14 @@ export async function autoDraftOnce(db: Db) {
   // Wire leads held only for "no date" under the old provenance rule get one re-evaluation under the wire rule.
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
   const rule = (t: { details: unknown }) => (t.details as { rule?: string } | null)?.rule;
-  const triedIds = new Set((tried ?? []).filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
+  // New grammar may re-evaluate its own old holds without deleting the audit history.
+  const currentHistory = (tried ?? []).filter((event) => {
+    const details = event.details as { writer?: string; rule?: string; reason?: string } | null;
+    if (["RSS_RULES_HOLD", "AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(event.event_type) && details?.writer && details.writer !== WRITER_MODEL) return false;
+    if (event.event_type === "AUTO_BRIEF_INSUFFICIENT" && details?.rule === "suff_v2" && details.reason === "no specific event" && (cands ?? []).some((s) => s.id === event.signal_id && /ConsumerLab Seal of Approval/i.test(s.headline))) return false;
+    return true;
+  });
+  const triedIds = new Set(currentHistory.filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
     ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string)))) &&
     // One-time reopen: these seven were judged "insufficient" on the homepage text saved instead of the article (new holds carry rule extract_v1).
     !(t.event_type === "AUTO_BRIEF_INSUFFICIENT" && DATE_REOPEN.has(t.signal_id as string) &&
@@ -67,7 +75,7 @@ export async function autoDraftOnce(db: Db) {
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
     const w = s.watchlist_items;
-    if (triedIds.has(s.id) || !retryAllowed((tried ?? []).filter((event) => event.signal_id === s.id)) || !isRealStory(s.headline, s.url)) continue;
+    if (triedIds.has(s.id) || !retryAllowed(currentHistory.filter((event) => event.signal_id === s.id)) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
     if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal sources: editors only
     // Relevance gate first (no network, no AI).

@@ -30,10 +30,10 @@ export async function autoPublish(db: Db, articleId: string, opts: { publish?: b
   const { data: sig } = opts.signalId
     ? await db.from("watch_signals").select("id,headline").eq("id", opts.signalId).maybeSingle() // ES/PT version of the same story
     : await db.from("watch_signals").select("id,headline").eq("article_id", articleId).maybeSingle();
-  const { data: ev } = sig ? await db.from("source_evidence").select("body_text,evidence_kind").eq("signal_id", sig.id) : { data: [] };
+  const { data: ev } = sig ? await db.from("source_evidence").select("body_text,evidence_kind,title,published_at").eq("signal_id", sig.id) : { data: [] };
   const fastTrack = fastTrackEligible(p as never, ((ev ?? []) as { evidence_kind?: string; body_text: string | null }[]).some((r) => r.evidence_kind === "full_source" && (r.body_text ?? "").length >= 200), !!opts.lowRiskSecondary);
-  const evRows = (ev ?? []) as { body_text: string | null; evidence_kind?: string }[];
-  const evidence = evRows.map((r) => r.body_text ?? "").join("\n\n") + (opts.extraEvidence ? `\n\n${opts.extraEvidence}` : "");
+  const evRows = (ev ?? []) as { body_text: string | null; evidence_kind?: string; title?: string | null; published_at?: string | null }[];
+  const evidence = evRows.map((r) => `${r.evidence_kind === "full_source" ? `${r.title ?? ""} ${r.published_at ?? ""}` : ""}\n${r.body_text ?? ""}`).join("\n\n") + (opts.extraEvidence ? `\n\n${opts.extraEvidence}` : "");
   // Company-response search: the announcement itself, not court filings (a complaint or order recounts the party's past
   // conduct and marketing claims; it cannot contain the company's public response to the action). Fact checks still use all evidence.
   const announcement = evRows.filter((r) => r.evidence_kind !== "related_document").map((r) => r.body_text ?? "").join("\n\n");

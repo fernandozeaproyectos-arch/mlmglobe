@@ -172,7 +172,7 @@ export function sufficiency(text: string, headline: string, companyNames: string
     || /\b[A-Z][\w&.-]+(?: [A-Z][\w&.-]+)* (Inc|Corp|Corporation|LLC|Ltd|Limited|plc|AG|SA|AB|ASA|Group|Company)\b\.?/.test(all)
     || /\b[A-Z][a-z]+ [A-Z][a-z]+, (?:the company's |its )?(?:[A-Z][a-z]+ )*(CEO|Chief|President|Officer|Director|Founder|Chair)/.test(t);
   const financial = /\b(results?|sales|revenue|earnings|profit|quarter|Q[1-4]|H[12]|half[- ]year|fiscal)\b/i.test(headline);
-  const event = financial || /\b(launch|launches|launched|debut|debuts|unveil|introduc|appoint|names|named|hire|promot|partner|alliance|collaborat|agreement|expan|enter|opens?|opening|event|convention|summit|tour|host|award|acquir|merger|announc|reports?|restructur|relocat|rebrand)/i.test(headline);
+  const event = /ConsumerLab Seal of Approval/i.test(headline) || financial || /\b(launch|launches|launched|debut|debuts|unveil|introduc|appoint|names|named|hire|promot|partner|alliance|collaborat|agreement|expan|enter|opens?|opening|event|convention|summit|tour|host|award|acquir|merger|announc|reports?|restructur|relocat|rebrand)/i.test(headline);
   const kinds = new Set<string>();
   if (/\b(19|20)\d{2}\b|\b(January|February|March|April|May|June|July|August|September|October|November|December)\b|\b(Q[1-4]|H[12]|first|second|third|fourth) (quarter|half)\b/i.test(t)) kinds.add("date_or_period");
   if (has(/(\$|€|£)\s?\d|\d+(\.\d+)?\s?%|\b\d[\d,.]*\s?(million|billion|thousand|units|countries|markets|members|distributors|consultants|employees|stores|products)\b/i)) kinds.add("figure");
@@ -199,5 +199,5 @@ export function sufficiency(text: string, headline: string, companyNames: string
 export const LOW_RISK_SECONDARY_TYPES = new Set<EventType>(["leadership", "partnership", "launch", "expansion", "event", "other"]);
 const SENSITIVE_TOPIC = /\b(hormon\w*|therap\w*|medic\w*|clinic\w*|cellular health|stem cells?|disease|cure\w*|treat\w*|heal(?!th\b)\w*|income|earn(ings?|ed|s)?|commission\w*|compensation|lawsuit|court|regulat\w*|investigat\w*|closure|bankrupt\w*|safety|recall\w*)\b/i;
 export function isLowRiskSecondary(type: EventType, text: string) {
-  return LOW_RISK_SECONDARY_TYPES.has(type) && !SENSITIVE_TOPIC.test(text.replace(/\bearn(?:ed|s)?\s+(?:(?:a|an|the|his|her|their)\s+)?(?:\w+\s+)?(?:ph\.?\s?d\.?|doctorate|degree|diploma|mba|certification|award|recognition|silver|gold|bronze|first place|top spot)/gi, " "));
+  return LOW_RISK_SECONDARY_TYPES.has(type) && !SENSITIVE_TOPIC.test(text.replace(/\bearn(?:ed|s)? ConsumerLab Seal of Approval\b/gi, " ").replace(/\bearn(?:ed|s)?\s+(?:(?:a|an|the|his|her|their)\s+)?(?:\w+\s+)?(?:ph\.?\s?d\.?|doctorate|degree|diploma|mba|certification|award|recognition|silver|gold|bronze|first place|top spot)/gi, " "));
 }
