@@ -2,6 +2,16 @@
 // not a list of interchangeable verbs. Placeholders contain source-backed slots only.
 export type Language = "en" | "es" | "pt";
 export const LEXICON = {
+  recognition: {
+    en: ["{subject} receives {award} for {product}", "{product} receives {award}, according to {subject}", "{subject} reports {award} for {product}"],
+    es: ["{subject} recibe {award} para {product}", "{product} recibe {award}, según {subject}", "{subject} informa de {award} para {product}"],
+    pt: ["{subject} recebe {award} para {product}", "{product} recebe {award}, segundo {subject}", "{subject} informa sobre {award} para {product}"],
+  },
+  recognized_products: {
+    en: ["{product} is among {count} products from {subject} approved by {institution}", "{institution} has approved {count} {subject} products, including {product}", "{subject} has {count} products approved by {institution}, among them {product}"],
+    es: ["{product} figura entre {count} productos de {subject} aprobados por {institution}", "{institution} ha aprobado {count} productos de {subject}, entre ellos {product}", "{subject} cuenta con {count} productos aprobados por {institution}, incluido {product}"],
+    pt: ["{product} está entre {count} produtos de {subject} aprovados por {institution}", "{institution} aprovou {count} produtos de {subject}, entre eles {product}", "{subject} tem {count} produtos aprovados por {institution}, incluindo {product}"],
+  },
   announced_launch: {
     en: [
       "{subject} announced the launch of {product}",

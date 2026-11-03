@@ -14,6 +14,8 @@ type Slots = Partial<
   Record<
     | "subject"
     | "person"
+    | "award"
+    | "institution"
     | "role"
     | "partner"
     | "product"
@@ -104,6 +106,17 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
       )
     )
       continue;
+    // ConsumerLab recognition reports a named third-party seal, never a health or medical benefit.
+    const recognition = /^(.+?) received the (ConsumerLab Seal of Approval) for its ([\p{Lu}][\p{L}\p{N}-]*)(?: omega-\d+ supplement)?\.$/u.exec(sentence);
+    if (recognition && subjects.some((alias) => (` ${norm(recognition[1]!)} `).includes(` ${norm(alias)} `))) {
+      add("recognition", { subject: recognition[1]!, award: recognition[2]!, product: recognition[3]! }, sentence);
+      continue;
+    }
+    const recognitionCount = /^([\p{Lu}][\p{L}\p{N}-]*) is one of (one|two|three|four|five|six|seven|eight|nine|ten|\d+) (.+?) products currently approved by (ConsumerLab)\.$/u.exec(sentence);
+    if (recognitionCount && facts.some((fact) => fact.kind === "recognition" && fact.slots.product === recognitionCount[1] && (` ${norm(fact.slots.subject ?? "")} `).includes(` ${norm(recognitionCount[3]!)} `))) {
+      add("recognized_products", { product: recognitionCount[1]!, count: recognitionCount[2]!, subject: recognitionCount[3]!, institution: recognitionCount[4]! }, sentence);
+      continue;
+    }
     for (const subject of subjects) {
       const start = `${escapeRe(subject)}(?: Inc\\.| AB| plc| Ltd\\.)? (?:has )?`;
       const match = (tail: string) => new RegExp(`^${start}${tail}\\.$`, "u").exec(sentence);
@@ -242,6 +255,7 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
         "effective",
         "launch_inspiration",
         "partnership_purpose",
+        "recognized_products",
       ].includes(f.kind),
   );
   if (!events.length || facts.length < 2)
@@ -249,6 +263,7 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
       "RSS_RULES_INSUFFICIENT: need a supported event and two distinct structured facts; editor review required",
     );
   const headlineKinds: Partial<Record<FactKind, RegExp>> = {
+    recognition: /ConsumerLab Seal of Approval/i,
     appointment: /\b(?:appoint\w*|names?|named|nombr\w*|design\w*|nomeou)\b/i,
     partnership: /\b(?:partner\w*|alianza|parceria)\b/i,
     launch: /\b(?:launch\w*|lanza\w*|lanzó|lançou)\b/i,
@@ -266,13 +281,15 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
       norm(input.headline).includes(norm(subject)) ||
       (!!input.subjects?.includes(subject) &&
         input.subjects.some((alias) => norm(input.headline).includes(norm(alias))));
-    if (!subjectMatches || !headlineKinds[fact.kind]?.test(input.headline)) return false;
+    const aliasMatch = fact.kind === "recognition" && subjects.some((alias) => (` ${norm(subject)} `).includes(` ${norm(alias)} `) && (` ${norm(input.headline)} `).includes(` ${norm(alias)} `));
+    if ((!subjectMatches && !aliasMatch) || !headlineKinds[fact.kind]?.test(input.headline)) return false;
     const object =
       fact.slots.person ??
       fact.slots.partner ??
       fact.slots.product ??
       fact.slots.target ??
       fact.slots.event;
+    if (fact.kind === "recognition") return !!fact.slots.award && norm(input.headline).includes(norm(fact.slots.award));
     if (object) return norm(input.headline).includes(norm(object));
     if (fact.slots.place)
       return [fact.slots.place, ...(PLACES[fact.slots.place] ?? [])].some((name) =>
@@ -306,6 +323,10 @@ export function renderNews(sheet: NewsFacts, language: Language): Draft {
       const place = PLACES[slots.place];
       if (!place) throw new EditorialHold(`RSS_RULES_UNKNOWN_PLACE: ${slots.place}`);
       slots.place = place[language === "es" ? 0 : 1];
+    }
+    if (slots.count && language !== "en") {
+      const numbers: Record<string, [string,string]> = {one:["un","um"],two:["dos","dois"],three:["tres","três"],four:["cuatro","quatro"],five:["cinco","cinco"],six:["seis","seis"],seven:["siete","sete"],eight:["ocho","oito"],nine:["nueve","nove"],ten:["diez","dez"]};
+      slots.count = numbers[slots.count]?.[language === "es" ? 0 : 1] ?? slots.count;
     }
     if (slots.role && quotedRole) slots.role = `“${slots.role}”`;
     // Short source wording is explicitly quoted, not passed off as a translated claim.

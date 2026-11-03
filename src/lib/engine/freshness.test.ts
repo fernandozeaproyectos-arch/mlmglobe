@@ -51,7 +51,7 @@ describe("RSS News engine rules", () => {
 
     expect(RUN_MAX).toBe(2);
     expect(AUTODRAFT).not.toContain("daily limit reached");
-    expect(WRITER_MODEL).toBe("rss-rules-v1");
+    expect(WRITER_MODEL).toBe("rss-rules-v2");
   });
   it("Rules failure never publishes an incomplete template and never stops later stories", () => {
     expect(AUTODRAFT).not.toMatch(/buildBrief/);
