@@ -1,11 +1,13 @@
 // Controlled editorial glossary. Each entry is a complete grammatical construction,
 // not a list of interchangeable verbs. Placeholders contain source-backed slots only.
+import { DETAIL_LEXICON } from "./detail-lexicon";
 export type Language = "en" | "es" | "pt";
 export const LEXICON = {
+  ...DETAIL_LEXICON,
   recognition: {
-    en: ["{subject} receives {award} for {product}", "{product} receives {award}, according to {subject}", "{subject} reports {award} for {product}"],
-    es: ["{subject} recibe {award} para {product}", "{product} recibe {award}, según {subject}", "{subject} informa de {award} para {product}"],
-    pt: ["{subject} recebe {award} para {product}", "{product} recebe {award}, segundo {subject}", "{subject} informa sobre {award} para {product}"],
+    en: ["{subject} received the {award} for {product}", "{product}, from {subject}, received the {award}", "The {award} was awarded to {product}, from {subject}"],
+    es: ["{subject} recibió el sello {award} para {product}", "{product}, de {subject}, recibió el sello {award}", "El sello {award} fue concedido a {product}, de {subject}"],
+    pt: ["{subject} recebeu o selo {award} para {product}", "{product}, da {subject}, recebeu o selo {award}", "O selo {award} foi concedido a {product}, da {subject}"],
   },
   recognized_products: {
     en: ["{product} is among {count} products from {subject} approved by {institution}", "{institution} has approved {count} {subject} products, including {product}", "{subject} has {count} products approved by {institution}, among them {product}"],

@@ -1,5 +1,6 @@
 // Pure fact extraction and trilingual rendering. No model, network or credentials.
 import type { Draft } from "./grounding";
+import { extractDetails } from "./rss-details";
 import {
   ATTRIBUTION,
   fill,
@@ -25,7 +26,9 @@ type Slots = Partial<
     | "target"
     | "event"
     | "count"
-    | "date",
+    | "date"
+    | "city"
+    | "publication",
     string
   >
 >;
@@ -97,7 +100,7 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
     .split(/\n+|(?<=[.!?])\s+(?=[\p{Lu}])/u)
     .slice(0, 300);
   for (const raw of sentences) {
-    if (facts.length >= 6) break;
+    if (facts.length >= 12) break;
     const sentence = raw.replace(/\s+/g, " ").trim();
     if (sentence.length < 15 || sentence.length > 600) continue;
     if (
@@ -107,14 +110,44 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
     )
       continue;
     // ConsumerLab recognition reports a named third-party seal, never a health or medical benefit.
-    const recognition = /^(.+?) received the (ConsumerLab Seal of Approval) for its ([\p{Lu}][\p{L}\p{N}-]*)(?: omega-\d+ supplement)?\.$/u.exec(sentence);
-    if (recognition && subjects.some((alias) => (` ${norm(recognition[1]!)} `).includes(` ${norm(alias)} `))) {
-      add("recognition", { subject: recognition[1]!, award: recognition[2]!, product: recognition[3]! }, sentence);
+    const recognition =
+      /^(.+?) received the (ConsumerLab Seal of Approval) for its ([\p{Lu}][\p{L}\p{N}-]*)(?: omega-\d+ supplement)?\.$/u.exec(
+        sentence,
+      );
+    if (
+      recognition &&
+      subjects.some((alias) => ` ${norm(recognition[1]!)} `.includes(` ${norm(alias)} `))
+    ) {
+      add(
+        "recognition",
+        { subject: recognition[1]!, award: recognition[2]!, product: recognition[3]! },
+        sentence,
+      );
       continue;
     }
-    const recognitionCount = /^([\p{Lu}][\p{L}\p{N}-]*) is one of (one|two|three|four|five|six|seven|eight|nine|ten|\d+) (.+?) products currently approved by (ConsumerLab)\.$/u.exec(sentence);
-    if (recognitionCount && facts.some((fact) => fact.kind === "recognition" && fact.slots.product === recognitionCount[1] && (` ${norm(fact.slots.subject ?? "")} `).includes(` ${norm(recognitionCount[3]!)} `))) {
-      add("recognized_products", { product: recognitionCount[1]!, count: recognitionCount[2]!, subject: recognitionCount[3]!, institution: recognitionCount[4]! }, sentence);
+    const recognitionCount =
+      /^([\p{Lu}][\p{L}\p{N}-]*) is one of (one|two|three|four|five|six|seven|eight|nine|ten|\d+) (.+?) products currently approved by (ConsumerLab)\.$/u.exec(
+        sentence,
+      );
+    if (
+      recognitionCount &&
+      facts.some(
+        (fact) =>
+          fact.kind === "recognition" &&
+          fact.slots.product === recognitionCount[1] &&
+          ` ${norm(fact.slots.subject ?? "")} `.includes(` ${norm(recognitionCount[3]!)} `),
+      )
+    ) {
+      add(
+        "recognized_products",
+        {
+          product: recognitionCount[1]!,
+          count: recognitionCount[2]!,
+          subject: recognitionCount[3]!,
+          institution: recognitionCount[4]!,
+        },
+        sentence,
+      );
       continue;
     }
     for (const subject of subjects) {
@@ -258,7 +291,8 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
         "recognized_products",
       ].includes(f.kind),
   );
-  if (!events.length || facts.length < 2)
+  const details = extractDetails(input, facts);
+  if (!events.length || facts.length + details.length < 2)
     throw new EditorialHold(
       "RSS_RULES_INSUFFICIENT: need a supported event and two distinct structured facts; editor review required",
     );
@@ -281,15 +315,23 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
       norm(input.headline).includes(norm(subject)) ||
       (!!input.subjects?.includes(subject) &&
         input.subjects.some((alias) => norm(input.headline).includes(norm(alias))));
-    const aliasMatch = fact.kind === "recognition" && subjects.some((alias) => (` ${norm(subject)} `).includes(` ${norm(alias)} `) && (` ${norm(input.headline)} `).includes(` ${norm(alias)} `));
-    if ((!subjectMatches && !aliasMatch) || !headlineKinds[fact.kind]?.test(input.headline)) return false;
+    const aliasMatch =
+      fact.kind === "recognition" &&
+      subjects.some(
+        (alias) =>
+          ` ${norm(subject)} `.includes(` ${norm(alias)} `) &&
+          ` ${norm(input.headline)} `.includes(` ${norm(alias)} `),
+      );
+    if ((!subjectMatches && !aliasMatch) || !headlineKinds[fact.kind]?.test(input.headline))
+      return false;
     const object =
       fact.slots.person ??
       fact.slots.partner ??
       fact.slots.product ??
       fact.slots.target ??
       fact.slots.event;
-    if (fact.kind === "recognition") return !!fact.slots.award && norm(input.headline).includes(norm(fact.slots.award));
+    if (fact.kind === "recognition")
+      return !!fact.slots.award && norm(input.headline).includes(norm(fact.slots.award));
     if (object) return norm(input.headline).includes(norm(object));
     if (fact.slots.place)
       return [fact.slots.place, ...(PLACES[fact.slots.place] ?? [])].some((name) =>
@@ -302,7 +344,7 @@ export function extractNewsFacts(input: NewsInput): NewsFacts {
       "RSS_RULES_EVENT_MISMATCH: no structured event matches the headline subject and object",
     );
   return {
-    facts: [lead, ...facts.filter((f) => f !== lead)].slice(0, 6),
+    facts: [lead, ...facts.filter((f) => f !== lead), ...details].slice(0, 12),
     publication: input.publication,
     url: input.url,
     headline: input.headline,
@@ -318,17 +360,43 @@ export function renderNews(sheet: NewsFacts, language: Language): Draft {
     throw new EditorialHold("RSS_RULES_NO_FACT_SHEET: missing structured facts or attribution");
   const seed = `${sheet.url}|${language}`;
   const slotsFor = (fact: StructuredFact, quotedRole: boolean) => {
-    const slots = { ...fact.slots };
+    const slots = { ...fact.slots, publication: sheet.publication };
     if (slots.place && language !== "en") {
       const place = PLACES[slots.place];
       if (!place) throw new EditorialHold(`RSS_RULES_UNKNOWN_PLACE: ${slots.place}`);
       slots.place = place[language === "es" ? 0 : 1];
     }
     if (slots.count && language !== "en") {
-      const numbers: Record<string, [string,string]> = {one:["un","um"],two:["dos","dois"],three:["tres","três"],four:["cuatro","quatro"],five:["cinco","cinco"],six:["seis","seis"],seven:["siete","sete"],eight:["ocho","oito"],nine:["nueve","nove"],ten:["diez","dez"]};
+      const numbers: Record<string, [string, string]> = {
+        one: ["un", "um"],
+        two: ["dos", "dois"],
+        three: ["tres", "três"],
+        four: ["cuatro", "quatro"],
+        five: ["cinco", "cinco"],
+        six: ["seis", "seis"],
+        seven: ["siete", "sete"],
+        eight: ["ocho", "oito"],
+        nine: ["nueve", "nove"],
+        ten: ["diez", "dez"],
+      };
       slots.count = numbers[slots.count]?.[language === "es" ? 0 : 1] ?? slots.count;
     }
-    if (slots.role && quotedRole) slots.role = `“${slots.role}”`;
+    if (slots.role && quotedRole) {
+      const roles: Record<string, [string, string]> = {
+        "Chief Scientific Officer": [
+          "responsable de la dirección científica",
+          "responsável pela direção científica",
+        ],
+        "Chief Commercial Officer": [
+          "responsable de la dirección comercial",
+          "responsável pela direção comercial",
+        ],
+      };
+      const translated = roles[slots.role];
+      if (language !== "en" && translated)
+        slots.role = `${translated[language === "es" ? 0 : 1]} (${slots.role})`;
+      else if (language !== "en") slots.role = `“${slots.role}”`;
+    }
     // Short source wording is explicitly quoted, not passed off as a translated claim.
     if (slots.purpose) slots.purpose = `“${slots.purpose}”`;
     if (slots.inspiration) slots.inspiration = `“${slots.inspiration}”`;
@@ -353,17 +421,49 @@ export function renderNews(sheet: NewsFacts, language: Language): Draft {
   if (!titles.length)
     throw new EditorialHold("RSS_RULES_HEADLINE: no complete original headline fits");
   const title = titles[variant(`${seed}|title`, titles.length)]!;
-  const body_paragraphs = clauses.map((clause, index) => {
+  const attributed = clauses.map((clause, index) => {
+    // Statements and context already identify the source; avoid stacked attribution.
+    if (
+      [
+        "testing_statement",
+        "quality_history_statement",
+        "independent_evaluation",
+        "internal_testing",
+        "recognition_scope",
+        "manufacturing_standards",
+      ].includes(sheet.facts[index]!.kind)
+    )
+      return `${clause}.`;
     const options = ATTRIBUTION[language];
     return fill(options[(variant(seed, options.length) + index) % options.length]!, {
       source: sheet.publication,
       clause: lowerInitial(clause),
     });
   });
+  // Group related context into a coherent paragraph instead of repeating the source
+  // in a separate one-sentence paragraph for every data point.
+  const body_paragraphs = [...attributed];
+  const scopeIndex = sheet.facts.findIndex((f) => f.kind === "recognition_scope");
+  const countIndex = sheet.facts.findIndex((f) => f.kind === "recognized_products");
+  if (scopeIndex > 0 && countIndex > 0) {
+    body_paragraphs[countIndex] = `${attributed[scopeIndex]} ${attributed[countIndex]}`;
+    body_paragraphs[scopeIndex] = "";
+  }
+  const paragraphs = body_paragraphs.filter(Boolean);
+  if (paragraphs.length >= 6) {
+    const headings = {
+      en: ["## Details of the announcement", "## Context and statements"],
+      es: ["## Detalles del anuncio", "## Contexto y declaraciones"],
+      pt: ["## Detalhes do anúncio", "## Contexto e declarações"],
+    };
+    paragraphs.splice(1, 0, headings[language][0]!);
+    const statement = paragraphs.findIndex((p) => /Chief (Scientific|Commercial) Officer/.test(p));
+    if (statement > 2) paragraphs.splice(statement, 0, headings[language][1]!);
+  }
   return {
     title,
-    dek: body_paragraphs[1] ?? body_paragraphs[0]!,
-    body_paragraphs,
+    dek: attributed[1] ?? attributed[0]!,
+    body_paragraphs: paragraphs,
     seo_title: title,
     seo_description: body_paragraphs[0]!,
     open_questions: [],
