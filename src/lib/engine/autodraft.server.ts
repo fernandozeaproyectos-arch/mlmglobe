@@ -195,7 +195,7 @@ export async function autoDraftOnce(db: Db) {
         } catch (e) { pending[lang] = (e as Error).message.slice(0, 200); }
       }
       const totalCredits = calls.reduce((a, c) => a + ((c["est_credits"] as number) ?? 0), 0);
-      await log("RSS_WRITER_USAGE", s.id, { writer: WRITER_MODEL, ai_calls: 0, fact_sheet: en.facts, calls, est_credits_story: Math.round(totalCredits * 10000) / 10000, anomalies: calls.filter((c) => c["anomaly"]).length, languages: ["en", ...versions.map((v) => v.lang)], pending }, enId);
+      await log("RSS_WRITER_USAGE", s.id, { writer: WRITER_MODEL, ai_calls: 0, fact_sheet: en.facts, structured_facts: en.facts.facts.length, source_words: text.split(/\s+/).length, body_words: g.body_paragraphs.filter(p => !p.startsWith("## ")).join(" ").split(/\s+/).length, calls, est_credits_story: Math.round(totalCredits * 10000) / 10000, anomalies: calls.filter((c) => c["anomaly"]).length, languages: ["en", ...versions.map((v) => v.lang)], pending }, enId);
 
       // Decision: sensitive types, generic titles or any removed/unsupported text always go to an editor.
       const reasons: string[] = [];

@@ -4,7 +4,7 @@ import { sourceBrief } from "./source-brief";
 import { EditorialHold } from "./rss-writer";
 import type { Draft } from "./grounding";
 
-export const WRITER_MODEL = "rss-rules-v2";
+export const WRITER_MODEL = "rss-rules-v3";
 export const MAX_INPUT_CHARS = 24000;
 export type FactSheet = NewsFacts & { brief?: boolean };
 export type Usage = { input_tokens: number; output_tokens: number; est_credits: number; anomaly: boolean };
