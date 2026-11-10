@@ -29,7 +29,7 @@ The repair addresses verified code failure paths:
 
 1. Deploy the application, including `/api/public/news-media/tick`, to the existing authenticated backend used by `private.dispatch_rss_news_tick()`.
 2. Apply `supabase/migrations/20261110000100_newsroom_failure_recovery.sql`. This adds the separate media lease/job and replaces RSS eligibility and watchdog policy; it preserves the existing main and watchdog schedules and Vault credential.
-3. Inspect actual runtime state with the queries below. A successful queued HTTP request or a completed cycle alone is not proof of article publication.
+3. Run `supabase/operations/start-newsroom.sql` in the connected SQL console to activate the three named schedules and dispatch an immediate cycle, then inspect actual runtime state with the queries below. A successful queued HTTP request or a completed cycle alone is not proof of article publication.
 4. Run one authenticated news cycle using the existing configured cron connection; check its response and new `AUTO_PUBLISHED` / `AUTO_PUBLISH` events. Verify the new article's public URL. Repeat a cycle and confirm no duplicate article.
 5. Verify the media job creates a real article photo and distinct Instagram feed/Story designs. Keep Instagram scheduling independent of web publication.
 
@@ -58,3 +58,5 @@ ORDER BY published_at DESC NULLS LAST LIMIT 12;
 ### Local regression checks
 
 `vitest run src/lib/engine src/lib/social` covers recovery after discovery/drafting failures, lease release, retry cooldowns, queue progress, and Instagram photo requirements. `tsc --noEmit` and `npm run build` check types and the new scheduled route. `supabase/tests/newsroom_failure_recovery.mjs` runs the migration in an isolated PGlite PostgreSQL fixture and checks RSS eligibility, transient retry/cooldown, source exclusions, active runs, media lease ownership, grants and watchdog publication gaps. This fixture stubs cron/network services; live Vault, cron and HTTP behavior must still be verified on the connected deployment.
+
+The activation script reflects the owner's explicit November 9 request to start immediately and continue indefinitely: it enables the three named cron jobs, without changing source pauses or editorial checks, and dispatches one immediate authenticated news request using Vault. It can be run again without duplicate jobs. It does not backdate articles or prove that the dispatched request produced a published article. The environment access proposal is not saved: the configuration service returned `draft_not_editable` when asked to add the production destinations and a Supabase management credential requirement.

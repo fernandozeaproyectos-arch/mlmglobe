@@ -55,5 +55,40 @@ INSERT INTO public.articles VALUES ('published','en','news',now()-interval '7 ho
 SELECT private.newsroom_watchdog();`);
 assert.equal((await db.query(`SELECT count(*)::int AS n FROM public.editorial_events WHERE event_type='NEWS_PUBLICATION_GAP'`)).rows[0].n,1);
 assert.equal((await db.query(`SELECT count(*)::int AS n FROM public.editorial_events WHERE event_type='NEWS_WATCHDOG_DISPATCH'`)).rows[0].n,1);
-console.log('SQL checks passed: transient retry/cooldown, RSS cadence, source restrictions, active runs, independent lease, permissions, scheduler stop, publication-gap recovery.');
+// Activation is explicit, repeatable, requires Vault configuration and restores the named schedules.
+await db.exec(`
+ALTER TABLE cron.job ADD COLUMN jobid bigint GENERATED ALWAYS AS IDENTITY;
+ALTER TABLE cron.job ADD COLUMN schedule text;
+ALTER TABLE cron.job ADD COLUMN command text;
+ALTER TABLE cron.job ADD CONSTRAINT cron_job_name_unique UNIQUE(jobname);
+ALTER TABLE public.articles ADD COLUMN title text;
+ALTER TABLE public.articles ADD COLUMN slug text;
+DROP FUNCTION cron.schedule(text,text,text);
+CREATE FUNCTION cron.schedule(job_name text, expression text, sql_command text) RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE job_id bigint;
+BEGIN
+  INSERT INTO cron.job(jobname,active,schedule,command) VALUES (job_name,true,expression,sql_command)
+  ON CONFLICT(jobname) DO UPDATE SET schedule=excluded.schedule, command=excluded.command
+  RETURNING jobid INTO job_id;
+  RETURN job_id;
+END $$;
+CREATE FUNCTION cron.alter_job(job_id bigint, active boolean) RETURNS void LANGUAGE sql AS $$
+  UPDATE cron.job SET active=$2 WHERE jobid=$1
+$$;
+`);
+const activation = readFileSync(new URL('../operations/start-newsroom.sql', import.meta.url),'utf8');
+await assert.rejects(db.exec(activation), /Configure engine_cron_token/);
+await db.exec('ROLLBACK');
+await db.query("INSERT INTO vault.decrypted_secrets VALUES ('engine_cron_token',$1)", ['test-token-for-isolated-fixture-only']);
+await db.exec(activation);
+await db.exec("UPDATE cron.job SET active=false");
+await db.exec(activation);
+const schedules = await db.query('SELECT jobname,schedule,active FROM cron.job ORDER BY jobname');
+assert.deepEqual(schedules.rows, [
+ {jobname:'mlmglobe-news-media',schedule:'*/10 * * * *',active:true},
+ {jobname:'mlmglobe-news-watchdog',schedule:'15 * * * *',active:true},
+ {jobname:'mlmglobe-rss-news',schedule:'*/30 * * * *',active:true},
+]);
+assert.equal((await db.query("SELECT count(*)::int AS n FROM public.editorial_events WHERE event_type='NEWSROOM_ACTIVATED'")).rows[0].n,2);
+console.log('SQL checks passed: transient retry/cooldown, RSS cadence, source restrictions, active runs, independent lease, permissions, scheduler stop, publication-gap recovery, activation preconditions and repeatable indefinite schedules.');
 await db.close();
