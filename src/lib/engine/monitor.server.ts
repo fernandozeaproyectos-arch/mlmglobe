@@ -18,6 +18,7 @@ async function reference(db: Admin) {
     db.from("company_domains").select("company_id,normalized_domain,status"),
     db.from("countries").select("id,iso_code,name_en,name_es"),
   ]);
+  if (c.error || d.error || k.error) throw new Error((c.error ?? d.error ?? k.error)!.message);
   return { cos: c.data ?? [], doms: d.data ?? [], ctry: k.data ?? [] };
 }
 
@@ -35,7 +36,9 @@ export async function recordDetections(db: Admin, itemId: string, runId: string,
 
 export async function startRun(db: Admin, itemId: string) {
   const { data, error } = await db.from("monitoring_runs").insert({ watchlist_item_id: itemId, status: "running" }).select("id").single();
-  return error ? null : data.id;
+  if (error?.code === "23505") return null;
+  if (error) throw new Error(error.message);
+  return data.id;
 }
 
 export async function runSource(db: Admin, src: { id: string; url: string; feed_url: string | null; content_hash: string | null }) {
@@ -59,21 +62,25 @@ export async function runSource(db: Admin, src: { id: string; url: string; feed_
 /** One bounded, single-flight pass. `onlyId` = manual "Run now" for one source. */
 export async function tick(db: Admin, onlyId?: string) {
   const holder = crypto.randomUUID();
-  const { data: ok } = await rpc(db, "engine_acquire_lease", { p_holder: holder, p_seconds: 240 });
+  const { data: ok, error } = await rpc(db, "engine_acquire_lease", { p_holder: holder, p_seconds: 240 });
+  if (error) throw new Error(error.message);
   if (!ok) return { skipped: "another run is in progress" };
   try {
-    const { data: due, error } = await rpc(db, "engine_due_items", { p_limit: BATCH, p_only: onlyId ?? null });
-    if (error) throw new Error(error.message);
-    const list = (due ?? []) as { id: string; url: string; feed_url: string | null; content_hash: string | null }[];
-    if (onlyId && !list.length) return { processed: 0, results: [], skipped: "source is not eligible (paused, needs credentials, blocks automation, failed 3 times or already running)" };
-    const results = [];
-    for (const s of list) {
-      results.push({ id: s.id, ...(await runSource(db, s)) });
-      // News feeds (RSS) are re-checked every scheduled run so fresh stories are not held behind a daily cadence.
-      if (s.feed_url) await db.from("watchlist_items").update({ next_due_at: new Date(Date.now() + 20 * 60_000).toISOString() } as never).eq("id", s.id);
-    }
-    return { processed: results.length, results };
+    return await scanDueSources(db, onlyId);
   } finally {
     await rpc(db, "engine_release_lease", { p_holder: holder });
   }
+}
+
+/** The scheduled cycle already owns the engine lease; manual runs use tick(). */
+export async function scanDueSources(db: Admin, onlyId?: string) {
+  const { data: due, error } = await rpc(db, "engine_due_items", { p_limit: BATCH, p_only: onlyId ?? null });
+  if (error) throw new Error(error.message);
+  const list = (due ?? []) as { id: string; url: string; feed_url: string | null; content_hash: string | null }[];
+  if (onlyId && !list.length) return { processed: 0, results: [], skipped: "source is not eligible (paused, needs credentials, blocks automation, cooling down or already running)" };
+  const results = [];
+  for (const s of list) {
+    results.push({ id: s.id, ...(await runSource(db, s)) });
+  }
+  return { processed: results.length, results };
 }

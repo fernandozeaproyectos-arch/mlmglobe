@@ -1,3 +1,4 @@
+import { requireArticlePhoto } from "./photo";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -17,7 +18,7 @@ export const generateSocialPackages = createServerFn({ method: "POST" })
     const sb = context.supabase as any;
     await requireAdmin(sb, context.userId);
     const [{ data: arts, error }, { data: existing }] = await Promise.all([
-      sb.from("articles").select("id,article_language,slug,title,dek,nature,media_assets!articles_featured_image_id_fkey(rights_status,processing_status),article_topics(topics(name_en,name_es))")
+      sb.from("articles").select("id,article_language,slug,title,dek,nature,media_assets!articles_featured_image_id_fkey(id,rights_status,processing_status),article_topics(topics(name_en,name_es))")
         .eq("state", "published").in("article_language", ["en", "es", "pt"]).not("featured_image_id", "is", null),
       sb.from("social_packages").select("article_id"),
     ]);
@@ -27,7 +28,7 @@ export const generateSocialPackages = createServerFn({ method: "POST" })
     for (const a of arts ?? []) {
       if (have.has(a.id)) continue;
       const m = a.media_assets;
-      if (!m || m.rights_status === "rights_not_confirmed" || m.processing_status !== "ready") { skipped.push(a.slug); continue; }
+      try { requireArticlePhoto(m); } catch { skipped.push(a.slug); continue; }
       const url = `${SITE}${path(a.article_language, a.nature === "partner" ? "partner" : "news", a.slug)}`;
       const topics = (a.article_topics ?? []).map((t: any) => (a.article_language === "en" ? t.topics?.name_en : t.topics?.name_es ?? t.topics?.name_en)).filter(Boolean);
       rows.push({ article_id: a.id, public_url: url, ...buildCaption({ lang: a.article_language, title: a.title, dek: a.dek, url, topics }) });

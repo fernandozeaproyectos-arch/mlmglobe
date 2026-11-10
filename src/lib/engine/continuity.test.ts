@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { retryAllowed, continuityWarnings } from "./continuity";
+import { retryAllowed, sourceRetryAllowed, continuityWarnings } from "./continuity";
 const NOW = Date.parse("2026-11-02T18:00:00Z");
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 const attempt = (minutes: number) => ({
@@ -59,4 +59,13 @@ describe("indefinite newsroom continuity", () => {
     expect(continuityWarnings(null, null, NOW)).toHaveLength(2);
     expect(continuityWarnings("bad", "bad", NOW)).toHaveLength(2);
   });
+});
+
+it("lets later stories progress while a source is cooling down, then retries indefinitely", () => {
+  expect(sourceRetryAllowed([], NOW)).toBe(true);
+  const sourceAttempt = (minutes: number) => ({ event_type: "AUTO_SOURCE_ATTEMPT", occurred_at: ago(minutes) });
+  expect(sourceRetryAllowed([sourceAttempt(359)], NOW)).toBe(false);
+  expect(sourceRetryAllowed([sourceAttempt(360)], NOW)).toBe(true);
+  expect(sourceRetryAllowed([sourceAttempt(1440), sourceAttempt(1080), sourceAttempt(720)], NOW)).toBe(true);
+  expect(sourceRetryAllowed([{ event_type: "AUTO_SOURCE_ATTEMPT" }], NOW)).toBe(false);
 });

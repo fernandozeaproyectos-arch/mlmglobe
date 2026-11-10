@@ -5,6 +5,7 @@ type Admin = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const GRAPH = "https://graph.instagram.com/v21.0";
 const MAX_FAILURES = 3;
 
+import { socialPhotoSource } from "./photo";
 import { instagramCredentials } from "./credentials.server";
 
 async function graph(path: string, params: Record<string, string>, method: "GET" | "POST" = "POST") {
@@ -69,11 +70,13 @@ export async function postPackage(db: Admin, id: string) {
   const { token, account } = await instagramCredentials(db);
   const { data: s } = await db.from("social_settings").select("*").eq("id", 1).single();
   if (s?.paused) throw new Error("Posting is paused after repeated errors. Resume it in Social first.");
-  const { data: p, error } = await db.from("social_packages").select("*, articles(state)").eq("id", id).single();
+  const { data: p, error } = await db.from("social_packages").select("*, articles(state,title,media_assets!articles_featured_image_id_fkey(id,storage_path,original_path,variants,rights_status,processing_status))").eq("id", id).single();
   if (error || !p) throw new Error("Package not found.");
+  if (p.ig_feed_id) throw new Error("Already posted.");
   if (p.status !== "approved" && p.status !== "failed") throw new Error(`Package is ${p.status}, not approved.`);
   if (!p.approved_by || !p.feed_path || !p.story_path) throw new Error("Package needs both images and an approval.");
   if (p.articles?.state !== "published") throw new Error("Article is not published.");
+  const source = socialPhotoSource(p.articles?.media_assets);
   const live = await fetch(p.public_url, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(15000) });
   if (live.status !== 200) throw new Error(`Public link not confirmed (HTTP ${live.status}).`);
   // Atomic claim: prevents two runs posting the same package.
@@ -82,6 +85,12 @@ export async function postPackage(db: Admin, id: string) {
   if (!claimed?.length) throw new Error("Already being posted or posted.");
   let publishedFeedId: string | null = null;
   try {
+    // Rebuild even legacy approved packages before posting: old files may contain a neutral cover.
+    const { composeSocialImages } = await import("./compose.server");
+    const designs = await composeSocialImages(db, id, source, p.articles.title, (await import("./caption")).SITE);
+    const savedImages = await db.from("social_packages").update(designs).eq("id", id).eq("status", "posting").is("ig_feed_id", null);
+    if (savedImages.error) throw new Error(savedImages.error.message);
+    Object.assign(p, designs);
     const urls = await db.storage.from("media-variants").createSignedUrls([p.feed_path, p.story_path], 3600);
     if (urls.error) throw new Error(urls.error.message);
     if (urls.data?.length !== 2 || urls.data.some((u: any) => u.error || !u.signedUrl)) throw new Error("Feed/Story image signing failed; check stored image paths");
@@ -116,13 +125,9 @@ export async function postPackage(db: Admin, id: string) {
   }
 }
 
-/** Scheduled run: posts at most one approved package per run, only when automatic posting is on. */
-/** JPEG to post for a media row: its own .jpg variant if Instagram's 4:5–1.91:1 range fits, else the JPEG copy of a category cover. */
-export function socialImagePath(m: { id: string; storage_path?: string; variants?: any; width?: number; height?: number } | null, fallbackCover: string) {
-  const p: string = m?.variants?.social?.path ?? m?.storage_path ?? "";
-  const w = Number(m?.variants?.social?.width ?? m?.width), h = Number(m?.variants?.social?.height ?? m?.height);
-  if (/\.jpe?g$/i.test(p) && w > 0 && h > 0 && w / h >= 0.8 && w / h <= 1.91) return p;
-  return `social/${/^a1b2c3d4-0000-4000-8000-0000000002\d\d$/.test(m?.id ?? "") ? m!.id : fallbackCover}.jpg`;
+/** Returns only the article's own source; composition handles the Instagram crop. */
+export function socialImagePath(m: any, _fallbackCover?: string) {
+  return socialPhotoSource(m);
 }
 
 /** Fully automatic: makes packages for EN news published in the last 3 days, sets images from the cover and approves them. */
@@ -142,10 +147,7 @@ export async function autoPrepare(db: Admin) {
     if (prepared >= 3) break;
     try {
       const m = a.media_assets;
-      const usable = m && m.rights_status !== "rights_not_confirmed" && m.processing_status === "ready";
-      const native = usable ? [m.variants?.social?.path, m.storage_path].find((p: unknown) => typeof p === "string" && /\.(jpe?g|png)$/i.test(p)) : null;
-      const original = usable && /\.(jpe?g|png)$/i.test(m.original_path ?? "") ? m.original_path : null;
-      const img = native ?? (original ? `original:${original}` : "@neutral");
+      const img = socialPhotoSource(m);
       let pk = (have ?? []).find((x: any) => x.article_id === a.id);
       if (!pk) {
         const url = `${SITE}${(await import("../public/i18n")).path("en", a.nature === "partner" ? "partner" : "news", a.slug)}`;
@@ -154,7 +156,7 @@ export async function autoPrepare(db: Admin) {
         if (r.error) throw new Error(r.error.message); pk = r.data;
       }
       if (pk.ig_feed_id || pk.status === "posted" || pk.status === "posting") continue;
-      const plain = !pk.feed_path || !pk.story_path || pk.feed_path === pk.story_path; // no designed images yet
+      const plain = !pk.feed_path || !pk.story_path || !pk.feed_path.includes("/photo-v2/") || !pk.story_path.includes("/photo-v2/"); // no designed images yet
       if (pk.status === "approved" && plain) {
         const { composeSocialImages } = await import("./compose.server");
         const d = await composeSocialImages(db, pk.id, img, a.title, SITE);
@@ -178,8 +180,8 @@ export async function autoPrepare(db: Admin) {
     } catch (e) {
       const error = (e as Error).message.slice(0, 500); failures.push(error);
       const stale = (have ?? []).find((p: any) => p.article_id === a.id);
-      if (stale?.status === "approved" && (!stale.feed_path || !stale.story_path || stale.feed_path === stale.story_path)) {
-        await db.from("social_packages").update({ status: "ready", last_error: error }).eq("id", stale.id).eq("status", "approved");
+      if (stale && ["approved", "failed"].includes(stale.status) && !stale.ig_feed_id) {
+        await db.from("social_packages").update({ status: "ready", last_error: error }).eq("id", stale.id).eq("status", stale.status);
       }
       await log(db, null, "prepare_failed", { article_id: a.id, error });
     }

@@ -218,13 +218,13 @@ export const STORY_QUERIES: Record<string, string[]> = {
 };
 
 /** Historical queue: published stories still on a category cover; max 8 per run, one attempt per story (EN+ES+PT share it). */
-export async function photoBackfill(db: Db) {
+export async function photoBackfill(db: Db, limit = 8) {
   const covers = Object.values(CATEGORY_COVERS);
   const { data } = await db.from("articles").select("id,title,dek,body_html").eq("state", "published").eq("article_language", "en").in("featured_image_id", covers).order("published_at", { ascending: false }).limit(40);
   const { data: done } = await db.from("editorial_events").select("article_id").eq("event_type", "PHOTO_BACKFILL");
   const tried = new Set(((done ?? []) as { article_id: string }[]).map((d) => d.article_id));
   const out: Record<string, unknown>[] = [];
-  for (const a of ((data ?? []) as { id: string; title: string; dek: string | null; body_html: string | null }[]).filter((x) => !tried.has(x.id)).sort((x, y) => Number(!!STORY_QUERIES[y.id]) - Number(!!STORY_QUERIES[x.id])).slice(0, 8)) {
+  for (const a of ((data ?? []) as { id: string; title: string; dek: string | null; body_html: string | null }[]).filter((x) => !tried.has(x.id)).sort((x, y) => Number(!!STORY_QUERIES[y.id]) - Number(!!STORY_QUERIES[x.id])).slice(0, Math.max(1, Math.min(limit, 8)))) {
     const { data: art } = await db.from("articles").select("featured_image_id").eq("id", a.id).maybeSingle();
     const fam = FAMILY[(art as { featured_image_id: string }).featured_image_id] ?? "industry";
     const anchored = anchorQueries(visualAnchors(a.title, `${a.dek ?? ""} ${strip(a.body_html)}`), QUERIES[fam]);

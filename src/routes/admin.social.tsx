@@ -1,3 +1,4 @@
+import { requireArticlePhoto } from "@/lib/social/photo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,7 +33,7 @@ function Social({ uid }: { uid: string }) {
   const settings = useQuery({ queryKey: ["social-settings"], queryFn: () => must(supabase.from("social_settings" as never).select("*").eq("id", 1).single()) as Promise<any> });
   const pk = useQuery({
     queryKey: ["social-packages"],
-    queryFn: () => must(supabase.from("social_packages" as never).select("*, articles(title,article_language,featured_image_id,media_assets!articles_featured_image_id_fkey(variants))").order("created_at", { ascending: false }).limit(100)) as Promise<any[]>,
+    queryFn: () => must(supabase.from("social_packages" as never).select("*, articles(title,article_language,featured_image_id,media_assets!articles_featured_image_id_fkey(id,variants,rights_status,processing_status))").order("created_at", { ascending: false }).limit(100)) as Promise<any[]>,
   });
   const logs = useQuery({ queryKey: ["social-log"], queryFn: () => must(supabase.from("social_post_log" as never).select("id,action,detail,created_at").order("created_at", { ascending: false }).limit(15)) as Promise<any[]> });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["social-log"] }); qc.invalidateQueries({ queryKey: ["social-packages"] }); qc.invalidateQueries({ queryKey: ["social-settings"] }); };
@@ -88,7 +89,7 @@ function Social({ uid }: { uid: string }) {
         let ok = 0; const bad: string[] = [];
         for (const p of todo) {
           try {
-            const photo = p.articles?.media_assets?.variants?.article?.path as string | undefined;
+            const photo = requireArticlePhoto(p.articles?.media_assets)?.variants?.article?.path as string | undefined;
             if (!photo) throw new Error("no photo");
             const r = p.status === "ready" && p.feed_path ? {} : await makeSocialImages(p.id, photo, p.articles.title);
             await upd(p.id, { ...r, status: "ready" });
@@ -106,7 +107,9 @@ function Social({ uid }: { uid: string }) {
       {pk.isLoading ? <Loading /> : pk.error ? <ErrorState error={pk.error} /> : !pk.data?.length ? <Empty>No packages yet.</Empty> : (
         <ul className="space-y-4">
           {pk.data.map((p) => {
-            const photo = p.articles?.media_assets?.variants?.article?.path as string | undefined;
+            let photo: string | undefined;
+            try { photo = requireArticlePhoto(p.articles?.media_assets).variants?.article?.path; } catch { /* Show the package while its photo is unavailable. */ }
+
             return (
               <li key={p.id} className="rounded border p-3 text-sm">
                 <p className="font-semibold">{p.articles?.title} <span className="text-muted-foreground">({p.articles?.article_language}) · {p.status}</span></p>

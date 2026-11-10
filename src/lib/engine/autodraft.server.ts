@@ -1,5 +1,5 @@
 import { WRITER_MODEL } from "./writer.server";
-import { retryAllowed } from "./continuity";
+import { retryAllowed, sourceRetryAllowed } from "./continuity";
 import { verifiedWireRelease, wirePlatform } from "./wire";
 // Automatic News (service role, called after each scheduled monitoring tick, every 30 minutes).
 // Existing gates run before deterministic fact extraction; all languages use the same structured fact sheet.
@@ -24,7 +24,7 @@ const AUTHOR_SLUG = "mlm-globe-editorial";
 export const RUN_MAX = 2; // stories per 30-minute run (a maximum, not a quota)
 // No daily credit budget or end date: each scheduled cycle can create new eligible stories.
 export const COVERS = { corporate: "a1b2c3d4-0000-4000-8000-000000000001", industry: "a1b2c3d4-0000-4000-8000-000000000002" } as const;
-const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED", "RSS_RULES_HOLD", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE"];
+const SKIP_EVENTS = ["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED", "RSS_RULES_HOLD", "AUTO_LEAD_STALE", "AUTO_LEAD_NO_DATE", "AUTO_LEAD_DUPLICATE", "AUTO_BRIEF_INSUFFICIENT", "SOURCE_INPUT_TOO_LARGE", "AUTO_SOURCE_ATTEMPT", "AUTO_SOURCE_FAILED"];
 // The seven Direct Selling News leads held on 2026-10-10 only because the URL date was not read (one-time reopen; new holds carry rule date_v2).
 export const DATE_REOPEN = new Set(["15f21493-bbd2-4a37-8804-0a3e88ce56e5", "1eb050e3-db92-453c-800a-513e640f8abe", "ecb95af8-6f99-4536-a8d9-1066f6a0dfab", "1092692c-51e7-4fe5-afd9-26da453e70ac", "77167347-218d-48ce-8279-d1970d4f309a", "27e4a232-d538-4648-9afc-0c29dfcf842c", "676af538-e763-4020-972f-baf7d7036cb8"]);
 
@@ -37,15 +37,18 @@ export function isRealStory(headline: string, url: string | null) {
 
 const slugOf = (t: string) => `${t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 90)}-${Math.random().toString(36).slice(2, 7)}`;
 
-export async function autoDraftOnce(db: Db) {
+export async function autoDraftOnce(db: Db, options: { deadline?: number } = {}) {
   const since = (ms: number) => new Date(Date.now() - ms).toISOString();
   const quota = await db.from("editorial_events").select("id", { count: "exact", head: true }).eq("event_type", "AUTO_DRAFT_CREATED").gte("occurred_at", since(25 * 60_000));
   if (quota.error) throw new Error(quota.error.message);
   if ((quota.count ?? 0) >= RUN_MAX) return { skipped: "run limit reached" };
-  const { data: author } = await db.from("authors").select("id").eq("slug", AUTHOR_SLUG).eq("active", true).maybeSingle();
-  if (!author) return { skipped: "MLM Globe Editorial author not active" };
-  const log = (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) =>
-    db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details } as never);
+  const { data: author, error: authorError } = await db.from("authors").select("id").eq("slug", AUTHOR_SLUG).eq("active", true).maybeSingle();
+  if (authorError) throw new Error(authorError.message);
+  if (!author) throw new Error("MLM Globe Editorial author not active");
+  const log = async (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) => {
+    const { error } = await db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details } as never);
+    if (error) throw new Error(`Could not record ${event_type}: ${error.message}`);
+  };
 
   const { data: cands, error: candidatesError } = await db.from("watch_signals")
     .select("id,company_id,headline,url,summary,source_excerpt,relevance_score,requires_legal_review,observed_at,watchlist_items!inner(label,tier,kind,status,verification_status,verified_by,verified_at,source_type_on_conversion,source_language)")
@@ -53,7 +56,10 @@ export async function autoDraftOnce(db: Db) {
     .is("article_id", null).is("draft_generated_at", null)
     .order("observed_at", { ascending: false, nullsFirst: false }).order("relevance_score", { ascending: false }).limit(50);
   if (candidatesError) throw new Error(candidatesError.message);
-  const { data: tried, error: historyError } = await db.from("editorial_events").select("signal_id,event_type,details,occurred_at").in("event_type", SKIP_EVENTS).not("signal_id", "is", null);
+  if (!cands?.length) return { skipped: "no eligible story" };
+  const { data: tried, error: historyError } = await db.from("editorial_events").select("signal_id,event_type,details,occurred_at")
+    .in("event_type", SKIP_EVENTS).in("signal_id", cands.map((candidate) => candidate.id))
+    .order("occurred_at", { ascending: false }).limit(1000);
   if (historyError) throw new Error(historyError.message);
   // Wire leads held only for "no date" under the old provenance rule get one re-evaluation under the wire rule.
   const wireUrl = new Map((cands ?? []).map((c) => [(c as { id: string }).id, (c as { url: string | null }).url]));
@@ -65,7 +71,7 @@ export async function autoDraftOnce(db: Db) {
     if (event.event_type === "AUTO_BRIEF_INSUFFICIENT" && details?.rule === "suff_v2" && details.reason === "no specific event" && (cands ?? []).some((s) => s.id === event.signal_id && /ConsumerLab Seal of Approval/i.test(s.headline))) return false;
     return true;
   });
-  const triedIds = new Set(currentHistory.filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
+  const triedIds = new Set(currentHistory.filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED", "AUTO_SOURCE_ATTEMPT", "AUTO_SOURCE_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
     ((!rule(t)) || (["secondary_v1", "date_v2"].includes(rule(t) ?? "") && DATE_REOPEN.has(t.signal_id as string)))) &&
     // One-time reopen: these seven were judged "insufficient" on the homepage text saved instead of the article (new holds carry rule extract_v1).
     !(t.event_type === "AUTO_BRIEF_INSUFFICIENT" && DATE_REOPEN.has(t.signal_id as string) &&
@@ -74,8 +80,11 @@ export async function autoDraftOnce(db: Db) {
   let inspected = 0;
   type W = { label: string; tier: string; kind: string; status: string; verification_status: string; source_type_on_conversion: string | null; source_language: string | null; verified_by: string | null; verified_at: string | null };
   for (const s of (cands ?? []) as unknown as { id: string; company_id: string | null; headline: string; url: string | null; summary: string | null; source_excerpt: string | null; relevance_score: number | null; observed_at: string | null; watchlist_items: W }[]) {
+    // Leave room for one bounded primary-page request before the request deadline.
+    if (Date.now() + 50_000 > (options.deadline ?? Infinity)) return { skipped: "cycle time budget reached" };
     const w = s.watchlist_items;
-    if (triedIds.has(s.id) || !retryAllowed(currentHistory.filter((event) => event.signal_id === s.id)) || !isRealStory(s.headline, s.url)) continue;
+    const history = currentHistory.filter((event) => event.signal_id === s.id);
+    if (triedIds.has(s.id) || !retryAllowed(history) || !sourceRetryAllowed(history) || !isRealStory(s.headline, s.url)) continue;
     if (w.status !== "active" || w.verification_status !== "verified" || w.tier === "tier_e") continue;
     if (SENSITIVE_KINDS.has(w.kind)) continue; // sensitive/legal sources: editors only
     // Relevance gate first (no network, no AI).
@@ -103,13 +112,22 @@ export async function autoDraftOnce(db: Db) {
     // Full source (tier A/B) then readiness.
     { // full article + source date for every non-E lead (secondary sources still go to an editor)
       const { retrieveEvidence } = await import("./evidence.server");
-      await retrieveEvidence(db as never, s.id).catch(() => null);
+      await log("AUTO_SOURCE_ATTEMPT", s.id, { ai_calls: 0 });
+      try { await retrieveEvidence(db as never, s.id, { related: false }); }
+      catch (error) {
+        await log("AUTO_SOURCE_FAILED", s.id, { error: (error as Error).message.slice(0, 300), ai_calls: 0 });
+        continue;
+      }
     }
-    const { data: evRows } = await db.from("source_evidence").select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
+    const { data: evRows, error: evidenceError } = await db.from("source_evidence").select("evidence_kind,authority,url,canonical_url,title,extraction_status,body_text,content_format,published_at").eq("signal_id", s.id);
+    if (evidenceError) throw new Error(evidenceError.message);
     const records = [...((evRows ?? []) as unknown as EvidenceRecord[])];
     const excerpt = (s.source_excerpt ?? s.summary ?? "").trim();
     if (!records.some((r) => r.evidence_kind === "discovery_excerpt") && excerpt) records.push({ evidence_kind: "discovery_excerpt", authority: "discovery_only", url: s.url ?? "", canonical_url: s.url ?? "", title: s.headline, extraction_status: "ok", body_text: excerpt, content_format: "feed" } as EvidenceRecord);
-    if (!evidenceReadiness(records, false).generateAllowed) continue;
+    if (!evidenceReadiness(records, false).generateAllowed) {
+      await log("AUTO_SOURCE_FAILED", s.id, { reason: "Full-source evidence not ready", ai_calls: 0 });
+      continue;
+    }
     const source = evidencePackage(records).text;
     // Freshness (source publication date only): 30 days for periodic financial information, 7 days otherwise.
     const type = eventType(s.headline);
@@ -148,8 +166,8 @@ export async function autoDraftOnce(db: Db) {
       } as never);
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
       const enId = id as unknown as string;
-      const { stockCover } = await import("./photo.server");
-      const cover = (await stockCover(db, type, s.headline, text)) ?? coverFor(type); // Wikimedia Commons illustrative photo, else owned category cover
+      // Publish independently of photo-provider availability; the media worker enriches the same article later.
+      const cover = coverFor(type);
       await db.from("articles").update({ featured_image_id: cover } as never).eq("id", enId);
       await log("AUTO_DRAFT_CREATED", s.id, { removed_paragraphs: g.removed, to_verify: g.open_questions.length, cover }, enId);
 

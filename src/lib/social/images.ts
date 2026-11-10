@@ -1,3 +1,4 @@
+import { requirePhotoPath } from "./photo";
 // Browser-only: draws the 1080×1350 post and 1080×1920 Story from the article's approved photo (no server image library).
 import { supabase } from "@/integrations/supabase/client";
 import { VARIANTS } from "@/lib/media-upload";
@@ -38,6 +39,7 @@ async function draw(img: ImageBitmap, logo: ImageBitmap, W: number, H: number, t
 
 /** Makes both images, stores them, and returns their paths. Removes partial files on failure. */
 export async function makeSocialImages(pkgId: string, photoPath: string, title: string) {
+  requirePhotoPath(photoPath);
   const { data, error } = await supabase.storage.from(VARIANTS).download(photoPath);
   if (error || !data) throw error ?? new Error("Could not read the article photo.");
   const bmp = await createImageBitmap(data);
@@ -45,7 +47,7 @@ export async function makeSocialImages(pkgId: string, photoPath: string, title: 
   const done: string[] = [];
   try {
     for (const [k, w, h] of [["feed", 1080, 1350], ["story", 1080, 1920]] as const) {
-      const p = `social/${pkgId}/${k}.jpg`;
+      const p = `social/${pkgId}/photo-v2/${k}.jpg`;
       const r = await supabase.storage.from(VARIANTS).upload(p, await draw(bmp, logo, w, h, title), { contentType: "image/jpeg", upsert: true });
       if (r.error) throw r.error;
       done.push(p);

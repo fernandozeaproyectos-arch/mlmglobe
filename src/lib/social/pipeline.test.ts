@@ -159,10 +159,11 @@ it("publishes feed and Story only after the containers are ready, then records b
           public_url: "https://example.com/news",
           caption: "Company news\n\n#MLMGlobe #DirectSelling",
           attempts: 0,
-          articles: { state: "published" },
+          articles: { state: "published", title: article.title, media_assets: article.media_assets },
         },
       },
       { data: [{ id: "p" }] },
+      { data: null },
     ],
   });
   expect(await postPackage(db, "p")).toEqual({ feedId: "ig-id", storyId: "ig-id" });
@@ -185,4 +186,11 @@ it("connection status validates Meta and surfaces expired credentials without ex
   expect(result.connected).toBe(false);
   expect(result.error).toContain("Expired token");
   expect(result.error).not.toContain("private-test-token");
+});
+
+it.each([null, { ...article.media_assets, id: "a1b2c3d4-0000-4000-8000-000000000202" }, { ...article.media_assets, storage_path: "photo.webp" }])("never composes or approves without the article photograph", async (media_assets) => {
+  const db = database({ articles: [{ data: [{ ...article, media_assets }] }], profiles: [{ data: { id: "admin" } }], social_packages: [{ data: [pkg] }] });
+  expect(await autoPrepare(db)).toMatchObject({ prepared: 0, failures: [expect.any(String)] });
+  expect(composeSocialImages).not.toHaveBeenCalled();
+  expect(db.queries.some((q) => q.calls.some((c: any) => c[0] === "update" && c[1]?.status === "approved"))).toBe(false);
 });

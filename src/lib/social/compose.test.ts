@@ -38,7 +38,7 @@ it("renders real, distinct JPEG post and Story with no browser or WASM", async (
     "Company appoints a new president",
     "https://example.com",
   );
-  expect(paths).toEqual({ feed_path: "social/p1/feed.jpg", story_path: "social/p1/story.jpg" });
+  expect(paths).toEqual({ feed_path: "social/p1/photo-v2/feed.jpg", story_path: "social/p1/photo-v2/story.jpg" });
   expect(upload).toHaveBeenCalledTimes(2);
   const post = jpeg.decode(images[paths.feed_path]!);
   const story = jpeg.decode(images[paths.story_path]!);
@@ -74,7 +74,7 @@ it("removes the first image if the second upload fails, and surfaces the error",
   await expect(
     composeSocialImages(db, "p2", "news.jpg", "Company launches a product", "https://example.com"),
   ).rejects.toThrow("storage down");
-  expect(remove).toHaveBeenCalledWith(["social/p2/feed.jpg"]);
+  expect(remove).toHaveBeenCalledWith(["social/p2/photo-v2/feed.jpg"]);
 }, 20000);
 it("does not disguise missing image assets as a successful design", async () => {
   vi.stubGlobal(
@@ -93,5 +93,11 @@ it("does not disguise missing image assets as a successful design", async () => 
   await expect(
     composeSocialImages(db, "p", "news.jpg", "Title", "https://example.com"),
   ).rejects.toThrow("Social assets unavailable");
+  expect(upload).not.toHaveBeenCalled();
+});
+
+it.each(["@neutral", "", "social/a1b2c3d4-0000-4000-8000-000000000202.jpg"])("rejects empty or generic cover %s before uploading", async (path) => {
+  const upload = vi.fn();
+  await expect(composeSocialImages({ storage: { from: () => ({ upload }) } }, "p", path, "Title", "https://example.com")).rejects.toThrow("article photograph");
   expect(upload).not.toHaveBeenCalled();
 });

@@ -70,7 +70,7 @@ async function insertEvidence(sb: Sb, row: Record<string, unknown>) {
 }
 
 /** Retrieves full primary source + up to LIMITS.MAX_RELATED directly linked first-party documents for one detection. */
-export async function retrieveEvidence(sb: Sb, signalId: string) {
+export async function retrieveEvidence(sb: Sb, signalId: string, options: { related?: boolean } = {}) {
   const { data: s, error } = await sb.from("watch_signals").select("id,url,headline,summary,source_excerpt,observed_at,watchlist_item_id,watchlist_items(kind,source_type_on_conversion,tier,label,url)").eq("id", signalId).maybeSingle();
   if (error || !s) throw new Error(error?.message ?? "Detection not found.");
   if (!s.url) throw new Error("This detection has no source URL.");
@@ -116,7 +116,7 @@ export async function retrieveEvidence(sb: Sb, signalId: string) {
   results.push({ url: s.url, kind: "full_source", status: p.status, ...(p.error ? { error: p.error } : {}) });
 
   // 3. Directly linked first-party documents (depth 1, conservative limit). Only from a usable primary page.
-  if (usable && parentId) {
+  if (usable && parentId && options.related !== false) {
     const docs = relatedDocuments(p.ex.links ?? [], p.ex.canonical);
     for (const d of docs) {
       if (ex.some((e) => e.canonical_url === canon(d.url))) { duplicates++; results.push({ url: d.url, kind: "related_document", status: "duplicate" }); continue; }

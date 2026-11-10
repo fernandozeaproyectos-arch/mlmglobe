@@ -46,6 +46,7 @@ import { Route as AdminArticlesIdRouteImport } from './routes/admin.articles.$id
 import { Route as AdminArticlesNewRouteImport } from './routes/admin.articles.new'
 import { Route as ApiPublicIngestRouteImport } from './routes/api/public/ingest'
 import { Route as ApiPublicMonitorTickRouteImport } from './routes/api/public/monitor.tick'
+import { Route as ApiPublicNewsMediaTickRouteImport } from './routes/api/public/news-media.tick'
 import { Route as ApiPublicSocialTickRouteImport } from './routes/api/public/social.tick'
 import { Route as ApiPublicVerifyTickRouteImport } from './routes/api/public/verify.tick'
 import { Route as ApiPublicCoverLangSlugRouteImport } from './routes/api/public/cover.$lang.$slug'
@@ -235,6 +236,11 @@ const ApiPublicMonitorTickRoute = ApiPublicMonitorTickRouteImport.update({
   path: '/api/public/monitor/tick',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicNewsMediaTickRoute = ApiPublicNewsMediaTickRouteImport.update({
+  id: '/api/public/news-media/tick',
+  path: '/api/public/news-media/tick',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSocialTickRoute = ApiPublicSocialTickRouteImport.update({
   id: '/api/public/social/tick',
   path: '/api/public/social/tick',
@@ -289,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/news-media/tick': typeof ApiPublicNewsMediaTickRoute
   '/api/public/social/tick': typeof ApiPublicSocialTickRoute
   '/api/public/verify/tick': typeof ApiPublicVerifyTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByTo {
   '/$lang/$section': typeof LangSectionIndexRoute
   '/admin/articles': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/news-media/tick': typeof ApiPublicNewsMediaTickRoute
   '/api/public/social/tick': typeof ApiPublicSocialTickRoute
   '/api/public/verify/tick': typeof ApiPublicVerifyTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
@@ -370,6 +378,7 @@ export interface FileRoutesById {
   '/$lang/$section/': typeof LangSectionIndexRoute
   '/admin/articles/': typeof AdminArticlesIndexRoute
   '/api/public/monitor/tick': typeof ApiPublicMonitorTickRoute
+  '/api/public/news-media/tick': typeof ApiPublicNewsMediaTickRoute
   '/api/public/social/tick': typeof ApiPublicSocialTickRoute
   '/api/public/verify/tick': typeof ApiPublicVerifyTickRoute
   '/api/public/cover/$lang/$slug': typeof ApiPublicCoverLangSlugRoute
@@ -414,6 +423,7 @@ export interface FileRouteTypes {
     | '/$lang/$section/'
     | '/admin/articles/'
     | '/api/public/monitor/tick'
+    | '/api/public/news-media/tick'
     | '/api/public/social/tick'
     | '/api/public/verify/tick'
     | '/api/public/cover/$lang/$slug'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/$lang/$section'
     | '/admin/articles'
     | '/api/public/monitor/tick'
+    | '/api/public/news-media/tick'
     | '/api/public/social/tick'
     | '/api/public/verify/tick'
     | '/api/public/cover/$lang/$slug'
@@ -494,6 +505,7 @@ export interface FileRouteTypes {
     | '/$lang/$section/'
     | '/admin/articles/'
     | '/api/public/monitor/tick'
+    | '/api/public/news-media/tick'
     | '/api/public/social/tick'
     | '/api/public/verify/tick'
     | '/api/public/cover/$lang/$slug'
@@ -508,6 +520,7 @@ export interface RootRouteChildren {
   FeedsFileRoute: typeof FeedsFileRoute
   ApiPublicIngestRoute: typeof ApiPublicIngestRoute
   ApiPublicMonitorTickRoute: typeof ApiPublicMonitorTickRoute
+  ApiPublicNewsMediaTickRoute: typeof ApiPublicNewsMediaTickRoute
   ApiPublicSocialTickRoute: typeof ApiPublicSocialTickRoute
   ApiPublicVerifyTickRoute: typeof ApiPublicVerifyTickRoute
   ApiPublicCoverLangSlugRoute: typeof ApiPublicCoverLangSlugRoute
@@ -774,6 +787,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMonitorTickRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/news-media/tick': {
+      id: '/api/public/news-media/tick'
+      path: '/api/public/news-media/tick'
+      fullPath: '/api/public/news-media/tick'
+      preLoaderRoute: typeof ApiPublicNewsMediaTickRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/social/tick': {
       id: '/api/public/social/tick'
       path: '/api/public/social/tick'
@@ -901,6 +921,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedsFileRoute: FeedsFileRoute,
   ApiPublicIngestRoute: ApiPublicIngestRoute,
   ApiPublicMonitorTickRoute: ApiPublicMonitorTickRoute,
+  ApiPublicNewsMediaTickRoute: ApiPublicNewsMediaTickRoute,
   ApiPublicSocialTickRoute: ApiPublicSocialTickRoute,
   ApiPublicVerifyTickRoute: ApiPublicVerifyTickRoute,
   ApiPublicCoverLangSlugRoute: ApiPublicCoverLangSlugRoute,

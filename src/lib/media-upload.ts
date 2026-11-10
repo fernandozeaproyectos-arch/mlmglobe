@@ -21,14 +21,14 @@ export const emptyMeta = (): MediaMeta => ({
   alt_en: "", alt_es: "", alt_pt: "", caption_en: "", caption_es: "", caption_pt: "", rights_internal_notes: "",
 });
 
-async function makeVariant(img: ImageBitmap, w: number, h: number): Promise<{ blob: Blob; w: number; h: number }> {
+async function makeVariant(img: ImageBitmap, w: number, h: number, mime = "image/webp"): Promise<{ blob: Blob; w: number; h: number }> {
   const tw = Math.min(w, img.width), th = h ? Math.round((tw * h) / w) : Math.round((img.height * tw) / img.width);
   const c = document.createElement("canvas"); c.width = tw; c.height = th;
   const ctx = c.getContext("2d")!;
   const sr = img.width / img.height, tr = tw / th;
   const sw = sr > tr ? img.height * tr : img.width, sh = sr > tr ? img.height : img.width / tr;
   ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, tw, th);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encoding failed"))), "image/webp", 0.82));
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("encoding failed"))), mime, 0.82));
   return { blob, w: tw, h: th };
 }
 
@@ -45,9 +45,9 @@ export async function uploadMedia(file: File, m: MediaMeta): Promise<string> {
   const bmp = await createImageBitmap(file);
   const variants: Record<string, { path: string; width: number; height: number }> = {};
   for (const [k, [w, h]] of Object.entries(SIZES)) {
-    const v = await makeVariant(bmp, w, h);
-    const path = `${id}/${k}.webp`;
-    const r = await supabase.storage.from(VARIANTS).upload(path, v.blob, { contentType: "image/webp" });
+    const v = await makeVariant(bmp, w, h, k === "social" ? "image/jpeg" : "image/webp");
+    const path = `${id}/${k}.${k === "social" ? "jpg" : "webp"}`;
+    const r = await supabase.storage.from(VARIANTS).upload(path, v.blob, { contentType: v.blob.type });
     if (r.error) throw r.error;
     variants[k] = { path, width: v.w, height: v.h };
   }
@@ -77,9 +77,9 @@ export async function preparePendingMedia(mediaId: string, originalPath: string,
   const variants: Record<string, { path: string; width: number; height: number }> = {};
   try {
     for (const [k, [w, h]] of Object.entries(SIZES)) {
-      const v = await makeVariant(bmp, w, h);
-      const path = `${mediaId}/${k}.webp`;
-      const r = await supabase.storage.from(VARIANTS).upload(path, v.blob, { contentType: "image/webp", upsert: true });
+      const v = await makeVariant(bmp, w, h, k === "social" ? "image/jpeg" : "image/webp");
+      const path = `${mediaId}/${k}.${k === "social" ? "jpg" : "webp"}`;
+      const r = await supabase.storage.from(VARIANTS).upload(path, v.blob, { contentType: v.blob.type, upsert: true });
       if (r.error) throw r.error;
       uploaded.push(path);
       variants[k] = { path, width: v.w, height: v.h };

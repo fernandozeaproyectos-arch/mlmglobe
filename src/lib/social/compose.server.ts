@@ -1,3 +1,4 @@
+import { requirePhotoPath } from "./photo";
 // Deterministic JavaScript renderer: no canvas, native binaries, WASM compilation or AI.
 import { decode as pngDecode, convertIndexedToRgb } from "fast-png";
 import jpeg from "jpeg-js";
@@ -203,26 +204,13 @@ export async function composeSocialImages(
   const bucket = db.storage.from(BUCKET);
   const done: string[] = [];
   try {
-    let photo: Image;
-    if (photoPath === "@neutral") {
-      // Owned brand background when an article has no decodable, rights-confirmed original.
-      const data = new Uint8Array(4 * 4 * 4);
-      for (let i = 0; i < data.length; i += 4) {
-        data[i] = 3;
-        data[i + 1] = 57;
-        data[i + 2] = 106;
-        data[i + 3] = 255;
-      }
-      photo = { width: 4, height: 4, data };
-    } else {
-      const original = photoPath.startsWith("original:");
-      const dl = await (original ? db.storage.from("media-originals") : bucket).download(
-        original ? photoPath.slice(9) : photoPath,
-      );
-      if (dl.error || !dl.data)
-        throw new Error(dl.error?.message ?? "Social cover download failed");
-      photo = decode(new Uint8Array(await dl.data.arrayBuffer()));
-    }
+    requirePhotoPath(photoPath);
+    const original = photoPath.startsWith("original:");
+    const dl = await (original ? db.storage.from("media-originals") : bucket).download(
+      original ? photoPath.slice(9) : photoPath,
+    );
+    if (dl.error || !dl.data) throw new Error(dl.error?.message ?? "Social cover download failed");
+    const photo = decode(new Uint8Array(await dl.data.arrayBuffer()));
     const [logoResponse, fontResponse] = await Promise.all([
       fetch(new URL(logo.url, site), { signal: AbortSignal.timeout(15000) }),
       fetch(new URL("/fonts/roboto-latin-700.woff", site), { signal: AbortSignal.timeout(15000) }),
@@ -239,7 +227,7 @@ export async function composeSocialImages(
       ["feed", 1080, 1350],
       ["story", 1080, 1920],
     ] as const) {
-      const path = `social/${pkgId}/${key}.jpg`;
+      const path = `social/${pkgId}/photo-v2/${key}.jpg`;
       const upload = await bucket.upload(path, renderSocial(photo, mark, font, w, h, title), {
         contentType: "image/jpeg",
         upsert: true,
