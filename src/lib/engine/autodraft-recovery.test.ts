@@ -7,13 +7,14 @@ const lead = (id: string) => ({
   source_excerpt: "Direct selling company announces expansion", company_id: null,
   watchlist_items: { label: "Industry News", tier: "tier_c", kind: "media_outlet", status: "active", verification_status: "verified" },
 });
-function database() {
+function database(overrides: Record<string, unknown> = {}) {
   const writes: any[] = [];
   const now = new Date().toISOString();
   const data: Record<string, unknown> = {
     authors: { id: "author" },
     watch_signals: Array.from({ length: 6 }, (_, i) => lead(String(i))),
     editorial_events: Array.from({ length: 5 }, (_, i) => ({ signal_id: String(i), event_type: "AUTO_SOURCE_ATTEMPT", occurred_at: now })),
+    ...overrides,
   };
   return { writes, from: (table: string) => {
     let inserted = false;
@@ -36,5 +37,24 @@ it("moves past failed source retrievals during their cooldown instead of starvin
 });
 it("stops before starting another network retrieval when the cycle budget is exhausted", async () => {
   expect(await autoDraftOnce(database() as never, { deadline: Date.now() })).toEqual({ skipped: "cycle time budget reached" });
+  expect(retrieveEvidence).not.toHaveBeenCalled();
+});
+
+it.each([
+  { event_type: "AUTO_LEAD_DUPLICATE", details: { reason: "same company, event type and period already covered" } },
+  { event_type: "AUTO_BRIEF_INSUFFICIENT", details: { rule: "suff_v2", reason: "no specific event" } },
+])("reopens the old incorrect rule without deleting audit events: $event_type", async (hold) => {
+  const db = database({ watch_signals: [lead("recover")], editorial_events: [{ ...hold, signal_id: "recover" }] });
+  await autoDraftOnce(db as never);
+  expect(retrieveEvidence).toHaveBeenCalledExactlyOnceWith(db, "recover", { related: false });
+});
+it.each([
+  { event_type: "AUTO_LEAD_DUPLICATE", details: { rule: "event_identity_v2", reason: "same company, event type and specific subject already covered" } },
+  { event_type: "AUTO_LEAD_DUPLICATE", details: { reason: "source URL already used" } },
+  { event_type: "AUTO_BRIEF_INSUFFICIENT", details: { rule: "suff_v3", reason: "no specific event" } },
+  { event_type: "AUTO_BRIEF_INSUFFICIENT", details: { rule: "suff_v2", reason: "fewer than 2 verifiable details" } },
+])("preserves corrected duplicates and evidence holds: $event_type", async (hold) => {
+  const db = database({ watch_signals: [lead("held")], editorial_events: [{ ...hold, signal_id: "held" }] });
+  await autoDraftOnce(db as never);
   expect(retrieveEvidence).not.toHaveBeenCalled();
 });

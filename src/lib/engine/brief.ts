@@ -80,18 +80,19 @@ export type EventType = "results_date" | "results" | "guidance" | "legal" | "ran
 export function eventType(h: string): EventType {
   const t = h.toLowerCase();
   if (/\b(lawsuit|litigation|court|ftc|sec charges|attorney general|investigation|probe|settle\w*|complaint|fine[ds]?|penalt\w*|regulator\w*|ban(s|ned)?|cease)\b/.test(t)) return "legal";
-  if (/\b(bankrupt\w*|insolven\w*|clos(e|es|ing|ure)|shut\w*|wind(s|ing)? down|layoffs?)\b/.test(t)) return "closure";
+  if (/\b(bankrupt\w*|insolven\w*|clos(e|es|ing|ure)|shut\w*|wind(s|ing)? down|layoffs?)\b|\bexit\w* (?:the )?(?:network marketing|direct selling)(?: model)?\b/.test(t)) return "closure";
   if (/\branking|ranked|top \d+|global 100\b/.test(t)) return "ranking";
   if (/\b(compensation plan|commission|payout|earnings? disclosure|income disclosure)\b/.test(t)) return "compensation";
   if (/\bto (announce|report|release|host)\b.*\b(results|earnings|call)\b|\b(conference call|webcast) (date|schedule)/.test(t)) return "results_date";
   if (/\b(guidance|outlook)\b/.test(t)) return "guidance";
-  if (/\b(results|revenue|sales|earnings|quarter|fiscal|net income|profit)\b/.test(t)) return "results";
+  if (/\b(results|revenue|sales|earnings|quarter|fiscal|net income|profit)\b/.test(t.replace(/\b(?:election|survey|poll) results\b/g, ""))) return "results";
+  if (/\b(?:named|recognized|honou?red)\b.*\b(?:workplaces?|award|winner|best|top)\b/.test(t)) return "event";
   if (/\b(appoint\w*|names?|named|promot\w*|hires?|ceo|chief|president|steps? down|retir\w*|resign\w*|successor)\b/.test(t)) return "leadership";
-  if (/\b(acquir\w*|acquisition|merger|merges?)\b/.test(t)) return "acquisition";
+  if (/\b(acquir\w*|acquisition|merger|merges?|buys?|purchases?|sells?|sold)\b/.test(t)) return "acquisition";
   if (/\b(partner\w*|alliance|agreement|collaborat\w*)\b/.test(t)) return "partnership";
   if (/\blaunch\w*|introduc\w*|unveil\w*|debut\w*/.test(t)) return "launch";
   if (/\b(expan\w*|enters?|entry|opens?|opening)\b/.test(t)) return "expansion";
-  if (/\b(convention|summit|conference|event|award\w*|recogni\w*|honou?r\w*)\b/.test(t)) return "event";
+  if (/\b(convention|summit|conference|event|award\w*|recogni\w*|honou?r\w*|celebrat\w*|donat\w*|joins?)\b/.test(t)) return "event";
   return "other";
 }
 /** Freshness window: periodic financial information 30 days, everything else 7 days. */
@@ -122,6 +123,23 @@ export function eventPeriod(h: string) {
 }
 /** Structured event key: company + event type + period/year. Different URLs/sources for the same event share it. */
 export const eventKey = (companyId: string, headline: string) => `${companyId}|${eventType(headline)}|${eventPeriod(headline)}`;
+
+/** Company/category alone does not identify a story. Compare the specific event subject too. */
+export function sameStoryEvent(a: string, b: string, companyNames: string[] = []) {
+  const type = eventType(a);
+  if (type !== eventType(b)) return false;
+  const periodA = eventPeriod(a), periodB = eventPeriod(b);
+  if (periodA !== periodB) return false;
+  if (["results", "results_date", "guidance"].includes(type))
+    return /^(Q[1-4]|FY) 20\d{2}$/.test(periodA);
+  const ignore = new Set("a an the of for in on to and with as its from by at is was has been company announces announced named names appoints opens launches expands recognized recognition honoured honored celebrates joins reports new top".split(" "));
+  const company = new Set(companyNames.flatMap((name) => norm(name).split(" ")));
+  const tokens = (headline: string) => new Set(norm(headline.split(/[,—–]/)[0] ?? headline).split(" ")
+    .filter((token) => token.length > 1 && !ignore.has(token) && !company.has(token)));
+  const left = tokens(a), right = tokens(b);
+  const shared = [...left].filter((token) => right.has(token)).length;
+  return shared >= 2 && shared / Math.min(left.size, right.size) >= 0.8 && shared / Math.max(left.size, right.size) >= 0.5;
+}
 
 /** Generic titles are never published automatically. */
 export function isGenericTitle(t: string) {
@@ -171,8 +189,10 @@ export function sufficiency(text: string, headline: string, companyNames: string
   const protagonist = companyNames.some((n) => n.length > 2 && all.toLowerCase().includes(n.toLowerCase()))
     || /\b[A-Z][\w&.-]+(?: [A-Z][\w&.-]+)* (Inc|Corp|Corporation|LLC|Ltd|Limited|plc|AG|SA|AB|ASA|Group|Company)\b\.?/.test(all)
     || /\b[A-Z][a-z]+ [A-Z][a-z]+, (?:the company's |its )?(?:[A-Z][a-z]+ )*(CEO|Chief|President|Officer|Director|Founder|Chair)/.test(t);
-  const financial = /\b(results?|sales|revenue|earnings|profit|quarter|Q[1-4]|H[12]|half[- ]year|fiscal)\b/i.test(headline);
-  const event = /ConsumerLab Seal of Approval/i.test(headline) || financial || /\b(launch|launches|launched|debut|debuts|unveil|introduc|appoint|names|named|hire|promot|partner|alliance|collaborat|agreement|expan|enter|opens?|opening|event|convention|summit|tour|host|award|acquir|merger|announc|reports?|restructur|relocat|rebrand)/i.test(headline);
+  const type = eventType(headline);
+  const financial = ["results", "results_date", "guidance"].includes(type);
+  const event = type !== "other" || /ConsumerLab Seal of Approval/i.test(headline)
+    || /\b(launch|launches|launched|debut|debuts|unveil|introduc|appoint|names|named|hire|promot|partner|alliance|collaborat|agreement|expan|enter|opens?|opening|event|convention|summit|tour|host|award|acquir|merger|announc|reports?|restructur|relocat|rebrand)/i.test(headline);
   const kinds = new Set<string>();
   if (/\b(19|20)\d{2}\b|\b(January|February|March|April|May|June|July|August|September|October|November|December)\b|\b(Q[1-4]|H[12]|first|second|third|fourth) (quarter|half)\b/i.test(t)) kinds.add("date_or_period");
   if (has(/(\$|€|£)\s?\d|\d+(\.\d+)?\s?%|\b\d[\d,.]*\s?(million|billion|thousand|units|countries|markets|members|distributors|consultants|employees|stores|products)\b/i)) kinds.add("figure");

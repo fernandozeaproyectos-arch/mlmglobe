@@ -18,12 +18,16 @@ const EVENTS: Record<string, string> = {
   receives: "recognition",
   wins: "award",
   earns: "recognition",
+  named: "recognition",
+  honored: "recognition",
+  honoured: "recognition",
+  joins: "participation",
 };
 export function sourceBrief(input: NewsInput): Draft | null {
   if (!isLowRiskSecondary(eventType(input.headline), `${input.headline} ${input.text}`))
     return null;
   const m =
-    /^(.+?) (launches|introduces|unveils|opens|expands|partners|appoints|names|hosts|celebrates|receives|wins|earns) (.+)$/i.exec(
+    /^(.+?) (launches|introduces|unveils|opens|expands|partners|appoints|names|hosts|celebrates|receives|wins|earns|named|honored|honoured|joins) (.+)$/i.exec(
       input.headline,
     );
   if (!m || !(input.subjects ?? []).some((name) => name.toLowerCase() === m[1]!.toLowerCase()))

@@ -7,7 +7,7 @@ import { verifiedWireRelease, wirePlatform } from "./wire";
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
-import { isLowRiskSecondary, sufficiency, eventKey, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, coverFor } from "./brief";
+import { isLowRiskSecondary, sufficiency, eventKey, sameStoryEvent, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, coverFor } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
@@ -68,7 +68,9 @@ export async function autoDraftOnce(db: Db, options: { deadline?: number } = {})
   const currentHistory = (tried ?? []).filter((event) => {
     const details = event.details as { writer?: string; rule?: string; reason?: string } | null;
     if (["RSS_RULES_HOLD", "AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(event.event_type) && details?.writer && details.writer !== WRITER_MODEL) return false;
-    if (event.event_type === "AUTO_BRIEF_INSUFFICIENT" && details?.rule === "suff_v2" && details.reason === "no specific event" && (cands ?? []).some((s) => s.id === event.signal_id && /ConsumerLab Seal of Approval/i.test(s.headline))) return false;
+    // Only reopen holds caused by the corrected rules; every other gate runs again.
+    if (event.event_type === "AUTO_LEAD_DUPLICATE" && details?.rule !== "event_identity_v2" && details?.reason === "same company, event type and period already covered") return false;
+    if (event.event_type === "AUTO_BRIEF_INSUFFICIENT" && details?.rule === "suff_v2" && details.reason === "no specific event") return false;
     return true;
   });
   const triedIds = new Set(currentHistory.filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED", "AUTO_SOURCE_ATTEMPT", "AUTO_SOURCE_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
@@ -100,12 +102,12 @@ export async function autoDraftOnce(db: Db, options: { deadline?: number } = {})
       const { count: dupUrl } = await db.from("watch_signals").select("id", { count: "exact", head: true }).eq("url", s.url).not("article_id", "is", null);
       if (dupUrl) { await log("AUTO_LEAD_DUPLICATE", s.id, { reason: "source URL already used" }); continue; }
     }
-    // Duplicate B/C: same company + same event type + same period/year (any URL/source) in the last 30 days.
+    // Duplicate B/C: same company and specific event subject; complete financial period when applicable.
     if (s.company_id) {
       const { data: prior } = await db.from("watch_signals").select("headline").eq("company_id", s.company_id).not("article_id", "is", null).gte("observed_at", since(30 * 86400_000)).limit(100);
       const key = eventKey(s.company_id, s.headline);
-      if (eventType(s.headline) !== "other" && ((prior ?? []) as { headline: string }[]).some((p) => eventKey(s.company_id!, p.headline) === key)) {
-        await log("AUTO_LEAD_DUPLICATE", s.id, { reason: "same company, event type and period already covered", key }); continue;
+      if (eventType(s.headline) !== "other" && ((prior ?? []) as { headline: string }[]).some((p) => sameStoryEvent(s.headline, p.headline, coNames))) {
+        await log("AUTO_LEAD_DUPLICATE", s.id, { reason: "same company, event type and specific subject already covered", key, rule: "event_identity_v2" }); continue;
       }
     }
     if (inspected++ >= 5) break; // bound external retrievals per pass; next half-hour continues the queue
@@ -149,7 +151,7 @@ export async function autoDraftOnce(db: Db, options: { deadline?: number } = {})
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.
     const wire = verifiedWireRelease(s.url, text, coNames, pub);
     const suff = sufficiency(text, s.headline, coNames);
-    if (!suff.ok) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "suff_v2", reason: suff.reasons.join("; "), details: suff.details, needs: "editor review", ai_calls: 0 }); continue; }
+    if (!suff.ok) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "suff_v3", reason: suff.reasons.join("; "), details: suff.details, needs: "editor review", ai_calls: 0 }); continue; }
     const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
     if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 
