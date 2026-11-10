@@ -42,6 +42,17 @@ export function sourceCoverCandidates(html: string, page: string, publication: s
     const attributes = Object.fromEntries([...tag[0].matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g)].map((m) => [m[1]!.toLowerCase(), m[3]!]));
     if (/^(og:image(?::secure_url)?|twitter:image(?::src)?)$/i.test(attributes['property'] ?? attributes['name'] ?? "")) add(attributes['content']);
   }
+  // Some publishers expose the real lead photograph only in article markup.
+  const articleHtml = /<article\b[^>]*>([\s\S]*?)<\/article>/i.exec(html)?.[1];
+  if (articleHtml) {
+    const figure = /<figure\b[^>]*>([\s\S]*?)<\/figure>/i.exec(articleHtml)?.[1];
+    const image = /<img\b[^>]*class=["'][^"']*(?:wp-post-image|featured|hero)[^"']*["'][^>]*>/i.exec(articleHtml)?.[0]
+      ?? (figure ? /<img\b[^>]*>/i.exec(figure)?.[0] : undefined);
+    if (image) {
+      const attributes = Object.fromEntries([...image.matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g)].map((m)=>[m[1]!.toLowerCase(),m[3]!]));
+      add(attributes['data-src'] ?? attributes['src']);
+    }
+  }
   return urls.slice(0, 4).map((url) => ({ url, page, credit: publication }));
 }
 

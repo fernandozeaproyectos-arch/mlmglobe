@@ -9,7 +9,7 @@ export async function runMediaCycle(db: SupabaseClient) {
   const result: Record<string, unknown> = {};
   try {
     try {
-      result["photos"] = await (await import("./source-photo.server")).sourcePhotoBackfill(db, 2);
+      result["photos"] = await (await import("./source-photo.server")).sourcePhotoBackfill(db, 20);
     } catch (error) { result["photo_error"] = (error as Error).message.slice(0, 300); }
     try {
       result["instagram"] = await (await import("../social/instagram.server")).autoPrepare(db);

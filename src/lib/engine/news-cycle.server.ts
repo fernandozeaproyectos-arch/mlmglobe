@@ -36,7 +36,7 @@ export async function runNewsCycle(db: SupabaseClient) {
     stages["drafting"] = drafts;
     // Repair existing covers even when the optional dedicated media cron has not been activated yet.
     if (Date.now() + 55_000 < deadline) await stage("source_photos", async () =>
-      (await import("./source-photo.server")).sourcePhotoBackfill(db, 2));
+      (await import("./source-photo.server")).sourcePhotoBackfill(db, 2, Date.now()+50_000));
     // Independent, bounded recovery stages. Media and Instagram use their own scheduled worker.
     if (Date.now() < deadline) await stage("recovery", async () => {
       const { reevaluateSecondaryDrafts, recentHeldSignals } = await import("./reeval.server");

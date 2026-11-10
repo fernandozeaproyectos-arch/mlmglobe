@@ -11,7 +11,7 @@ export const Route = createFileRoute("/api/public/news-media/tick")({
       if (!valid) { const denied = await authenticateCronRequest(request); if (denied) return denied; }
       try {
         const result = await (await import("@/lib/engine/media-cycle.server")).runMediaCycle(supabaseAdmin as never);
-        return Response.json(result);
+        return Response.json({ media_version: "archive-repair-v2", ...result });
       } catch {
         return Response.json({ error: "News media cycle failed" }, { status: 500 });
       }

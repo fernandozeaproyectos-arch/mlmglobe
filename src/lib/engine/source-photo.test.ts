@@ -6,7 +6,8 @@ import { sourceArticlePhoto, fetchSourceAsset, sourcePhotoBackfill } from "./sou
 const page = "https://directsellingnews.com/2026/11/06/plexus-celebrates-50-million-meals-donated/";
 const headline = "Plexus Celebrates 50 Million Meals Donated";
 const imageUrl = "https://directsellingnews.com/wp-content/uploads/plexus-meals.jpg";
-const photo = png({ width: 600, height: 400, channels: 3, data: new Uint8Array(600 * 400 * 3).fill(120) });
+const photo = png({ width: 600, height: 400, channels: 3, data: Uint8Array.from({length:600*400*3},(_,i)=>(i*71+Math.floor(i/13)*97)%256) });
+const legacyPhoto = png({width:600,height:400,channels:3,data:Uint8Array.from({length:600*400*3},(_,i)=>(i*71+Math.floor(i/13)*97)%256)});
 const html = `<html><head><title>${headline}</title><meta property="og:image" content="${imageUrl}"></head><body><article><h1>${headline}</h1><p>Plexus celebrates 50 million meals donated. ${"The company describes its meal donation program and its participating employees. ".repeat(5)}</p></article></body></html>`;
 afterEach(() => vi.unstubAllGlobals());
 it("extracts the actual article image, rejects logos and resolves relative URLs", () => {
@@ -28,21 +29,28 @@ it("blocks a source-image redirect to private hosts before making the second req
   await expect(fetchSourceAsset(imageUrl,'image/jpeg')).rejects.toThrow('host not authorized');
   expect(fetch).toHaveBeenCalledTimes(1);
 });
-function database(options: { insertError?: boolean; generic?: boolean } = {}) {
+function database(options: { insertError?: boolean; generic?: boolean; articles?: any[]; history?: any[]; noSignal?: boolean } = {}) {
   const queries: any[] = []; const uploads: any[] = []; const removes = vi.fn(async()=>({error:null}));
   const db = {
     queries,uploads,removes,
-    storage:{from:()=>({upload:async (...args:any[])=>{uploads.push(args);return {error:null};},remove:removes})},
+    storage:{from:()=>({upload:async (...args:any[])=>{uploads.push(args);return {error:null};},download:async()=>({data:new Blob([new Uint8Array(legacyPhoto).buffer]),error:null}),remove:removes})},
     from(table:string) {
       let action='select'; const calls:any[]=[]; queries.push({table,calls});
       const chain:any = new Proxy({}, {get(_,key){
         if(key==='then') return (resolve:any)=>{
           if(action==='insert') return resolve({error:options.insertError?{message:'write failed'}:null});
           if(action==='update') return resolve({error:null});
-          if(table==='watch_signals') return resolve({data:{id:'signal',url:page,headline,watchlist_items:{label:'Direct Selling News',status:'active',verification_status:'verified'}},error:null});
+          if(table==='watch_signals') return resolve({data:options.noSignal?null:{id:'signal',url:page,headline,watchlist_items:{label:'Direct Selling News',status:'active',verification_status:'verified'}},error:null});
+          if(table==='sources') return resolve({data:{url:page,source_title:headline,publication_name:'Direct Selling News',verification_status:'verified'},error:null});
+          if(table==='editorial_events') return resolve({data:options.history??[],error:null});
           if(table==='media_assets') return resolve({data:[],error:null});
-          if(table==='articles') return resolve({data:[{id:'article',title:headline,featured_image_id: options.generic===false?'real-photo':'a1b2c3d4-0000-4000-8000-000000000208'}],error:null});
-          if(table==='translations') return resolve({data:[{target_article_id:'es'},{target_article_id:'pt'}],error:null});
+          if(table==='articles') {
+            if(calls.some((c:any)=>c[0]==='select'&&c[1]==='primary_source_id'))return resolve({data:{primary_source_id:'source'},error:null});
+            const range=calls.find((c:any)=>c[0]==='range');
+            const rows=options.articles??['article','es','pt'].map((id)=>({id,title:headline,article_language:id==='article'?'en':id,featured_image_id:options.generic===false?'real-photo':'a1b2c3d4-0000-4000-8000-000000000208',media_assets:options.generic===false?{storage_path:'legacy.png',mime_type:'image/png',rights_status:'owned',processing_status:'ready'}:undefined}));
+            return resolve({data:range?rows.slice(range[1],range[2]+1):rows,error:null});
+          }
+          if(table==='translations') return resolve({data:[{source_article_id:'article',target_article_id:'es'},{source_article_id:'article',target_article_id:'pt'}],error:null});
           return resolve({data:null,error:null});
         };
         return (...args:any[])=>{calls.push([key,...args]);if(key==='insert'||key==='update')action=key;return chain;};
@@ -75,7 +83,7 @@ it("repairs the published story and all translations using that story's originat
   expect(update.calls).toContainEqual(['in','id',['article','es','pt']]);
 });
 it("leaves existing real uploaded photographs untouched", async () => {
-  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);expect(await sourcePhotoBackfill(database({generic:false}))).toEqual({source_photos:[]});expect(fetch).not.toHaveBeenCalled();
+  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);expect(await sourcePhotoBackfill(database({generic:false}))).toMatchObject({source_photos:[],complete:true,remaining:0});expect(fetch).not.toHaveBeenCalled();
 });
 
 it("rejects a homepage or unrelated source page instead of using its sharing graphic", async () => {
@@ -87,4 +95,32 @@ it("rejects an unsafe image host found in otherwise valid source metadata", asyn
   const fetch=vi.fn(async()=>new Response(html.replace(imageUrl,'https://127.0.0.1/private.jpg')));vi.stubGlobal('fetch',fetch);
   const db=database();await expect(sourceArticlePhoto(db,'signal')).rejects.toThrow('host not authorized');
   expect(fetch).toHaveBeenCalledTimes(1);expect(db.uploads).toHaveLength(0);
+});
+
+it("repairs a standalone Spanish article beyond the first hundred rows from its verified primary source", async () => {
+  mockSource();const articles:any[]=Array.from({length:100},(_,i)=>({id:`real-${i}`,featured_image_id:`photo-${i}`,media_assets:{rights_internal_notes:'{"provider":"article_source"}'}}));
+  articles.push({id:'older-es',featured_image_id:'a1b2c3d4-0000-4000-8000-000000000208'});
+  const db=database({articles,noSignal:true});const result=await sourcePhotoBackfill(db);
+  expect(result).toMatchObject({scanned:101,remaining:0,complete:true,source_photos:[{article:'older-es',repaired:true}]});
+  const row=db.queries.find(q=>q.table==='media_assets'&&q.calls.some((c:any)=>c[0]==='insert')).calls.find((c:any)=>c[0]==='insert')[1];
+  expect(JSON.parse(row.rights_internal_notes)).toMatchObject({article_id:'older-es',signal_id:null});
+  expect(db.queries.filter(q=>q.table==='articles').some(q=>q.calls.some((c:any)=>c[0]==='range'&&c[1]===100))).toBe(true);
+});
+it("processes untouched older covers before retrying failing recent stories", async () => {
+  mockSource();const articles=['failed-a','failed-b','untouched'].map(id=>({id,featured_image_id:'a1b2c3d4-0000-4000-8000-000000000208'}));
+  const history=['failed-a','failed-b'].map(article_id=>({article_id,occurred_at:new Date(Date.now()-2*3600_000).toISOString()}));
+  const result=await sourcePhotoBackfill(database({articles,history}),1);
+  expect(result.source_photos[0]).toMatchObject({article:'untouched',repaired:true});expect(result.remaining).toBe(2);
+});
+it("does not overwrite a real photograph already assigned to a translation", async () => {
+  mockSource();const articles=['article','es','pt'].map(id=>({id,featured_image_id:id==='es'?'real-photo':'a1b2c3d4-0000-4000-8000-000000000208',media_assets:id==='es'?{rights_internal_notes:'{"provider":"article_source"}'}:undefined}));
+  const db=database({articles});expect(await sourcePhotoBackfill(db)).toMatchObject({remaining:0,complete:true});
+  const update=db.queries.find(q=>q.table==='articles'&&q.calls.some((c:any)=>c[0]==='update'));
+  expect(update.calls).toContainEqual(['in','id',['article','pt']]);
+});
+
+it("rejects a flat source sharing image instead of replacing one generic cover with another", async () => {
+  const flat=png({width:600,height:400,channels:3,data:new Uint8Array(600*400*3).fill(90)});
+  vi.stubGlobal('fetch',vi.fn(async(url:any)=>new Response(String(url)===page?html:new Uint8Array(flat).buffer)));
+  const db=database();await expect(sourceArticlePhoto(db,'signal')).rejects.toThrow('simple background');expect(db.uploads).toHaveLength(0);
 });

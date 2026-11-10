@@ -125,7 +125,7 @@ it("includes bounded failed retries and excludes already posted/claimed feed IDs
   await socialTick(db);
   const calls = db.queries.find((q) => q.table === "social_packages")!.calls;
   expect(calls).toContainEqual(["in", "status", ["approved", "failed"]]);
-  expect(calls).toContainEqual(["lt", "attempts", 3]);
+  expect(calls.find((c:any)=>c[0]==="or")?.[1]).toContain("next_attempt_at");
   expect(calls).toContainEqual(["is", "ig_feed_id", null]);
 });
 it("publishes feed and Story only after the containers are ready, then records both IDs", async () => {
@@ -193,4 +193,28 @@ it.each([null, { ...article.media_assets, id: "a1b2c3d4-0000-4000-8000-000000000
   expect(await autoPrepare(db)).toMatchObject({ prepared: 0, failures: [expect.any(String)] });
   expect(composeSocialImages).not.toHaveBeenCalled();
   expect(db.queries.some((q) => q.calls.some((c: any) => c[0] === "update" && c[1]?.status === "approved"))).toBe(false);
+});
+
+it("includes five-day-old published news in the recovery window", async () => {
+  const db=database({articles:[{data:[article]}],profiles:[{data:{id:'admin'}}],social_packages:[{data:[pkg]}]});
+  await autoPrepare(db);
+  const since=db.queries.find(q=>q.table==='articles')!.calls.find((c:any)=>c[0]==='gte'&&c[1]==='published_at')[2];
+  expect(Date.parse(since)).toBeLessThan(Date.now()-5*86400_000);
+});
+it("reconciles a published feed after an interrupted attempt instead of publishing it twice", async () => {
+  vi.stubEnv('INSTAGRAM_ACCESS_TOKEN','test-token');vi.stubEnv('INSTAGRAM_ACCOUNT_ID','account');
+  const fetch=vi.fn(async()=>new Response(JSON.stringify({data:[{id:'existing-feed',caption:'News https://example.com/news',timestamp:new Date().toISOString(),permalink:'https://instagram.com/p/existing'}]})));vi.stubGlobal('fetch',fetch);
+  const db=database({social_settings:[{data:{paused:false}}],social_packages:[{data:{...pkg,status:'failed',approved_by:'admin',attempts:1,feed_path:'feed.jpg',story_path:'story.jpg',public_url:'https://example.com/news',articles:{state:'published'}}}]});
+  expect(await postPackage(db,'p')).toEqual({feedId:'existing-feed',storyId:null});
+  expect(fetch).toHaveBeenCalledOnce();expect(composeSocialImages).not.toHaveBeenCalled();
+  expect(db.queries.some(q=>q.calls.some((c:any)=>c[0]==='update'&&c[1]?.ig_feed_id==='existing-feed'))).toBe(true);
+});
+it("does not turn a transient storage error into an indefinite global pause", async () => {
+  vi.stubEnv('INSTAGRAM_ACCESS_TOKEN','test-token');vi.stubEnv('INSTAGRAM_ACCOUNT_ID','account');
+  vi.stubGlobal('fetch',vi.fn(async()=>new Response('{}')));
+  vi.mocked(composeSocialImages).mockRejectedValueOnce(new Error('storage temporarily unavailable'));
+  const db=database({social_settings:[{data:{paused:false,consecutive_failures:2}}],social_packages:[{data:{...pkg,status:'approved',approved_by:'admin',attempts:0,feed_path:'feed.jpg',story_path:'story.jpg',public_url:'https://example.com/news',articles:{state:'published',title:article.title,media_assets:article.media_assets}}},{data:[{id:'p'}]},{data:{ig_feed_id:null}}]});
+  await expect(postPackage(db,'p')).rejects.toThrow('storage temporarily unavailable');
+  expect(db.queries.some(q=>q.table==='social_settings'&&q.calls.some((c:any)=>c[0]==='update'&&c[1]?.consecutive_failures===3&&!('paused' in c[1])))).toBe(true);
+  expect(db.queries.some(q=>q.table==='social_packages'&&q.calls.some((c:any)=>c[0]==='update'&&c[1]?.next_attempt_at))).toBe(true);
 });

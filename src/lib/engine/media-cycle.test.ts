@@ -14,12 +14,12 @@ it("isolates photo failures while preparing existing photos for Instagram and ne
   vi.mocked(autoPrepare).mockResolvedValue({ prepared: 1, failures: [] });
   const db = database();
   expect(await runMediaCycle(db as never)).toMatchObject({ photo_error: "provider down", instagram: { prepared: 1 } });
-  expect(sourcePhotoBackfill).toHaveBeenCalledWith(db, 2);
+  expect(sourcePhotoBackfill).toHaveBeenCalledWith(db, 20);
   expect(autoPrepare).toHaveBeenCalledWith(db);
   expect(db.rpc.mock.calls.map(([fn]) => fn)).toEqual(["engine_acquire_media_lease", "engine_release_media_lease"]);
 });
 it("releases the independent media lease even if Instagram preparation fails", async () => {
-  vi.mocked(sourcePhotoBackfill).mockResolvedValue({ source_photos: [] });
+  vi.mocked(sourcePhotoBackfill).mockResolvedValue({ source_photos: [],scanned:0,remaining:0,audit_pending:0,audited:0,complete:true });
   vi.mocked(autoPrepare).mockRejectedValue(new Error("image storage unavailable"));
   const db = database();
   expect(await runMediaCycle(db as never)).toMatchObject({ instagram_error: "image storage unavailable" });

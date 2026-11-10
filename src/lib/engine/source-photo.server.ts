@@ -1,3 +1,6 @@
+import jpeg from "jpeg-js";
+import { decode as decodePng } from "fast-png";
+import { simpleBackground } from "./cover-audit";
 import { sourceCoverCandidates, sourceImageDimensions } from "./source-photo";
 import { checkUrl, sha256 } from "../imports/editorial-images.server";
 import { titleMatches, lostArticlePath } from "./evidence";
@@ -40,17 +43,37 @@ export async function fetchSourceAsset(url: string, accept: string, max = MAX_BY
 }
 
 /** Explicit editorial source use, with provenance; never labelled owned, CC-licensed or a confirmed press license. */
-export async function sourceArticlePhoto(db: any, signalId: string): Promise<string> {
-  const { data: signal, error } = await db.from("watch_signals").select("id,url,headline,watchlist_items(label,status,verification_status)").eq("id", signalId).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!signal?.url || signal.watchlist_items?.verification_status !== "verified" || signal.watchlist_items?.status !== "active")
-    throw new Error("No active verified source for this article photograph");
+export async function sourceArticlePhoto(db: any, signalId: string | null, articleId?: string): Promise<string> {
+  let signal: any = null;
+  if (signalId) {
+    const result = await db.from("watch_signals").select("id,url,headline,watchlist_items(label,status,verification_status)").eq("id", signalId).maybeSingle();
+    if (result.error) throw new Error(result.error.message);
+    signal = result.data;
+  }
+  if (articleId) {
+    const article = await db.from("articles").select("primary_source_id").eq("id", articleId).maybeSingle();
+    if (article.error) throw new Error(article.error.message);
+    let primarySourceId=article.data?.primary_source_id;
+    if(!primarySourceId) {
+      const attached=await db.from("article_sources").select("source_id").eq("article_id",articleId).eq("role","primary").maybeSingle();
+      if(attached.error)throw new Error(attached.error.message);
+      primarySourceId=attached.data?.source_id;
+    }
+    const source = primarySourceId ? await db.from("sources").select("url,source_title,publication_name,verification_status").eq("id", primarySourceId).maybeSingle() : { data: null };
+    if (source.error) throw new Error(source.error.message);
+    if (source.data?.verification_status === "verified") signal = {
+      url: source.data.url, headline: source.data.source_title,
+      watchlist_items: { label: source.data.publication_name, status: "active", verification_status: "verified" },
+    };
+  }
+  if (!signal?.url || !signal.headline || signal.watchlist_items?.verification_status !== "verified" || (!articleId && signal.watchlist_items?.status !== "active"))
+    throw new Error("No verified originating source for this article photograph");
   const { data: existing, error: lookupError } = await db.from("media_assets").select("id,rights_internal_notes,processing_status,rights_status").eq("image_source", signal.url);
   if (lookupError) throw new Error(lookupError.message);
   for (const media of existing ?? []) {
     try {
       const notes = JSON.parse(media.rights_internal_notes ?? "{}");
-      if (notes.provider === "article_source" && notes.signal_id === signalId && media.processing_status === "ready" && media.rights_status === "editorial_source") return media.id;
+      if (notes.provider === "article_source" && (signalId ? notes.signal_id === signalId : notes.article_id === articleId) && media.processing_status === "ready" && media.rights_status === "editorial_source") return media.id;
     } catch { /* unrelated existing media is never reused */ }
   }
   const deadline = Date.now() + 25_000;
@@ -61,7 +84,7 @@ export async function sourceArticlePhoto(db: any, signalId: string): Promise<str
     throw new Error("Source cover page does not match this news article");
   const candidates = sourceCoverCandidates(html, page.url, signal.watchlist_items.label, signal.headline);
   let lastError = "The source article has no usable cover photograph";
-  for (const candidate of candidates.slice(0, 2)) {
+  for (const candidate of candidates.slice(0, 4)) {
     if (Date.now() >= deadline) break;
     const uploaded: string[] = [];
     try {
@@ -69,6 +92,13 @@ export async function sourceArticlePhoto(db: any, signalId: string): Promise<str
       const dimensions = sourceImageDimensions(image.bytes);
       if (dimensions.width < 400 || dimensions.height < 240 || dimensions.width * dimensions.height > 4_000_000)
         throw new Error("Source cover dimensions are unsuitable");
+      if(dimensions.mime==="image/jpeg") {
+        const raster=jpeg.decode(image.bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64});
+        if(simpleBackground(raster.data,raster.width,raster.height,4)) throw new Error("Source image is a simple background, not a news photograph");
+      } else if(dimensions.mime==="image/png") {
+        const raster=decodePng(image.bytes);
+        if(!raster.palette&&raster.depth===8&&simpleBackground(raster.data,raster.width,raster.height,raster.channels)) throw new Error("Source image is a simple background, not a news photograph");
+      }
       const id = crypto.randomUUID();
       const path = `${id}/article.${dimensions.mime === "image/png" ? "png" : dimensions.mime === "image/webp" ? "webp" : "jpg"}`;
       const variant = { path, width: dimensions.width, height: dimensions.height };
@@ -81,7 +111,7 @@ export async function sourceArticlePhoto(db: any, signalId: string): Promise<str
         variants: { article: variant, card: variant, social: variant }, processing_status: "ready",
         rights_status: "editorial_source", image_source: signal.url, credit: candidate.credit,
         rights_basis: "Attributed reproduction of the cited article cover, requested by the site owner; no ownership or open license asserted.",
-        rights_internal_notes: JSON.stringify({ provider: "article_source", signal_id: signalId, source_page: candidate.page, original_url: image.url, sha256: await sha256(image.bytes), downloaded_at: new Date().toISOString() }),
+        rights_internal_notes: JSON.stringify({ provider: "article_source", signal_id: signalId, article_id: articleId ?? null, source_page: candidate.page, original_url: image.url, sha256: await sha256(image.bytes), downloaded_at: new Date().toISOString() }),
         content_sha256: await sha256(image.bytes),
         alt_en: signal.headline, alt_es: `Foto de portada de la noticia original de ${candidate.credit}`, alt_pt: `Foto de capa da notícia original de ${candidate.credit}`,
         caption_en: `Source photo: ${candidate.credit}`, caption_es: `Foto de la fuente: ${candidate.credit}`, caption_pt: `Foto da fonte: ${candidate.credit}`,
@@ -96,34 +126,89 @@ export async function sourceArticlePhoto(db: any, signalId: string): Promise<str
   throw new Error(lastError);
 }
 
-/** Repair already published generic/illustrative covers from their exact originating articles. */
-export async function sourcePhotoBackfill(db: any, limit = 2) {
-  const { data: articles, error } = await db.from("articles").select("id,title,featured_image_id,media_assets!articles_featured_image_id_fkey(rights_internal_notes)")
-    .eq("state", "published").eq("article_language", "en").eq("nature", "editorial").eq("format", "news")
-    .order("published_at", { ascending: false }).limit(100);
-  if (error) throw new Error(error.message);
-  const results: Record<string, unknown>[] = [];
-  for (const article of articles ?? []) {
-    if (results.length >= Math.max(1, Math.min(limit, 4))) break;
-    const generic = !article.featured_image_id || /^a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)$/.test(article.featured_image_id)
-      || /"provider"\s*:\s*"(?:wikimedia_commons|openverse)"/.test(article.media_assets?.rights_internal_notes ?? "");
-    if (!generic) continue;
-    const { data: previous, error: historyError } = await db.from("editorial_events").select("occurred_at").eq("event_type", "SOURCE_PHOTO_FAILED").eq("article_id", article.id).order("occurred_at", { ascending: false }).limit(1).maybeSingle();
-    if (historyError) throw new Error(historyError.message);
-    if (previous && Date.now() - Date.parse(previous.occurred_at) < 3600_000) continue;
+/** Full archive scan, every published language, with untouched stories before retrying failures. */
+export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.now()+120_000) {
+  const articles: any[] = [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await db.from("articles").select("id,title,published_at,article_language,primary_source_id,featured_image_id,media_assets!articles_featured_image_id_fkey(storage_path,mime_type,processing_status,rights_status,updated_at,rights_internal_notes)")
+      .in("state", ["published", "corrected"]).eq("nature", "editorial").eq("format", "news")
+      .order("id").range(offset, offset + 99);
+    if (page.error) throw new Error(page.error.message);
+    articles.push(...(page.data ?? []));
+    if ((page.data ?? []).length < 100) break;
+  }
+  const needsPhoto = (article: any) => !article.featured_image_id
+    || /^a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)$/.test(article.featured_image_id)
+    || /"provider"\s*:\s*"(?:wikimedia_commons|openverse|generated|category_cover|ai_generated|openai|dall-e|brand_cover)"/.test(article.media_assets?.rights_internal_notes ?? "")
+    || (article.media_assets?.storage_path && /(?:^|\/)(?:placeholders?|category-covers?|generated-covers?)\/|(?:neutral|gradient|placeholder)\.(?:svg|png|webp|jpg)$/i.test(article.media_assets.storage_path))
+    || (article.media_assets?.mime_type && !["image/jpeg", "image/png", "image/webp"].includes(article.media_assets.mime_type))
+    || article.media_assets?.processing_status === "image_processing_pending"
+    || article.media_assets?.rights_status === "rights_not_confirmed";
+  const audits = new Map<string, boolean>();
+  const uncertain = articles.filter((article) => !needsPhoto(article) && !/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? ""));
+  const fingerprint = (article: any) => `${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
+  for (let offset=0;offset<uncertain.length;offset+=100) {
+    const history=await db.from("editorial_events").select("article_id,details").eq("event_type","SOURCE_PHOTO_AUDIT")
+      .in("article_id",uncertain.slice(offset,offset+100).map((article)=>article.id)).order("occurred_at",{ascending:false}).limit(1000);
+    if(history.error)throw new Error(history.error.message);
+    const page=new Map(uncertain.slice(offset,offset+100).map((article)=>[article.id,article]));
+    for(const event of history.data??[]) if(!audits.has(event.article_id)&&event.details?.fingerprint===fingerprint(page.get(event.article_id))) audits.set(event.article_id,!!event.details.needs_repair);
+  }
+  let auditCount=0;
+  for(const article of uncertain) {
+    if(audits.has(article.id)||auditCount>=Math.max(1,Math.min(limit,8)) || Date.now()+15_000>=deadline)continue;
+    let simple=true;
     try {
-      const { data: signal, error: signalError } = await db.from("watch_signals").select("id").eq("article_id", article.id).maybeSingle();
-      if (signalError) throw new Error(signalError.message);
-      if (!signal) throw new Error("No originating signal for this article cover");
-      const cover = await sourceArticlePhoto(db, signal.id);
-      const { data: translations, error: translationsError } = await db.from("translations").select("target_article_id").eq("source_article_id", article.id);
-      if (translationsError) throw new Error(translationsError.message);
-      const ids = [article.id, ...(translations ?? []).map((row: any) => row.target_article_id)];
-      const updated = await db.from("articles").update({ featured_image_id: cover }).in("id", ids);
+      const downloaded=await db.storage.from("media-variants").download(article.media_assets?.storage_path);
+      if(downloaded.error||!downloaded.data)throw new Error("Legacy cover cannot be read");
+      const bytes=new Uint8Array(await downloaded.data.arrayBuffer());
+      const dimensions=sourceImageDimensions(bytes);
+      if(bytes.length>MAX_BYTES||dimensions.width*dimensions.height>4_000_000)throw new Error("Legacy cover exceeds audit limits");
+      if(dimensions.mime==="image/jpeg") {
+        const decoded=jpeg.decode(bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64});
+        simple=simpleBackground(decoded.data,decoded.width,decoded.height,4);
+      } else if(dimensions.mime==="image/png") {
+        const decoded=decodePng(bytes);
+        // Palette/unsupported sources remain due for exact-source replacement rather than being declared photographic.
+        simple=decoded.palette||decoded.depth!==8?true:simpleBackground(decoded.data,decoded.width,decoded.height,decoded.channels);
+      }
+    } catch { /* missing/invalid/unsupported legacy files need the original article photo */ }
+    const logged=await db.from("editorial_events").insert({event_type:"SOURCE_PHOTO_AUDIT",article_id:article.id,details:{fingerprint:fingerprint(article),needs_repair:simple}});
+    if(logged.error)throw new Error(logged.error.message);
+    audits.set(article.id,simple);auditCount++;
+  }
+  const candidates = articles.filter((article)=>needsPhoto(article)||audits.get(article.id)===true);
+
+  const failures = new Map<string, number>();
+  for (let offset = 0; offset < candidates.length; offset += 100) {
+    const history = await db.from("editorial_events").select("article_id,occurred_at").eq("event_type", "SOURCE_PHOTO_FAILED")
+      .in("article_id", candidates.slice(offset, offset + 100).map((article) => article.id))
+      .gte("occurred_at", new Date(Date.now() - 7 * 86400_000).toISOString()).order("occurred_at", { ascending: false }).limit(1000);
+    if (history.error) throw new Error(history.error.message);
+    for (const event of history.data ?? []) if (!failures.has(event.article_id)) failures.set(event.article_id, Date.parse(event.occurred_at));
+  }
+  candidates.sort((a,b) => (failures.get(a.id) ?? 0) - (failures.get(b.id) ?? 0) || (Date.parse(b.published_at ?? "") || 0) - (Date.parse(a.published_at ?? "") || 0));
+  const results: Record<string, unknown>[] = [];
+  const repairedIds = new Set<string>();
+  for (const article of candidates) {
+    if (results.length >= Math.max(1, Math.min(limit, 20)) || Date.now()+25_000>=deadline) break;
+    if (repairedIds.has(article.id) || Date.now() - (failures.get(article.id) ?? 0) < 3600_000) continue;
+    try {
+      const signal = await db.from("watch_signals").select("id").eq("article_id", article.id).limit(1).maybeSingle();
+      if (signal.error) throw new Error(signal.error.message);
+      const cover = await sourceArticlePhoto(db, signal.data?.id ?? null, article.id);
+      const translations = await db.from("translations").select("source_article_id,target_article_id")
+        .or(`source_article_id.eq.${article.id},target_article_id.eq.${article.id}`);
+      if (translations.error) throw new Error(translations.error.message);
+      const ids = new Set([article.id]);
+      for (const row of translations.data ?? []) { ids.add(row.source_article_id); ids.add(row.target_article_id); }
+      const updateIds = candidates.filter((candidate) => ids.has(candidate.id)).map((candidate) => candidate.id);
+      const updated = await db.from("articles").update({ featured_image_id: cover }).in("id", updateIds);
       if (updated.error) throw new Error(updated.error.message);
-      const logged = await db.from("editorial_events").insert({ event_type: "SOURCE_PHOTO_ASSIGNED", article_id: article.id, signal_id: signal.id, details: { cover, previous_cover: article.featured_image_id, versions: ids.length } });
+      for (const id of updateIds) repairedIds.add(id);
+      const logged = await db.from("editorial_events").insert({ event_type: "SOURCE_PHOTO_ASSIGNED", article_id: article.id, signal_id: signal.data?.id ?? null, details: { cover, previous_cover: article.featured_image_id, versions: updateIds.length } });
       if (logged.error) throw new Error(logged.error.message);
-      results.push({ article: article.id, cover, repaired: true });
+      results.push({ article: article.id, cover, repaired: true, versions: updateIds.length });
     } catch (error) {
       const message = (error as Error).message.slice(0, 300);
       const logged = await db.from("editorial_events").insert({ event_type: "SOURCE_PHOTO_FAILED", article_id: article.id, details: { error: message, retry_after_minutes: 60 } });
@@ -131,5 +216,5 @@ export async function sourcePhotoBackfill(db: any, limit = 2) {
       results.push({ article: article.id, error: message });
     }
   }
-  return { source_photos: results };
+  return { source_photos: results, scanned: articles.length, remaining: candidates.length - repairedIds.size + uncertain.filter((article)=>!audits.has(article.id)).length, audit_pending: uncertain.filter((article)=>!audits.has(article.id)).length, audited: auditCount, complete: candidates.length === repairedIds.size && uncertain.every((article)=>audits.has(article.id)) };
 }
