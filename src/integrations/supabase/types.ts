@@ -5970,6 +5970,7 @@ export type Database = {
         | "owned"
         | "licensed"
         | "official_press_confirmed"
+        | "editorial_source"
         | "rights_not_confirmed"
       inquiry_status: "new" | "in_progress" | "closed" | "spam"
       institutional_page_key:
@@ -6272,6 +6273,7 @@ export const Constants = {
         "owned",
         "licensed",
         "official_press_confirmed",
+        "editorial_source",
         "rights_not_confirmed",
       ],
       inquiry_status: ["new", "in_progress", "closed", "spam"],

@@ -8,6 +8,7 @@ export const MIME = ["image/jpeg", "image/png", "image/webp", "image/avif", "ima
 export const RIGHTS = [
   ["rights_not_confirmed", "Rights NOT confirmed"],
   ["owned", "Owned"],
+  ["editorial_source", "Attributed original source cover — editorial use"],
   ["licensed", "Licensed"],
   ["official_press_confirmed", "Official press/media asset — rights confirmed"],
 ] as const;

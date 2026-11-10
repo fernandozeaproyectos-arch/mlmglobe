@@ -18,7 +18,7 @@ export const generateSocialPackages = createServerFn({ method: "POST" })
     const sb = context.supabase as any;
     await requireAdmin(sb, context.userId);
     const [{ data: arts, error }, { data: existing }] = await Promise.all([
-      sb.from("articles").select("id,article_language,slug,title,dek,nature,media_assets!articles_featured_image_id_fkey(id,rights_status,processing_status),article_topics(topics(name_en,name_es))")
+      sb.from("articles").select("id,article_language,slug,title,dek,nature,media_assets!articles_featured_image_id_fkey(id,rights_status,processing_status,rights_internal_notes),article_topics(topics(name_en,name_es))")
         .eq("state", "published").in("article_language", ["en", "es", "pt"]).not("featured_image_id", "is", null),
       sb.from("social_packages").select("article_id"),
     ]);

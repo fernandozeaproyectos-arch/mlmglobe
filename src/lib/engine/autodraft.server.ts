@@ -7,7 +7,7 @@ import { verifiedWireRelease, wirePlatform } from "./wire";
 // Drafts go through autoPublish with every existing safeguard; sensitive types always stay for an editor.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { draftHtml, groundDraft, type Draft } from "./grounding";
-import { isLowRiskSecondary, sufficiency, eventKey, sameStoryEvent, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES, coverFor } from "./brief";
+import { isLowRiskSecondary, sufficiency, eventKey, sameStoryEvent, eventType, freshness, freshnessDays, isGenericTitle, REVIEW_TYPES } from "./brief";
 import { INDUSTRY_KEYWORDS, isGenericName, normTitle } from "./pipeline";
 import { SENSITIVE_KINDS, evidencePackage, evidenceReadiness, titleMatches, urlDate, type EvidenceRecord } from "./evidence";
 
@@ -162,14 +162,14 @@ export async function autoDraftOnce(db: Db, options: { deadline?: number } = {})
       const en = await writeEnglish({ publication: w.label, url: s.url ?? "", headline: s.headline, published: pub, text, subjects: coNames });
       calls.push({ lang: "en", model: WRITER_MODEL, ...en.usage, retries: en.retries });
       const g = groundDraft(en.draft, `${s.headline} ${text} ${w.label}`);
+      const { sourceArticlePhoto } = await import("./source-photo.server");
+      const cover = await sourceArticlePhoto(db, s.id);
       const { data: id, error } = await db.rpc("engine_auto_create_draft" as never, {
         p_signal: s.id, p_author: author.id, p_title: g.title.slice(0, 200), p_dek: g.dek.slice(0, 400) || null,
         p_body: draftHtml(g, "en"), p_slug: slugOf(g.title), p_seo_title: g.seo_title, p_seo_description: g.seo_description,
       } as never);
       if (error || !id) throw new Error(error?.message ?? "Could not create the draft.");
       const enId = id as unknown as string;
-      // Publish independently of photo-provider availability; the media worker enriches the same article later.
-      const cover = coverFor(type);
       await db.from("articles").update({ featured_image_id: cover } as never).eq("id", enId);
       await log("AUTO_DRAFT_CREATED", s.id, { removed_paragraphs: g.removed, to_verify: g.open_questions.length, cover }, enId);
 

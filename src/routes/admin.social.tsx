@@ -33,7 +33,7 @@ function Social({ uid }: { uid: string }) {
   const settings = useQuery({ queryKey: ["social-settings"], queryFn: () => must(supabase.from("social_settings" as never).select("*").eq("id", 1).single()) as Promise<any> });
   const pk = useQuery({
     queryKey: ["social-packages"],
-    queryFn: () => must(supabase.from("social_packages" as never).select("*, articles(title,article_language,featured_image_id,media_assets!articles_featured_image_id_fkey(id,variants,rights_status,processing_status))").order("created_at", { ascending: false }).limit(100)) as Promise<any[]>,
+    queryFn: () => must(supabase.from("social_packages" as never).select("*, articles(title,article_language,featured_image_id,media_assets!articles_featured_image_id_fkey(id,variants,rights_status,processing_status,rights_internal_notes))").order("created_at", { ascending: false }).limit(100)) as Promise<any[]>,
   });
   const logs = useQuery({ queryKey: ["social-log"], queryFn: () => must(supabase.from("social_post_log" as never).select("id,action,detail,created_at").order("created_at", { ascending: false }).limit(15)) as Promise<any[]> });
   const refresh = () => { qc.invalidateQueries({ queryKey: ["social-log"] }); qc.invalidateQueries({ queryKey: ["social-packages"] }); qc.invalidateQueries({ queryKey: ["social-settings"] }); };

@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** Only the article's own processed, rights-confirmed photo may be used for Instagram. */
 export function requireArticlePhoto(m: any) {
-  if (!m || /^a1b2c3d4-0000-4000-8000-0000000002\d\d$/.test(m.id ?? "") ||
-      !["owned", "licensed", "official_press_confirmed"].includes(m.rights_status) || m.processing_status !== "ready") {
+  if (!m || /^a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)$/.test(m.id ?? "") ||
+      /"provider"\s*:\s*"(?:wikimedia_commons|openverse)"/.test(m.rights_internal_notes ?? "") ||
+      !["owned", "licensed", "official_press_confirmed", "editorial_source"].includes(m.rights_status) || m.processing_status !== "ready") {
     throw new Error("Instagram requires this article's ready, rights-confirmed photograph; generic covers are not allowed.");
   }
   return m;
@@ -18,6 +19,6 @@ export function socialPhotoSource(media: any): string {
 }
 
 export function requirePhotoPath(path: string) {
-  if (!path || path === "@neutral" || /a1b2c3d4-0000-4000-8000-0000000002\d\d/i.test(path))
+  if (!path || path === "@neutral" || /a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)/i.test(path))
     throw new Error("Instagram requires the article photograph; empty backgrounds and generic covers are not allowed.");
 }

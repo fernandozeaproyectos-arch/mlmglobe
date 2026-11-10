@@ -7,7 +7,7 @@ import { publicDb } from "@/lib/public/db.server";
  * The storage path comes from the public article view (published articles only), never from the caller,
  * so private originals and unrelated files can never be requested through this endpoint.
  */
-const APPROVED = ["owned", "licensed", "official_press_confirmed"];
+const APPROVED = ["owned", "licensed", "official_press_confirmed", "editorial_source"];
 
 export const Route = createFileRoute("/api/public/cover/$lang/$slug")({
   server: {

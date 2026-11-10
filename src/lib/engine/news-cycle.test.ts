@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+vi.mock("./source-photo.server", () => ({ sourcePhotoBackfill: vi.fn(async () => ({ source_photos: [] })) }));
 vi.mock("./monitor.server", () => ({ scanDueSources: vi.fn() }));
 vi.mock("./autodraft.server", () => ({ autoDraftOnce: vi.fn() }));
 vi.mock("./reeval.server", () => ({

@@ -70,7 +70,7 @@ export async function postPackage(db: Admin, id: string) {
   const { token, account } = await instagramCredentials(db);
   const { data: s } = await db.from("social_settings").select("*").eq("id", 1).single();
   if (s?.paused) throw new Error("Posting is paused after repeated errors. Resume it in Social first.");
-  const { data: p, error } = await db.from("social_packages").select("*, articles(state,title,media_assets!articles_featured_image_id_fkey(id,storage_path,original_path,variants,rights_status,processing_status))").eq("id", id).single();
+  const { data: p, error } = await db.from("social_packages").select("*, articles(state,title,media_assets!articles_featured_image_id_fkey(id,storage_path,original_path,variants,rights_status,processing_status,rights_internal_notes))").eq("id", id).single();
   if (error || !p) throw new Error("Package not found.");
   if (p.ig_feed_id) throw new Error("Already posted.");
   if (p.status !== "approved" && p.status !== "failed") throw new Error(`Package is ${p.status}, not approved.`);
@@ -133,7 +133,7 @@ export function socialImagePath(m: any, _fallbackCover?: string) {
 /** Fully automatic: makes packages for EN news published in the last 3 days, sets images from the cover and approves them. */
 export async function autoPrepare(db: Admin) {
   const since = new Date(Date.now() - 3 * 86400_000).toISOString();
-  const { data: arts, error: articlesError } = await db.from("articles").select("id,slug,title,dek,nature,published_at,media_assets!articles_featured_image_id_fkey(id,storage_path,original_path,variants,width,height,rights_status,processing_status),article_topics(topics(name_en))")
+  const { data: arts, error: articlesError } = await db.from("articles").select("id,slug,title,dek,nature,published_at,media_assets!articles_featured_image_id_fkey(id,storage_path,original_path,variants,width,height,rights_status,processing_status,rights_internal_notes),article_topics(topics(name_en))")
     .eq("state", "published").eq("article_language", "en").gte("published_at", since).order("published_at", { ascending: false }).limit(30);
   if (articlesError) throw new Error(`Article selection: ${articlesError.message}`);
   if (!arts?.length) return { prepared: 0 };
