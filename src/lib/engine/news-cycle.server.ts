@@ -9,7 +9,7 @@ export async function runNewsCycle(db: SupabaseClient) {
   if (leaseError) throw new Error(leaseError.message);
   if (!acquired) return { skipped: "another run is in progress" };
   const errors: Record<string, string> = {};
-  const stages: Record<string, unknown> = {};
+  const stages: Record<string, unknown> = { source_photos: { skipped: "cycle time budget reached" } };
   const deadline = Date.now() + 180_000;
   const stage = async (name: string, run: () => Promise<unknown>) => {
     try { stages[name] = await run(); }

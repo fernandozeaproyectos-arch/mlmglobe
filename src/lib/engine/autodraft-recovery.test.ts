@@ -51,7 +51,7 @@ it.each([
 it.each([
   { event_type: "AUTO_LEAD_DUPLICATE", details: { rule: "event_identity_v2", reason: "same company, event type and specific subject already covered" } },
   { event_type: "AUTO_LEAD_DUPLICATE", details: { reason: "source URL already used" } },
-  { event_type: "AUTO_BRIEF_INSUFFICIENT", details: { rule: "suff_v3", reason: "no specific event" } },
+  { event_type: "AUTO_BRIEF_INSUFFICIENT", details: { rule: "suff_v4", reason: "no specific event" } },
   { event_type: "AUTO_BRIEF_INSUFFICIENT", details: { rule: "suff_v2", reason: "fewer than 2 verifiable details" } },
 ])("preserves corrected duplicates and evidence holds: $event_type", async (hold) => {
   const db = database({ watch_signals: [lead("held")], editorial_events: [{ ...hold, signal_id: "held" }] });

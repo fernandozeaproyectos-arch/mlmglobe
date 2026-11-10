@@ -70,7 +70,7 @@ export async function autoDraftOnce(db: Db, options: { deadline?: number } = {})
     if (["RSS_RULES_HOLD", "AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED"].includes(event.event_type) && details?.writer && details.writer !== WRITER_MODEL) return false;
     // Only reopen holds caused by the corrected rules; every other gate runs again.
     if (event.event_type === "AUTO_LEAD_DUPLICATE" && details?.rule !== "event_identity_v2" && details?.reason === "same company, event type and period already covered") return false;
-    if (event.event_type === "AUTO_BRIEF_INSUFFICIENT" && details?.rule === "suff_v2" && details.reason === "no specific event") return false;
+    if (event.event_type === "AUTO_BRIEF_INSUFFICIENT" && ["suff_v2", "suff_v3"].includes(details?.rule ?? "") && details?.reason === "no specific event") return false;
     return true;
   });
   const triedIds = new Set(currentHistory.filter((t) => !["AUTO_DRAFT_ATTEMPT", "AUTO_DRAFT_FAILED", "AUTO_SOURCE_ATTEMPT", "AUTO_SOURCE_FAILED"].includes(t.event_type) && !(t.event_type === "AUTO_LEAD_NO_DATE" && wireUrl.has(t.signal_id as string) &&
@@ -151,7 +151,7 @@ export async function autoDraftOnce(db: Db, options: { deadline?: number } = {})
     // Wire releases: identify the original issuer per release; the platform is never the author of the facts.
     const wire = verifiedWireRelease(s.url, text, coNames, pub);
     const suff = sufficiency(text, s.headline, coNames);
-    if (!suff.ok) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "suff_v3", reason: suff.reasons.join("; "), details: suff.details, needs: "editor review", ai_calls: 0 }); continue; }
+    if (!suff.ok) { await log("AUTO_BRIEF_INSUFFICIENT", s.id, { rule: "suff_v4", reason: suff.reasons.join("; "), details: suff.details, needs: "editor review", ai_calls: 0 }); continue; }
     const { MAX_INPUT_CHARS, WRITER_MODEL, writeEnglish, writeLocalized } = await import("./writer.server");
     if (text.length > MAX_INPUT_CHARS) { await log("SOURCE_INPUT_TOO_LARGE", s.id, { chars: text.length, limit_chars: MAX_INPUT_CHARS, needs: "editor review", ai_calls: 0 }); continue; }
 

@@ -209,14 +209,14 @@ export function sufficiency(text: string, headline: string, companyNames: string
   const details = [...kinds];
   const reasons: string[] = [];
   if (!protagonist) reasons.push("no identifiable company, organization or named person with role");
-  if (!event) reasons.push("no specific event");
+  if (!event && !isLowRiskSecondary(type, all)) reasons.push("no specific event");
   if (details.length < 2) reasons.push("fewer than 2 verifiable details");
   if (financial && !(kinds.has("figure") && kinds.has("date_or_period"))) reasons.push("financial result without period and figure");
   return { ok: reasons.length === 0, protagonist, event, financial, details, reasons };
 }
 
 /** Low-risk categories a secondary media source (e.g. Direct Selling News) may auto-publish after every check passes. */
-export const LOW_RISK_SECONDARY_TYPES = new Set<EventType>(["leadership", "partnership", "launch", "expansion", "event", "other"]);
+export const LOW_RISK_SECONDARY_TYPES = new Set<EventType>(["leadership", "partnership", "acquisition", "launch", "expansion", "event", "other"]);
 const SENSITIVE_TOPIC = /\b(hormon\w*|therap\w*|medic\w*|clinic\w*|cellular health|stem cells?|disease|cure\w*|treat\w*|heal(?!th\b)\w*|income|earn(ings?|ed|s)?|commission\w*|compensation|lawsuit|court|regulat\w*|investigat\w*|closure|bankrupt\w*|safety|recall\w*)\b/i;
 export function isLowRiskSecondary(type: EventType, text: string) {
   return LOW_RISK_SECONDARY_TYPES.has(type) && !SENSITIVE_TOPIC.test(text.replace(/\bearn(?:ed|s)? ConsumerLab Seal of Approval\b/gi, " ").replace(/\bearn(?:ed|s)?\s+(?:(?:a|an|the|his|her|their)\s+)?(?:\w+\s+)?(?:ph\.?\s?d\.?|doctorate|degree|diploma|mba|certification|award|recognition|silver|gold|bronze|first place|top spot)/gi, " "));
