@@ -100,7 +100,7 @@ export const listNews = createServerFn({ method: "GET" })
       const s = r.map((x) => x.article_slug);
       slugFilter = slugFilter ? slugFilter.filter((x) => s.includes(x)) : s;
     }
-    let q = db.from("public_editorial_articles").select("slug,title,dek,format,author_name,author_slug,published_at", { count: "exact" })
+    let q = db.from("public_editorial_articles").select("slug,title,dek,format,author_name,author_slug,published_at,image_alt,image_path,image_width,image_height", { count: "exact" })
       .eq("article_language", lang).order("published_at", { ascending: false }).order("slug").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
     if (format) q = q.eq("format", format);
     if (slugFilter) q = q.in("slug", slugFilter.length ? slugFilter.slice(0, 500) : ["__none__"]);
@@ -121,7 +121,7 @@ export const listEditorialSection = createServerFn({ method: "GET" })
   .handler(async ({ data: { lang, kind, page } }) => {
     const db = publicDb();
     const res = RESOURCE_SLUGS[lang];
-    let q = db.from("public_editorial_articles").select("slug,title,dek,format,author_name,author_slug,published_at", { count: "exact" })
+    let q = db.from("public_editorial_articles").select("slug,title,dek,format,author_name,author_slug,published_at,image_alt,image_path,image_width,image_height", { count: "exact" })
       .eq("article_language", lang).order("published_at", { ascending: false }).order("slug").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
     q = kind === "resources" ? q.in("slug", res) : q.eq("format", "analysis").not("slug", "in", `(${res.join(",")})`);
     const r = await q;

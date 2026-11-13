@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
 import { submitInquiry, submitNewsletter } from "@/lib/public/forms.functions";
@@ -53,7 +54,7 @@ export function NewsletterForm({ lang, enabled, compact }: { lang: Lang; enabled
         <input type="checkbox" name="consent" required className="mt-1" />
         <span>{L.consent} <a className="text-brand underline" href={path(lang, "privacy")}>{L.privacy}</a></span>
       </label>
-      <button type="submit" disabled={state === "sending"} className="mt-4 btn-brand">{L.subscribe}</button>
+      <Button type="submit" disabled={state === "sending"} className="mt-4">{L.subscribe}</Button>
       <Status lang={lang} state={state} />
     </form>
   );
@@ -81,7 +82,7 @@ export function InquiryForm({ lang, enabled, countries }: { lang: Lang; enabled:
   }
   const f = (id: string, label: string, el: React.ReactNode) => (<div><label htmlFor={id} className="text-sm font-medium">{label}</label>{el}</div>);
   return (
-    <form onSubmit={onSubmit} className="relative grid max-w-2xl gap-4 sm:grid-cols-2">
+    <form onSubmit={onSubmit} className="relative grid max-w-2xl gap-3 portal-contact-form">
       <Honeypot />
       {f("pi-name", L.name, <input id="pi-name" name="name" required minLength={2} maxLength={120} autoComplete="name" className={input} />)}
       {f("pi-email", L.work_email, <input id="pi-email" name="email" type="email" required maxLength={254} autoComplete="email" className={input} />)}
@@ -104,7 +105,7 @@ export function InquiryForm({ lang, enabled, countries }: { lang: Lang; enabled:
         <span>{lang === "es" ? "Acepto que MLM Globe use estos datos para responder a mi consulta, según el aviso de" : lang === "pt" ? "Concordo que a MLM Globe use estes dados para responder à minha consulta, conforme o aviso de" : "I agree that MLM Globe may use these details to answer my inquiry, as described in the"} <a className="text-brand underline" href={path(lang, "privacy")}>{L.privacy}</a>.</span>
       </label>
       <div className="sm:col-span-2">
-        <button type="submit" disabled={state === "sending"} className="btn-brand">{L.send}</button>
+        <Button type="submit" disabled={state === "sending"}>{L.send}</Button>
         <Status lang={lang} state={state} />
       </div>
     </form>

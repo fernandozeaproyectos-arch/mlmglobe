@@ -12,7 +12,7 @@ export type AltMap = Partial<Record<Lang, string>>;
 export function Wordmark({ lang, settings }: { lang: Lang; settings: PublicSettings }) {
   return <Link to="/$lang" params={{ lang }} aria-label="MLM Globe"><img src={logoColor.url} alt={settings.wordmark_text} className="portal-logo" width={130} height={34} /></Link>;
 }
-export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: AltMap | null }) {
+export function LangSwitch({ lang, alternate }: { lang: Lang; alternate?: AltMap | null | undefined }) {
   return <div className="portal-languages" aria-label={t(lang).language}>{LANGS.map(l => <a key={l} aria-current={l === lang ? "page" : undefined} href={alternate?.[l] ?? path(l)} hrefLang={l}>{l.toUpperCase()}</a>)}</div>;
 }
 const NAV = [
@@ -23,7 +23,7 @@ const NAV = [
   { section: "markets", key: "markets", icon: Globe },
   { section: "partner", key: "partner", icon: Handshake },
 ] as const;
-export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: AltMap | null; children: ReactNode }) {
+export function SiteShell({ lang, shell, alternate, children }: { lang: Lang; shell: ShellData; alternate?: AltMap | null | undefined; children: ReactNode }) {
   const L = t(lang);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
