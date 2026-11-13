@@ -124,3 +124,4 @@ it("rejects a flat source sharing image instead of replacing one generic cover w
   vi.stubGlobal('fetch',vi.fn(async(url:any)=>new Response(String(url)===page?html:new Uint8Array(flat).buffer)));
   const db=database();await expect(sourceArticlePhoto(db,'signal')).rejects.toThrow('simple background');expect(db.uploads).toHaveLength(0);
 });
+
