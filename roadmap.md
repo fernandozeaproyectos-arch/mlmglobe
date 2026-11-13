@@ -9,7 +9,7 @@
 ## Flask project adaptation (authorized maximum: 15 credits)
 - [x] Inspect supplied application without executing imported code.
 - [x] Prepare and inspect current source backup.
-- [ ] Confirm current Cloud database export and separate storage downloads (blocked: user must complete the backup controls).
+- [x] Confirm current Cloud database export and separate storage downloads (user confirmed 2026-11-13).
 - [ ] Adapt all supplied portal sections and admin functions without removing current capabilities.
 - [ ] Sanitize and migrate supplied records, identities where applicable, and licensed assets without destructive changes.
 - [ ] Activate initial RSS pass and authenticated 30-minute schedule after backup and deployment.
