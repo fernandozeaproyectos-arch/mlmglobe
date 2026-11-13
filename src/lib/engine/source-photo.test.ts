@@ -98,7 +98,7 @@ it("rejects an unsafe image host found in otherwise valid source metadata", asyn
 });
 
 it("repairs a standalone Spanish article beyond the first hundred rows from its verified primary source", async () => {
-  mockSource();const articles:any[]=Array.from({length:100},(_,i)=>({id:`real-${i}`,featured_image_id:`photo-${i}`,media_assets:{rights_internal_notes:'{"provider":"article_source"}'}}));
+  mockSource();const articles:any[]=Array.from({length:100},(_,i)=>({id:`real-${i}`,featured_image_id:`photo-${i}`,media_assets:{storage_path:'ready.jpg',processing_status:'ready',rights_status:'editorial_source',rights_internal_notes:'{"provider":"article_source"}'}}));
   articles.push({id:'older-es',featured_image_id:'a1b2c3d4-0000-4000-8000-000000000208'});
   const db=database({articles,noSignal:true});const result=await sourcePhotoBackfill(db);
   expect(result).toMatchObject({scanned:101,remaining:0,complete:true,source_photos:[{article:'older-es',repaired:true}]});
@@ -113,7 +113,7 @@ it("processes untouched older covers before retrying failing recent stories", as
   expect(result.source_photos[0]).toMatchObject({article:'untouched',repaired:true});expect(result.remaining).toBe(2);
 });
 it("does not overwrite a real photograph already assigned to a translation", async () => {
-  mockSource();const articles=['article','es','pt'].map(id=>({id,featured_image_id:id==='es'?'real-photo':'a1b2c3d4-0000-4000-8000-000000000208',media_assets:id==='es'?{rights_internal_notes:'{"provider":"article_source"}'}:undefined}));
+  mockSource();const articles=['article','es','pt'].map(id=>({id,featured_image_id:id==='es'?'real-photo':'a1b2c3d4-0000-4000-8000-000000000208',media_assets:id==='es'?{storage_path:'ready.jpg',processing_status:'ready',rights_status:'editorial_source',rights_internal_notes:'{"provider":"article_source"}'}:undefined}));
   const db=database({articles});expect(await sourcePhotoBackfill(db)).toMatchObject({remaining:0,complete:true});
   const update=db.queries.find(q=>q.table==='articles'&&q.calls.some((c:any)=>c[0]==='update'));
   expect(update.calls).toContainEqual(['in','id',['article','pt']]);
@@ -123,4 +123,11 @@ it("rejects a flat source sharing image instead of replacing one generic cover w
   const flat=png({width:600,height:400,channels:3,data:new Uint8Array(600*400*3).fill(90)});
   vi.stubGlobal('fetch',vi.fn(async(url:any)=>new Response(String(url)===page?html:new Uint8Array(flat).buffer)));
   const db=database();await expect(sourceArticlePhoto(db,'signal')).rejects.toThrow('simple background');expect(db.uploads).toHaveLength(0);
+});
+
+it("preserves a ready licensed illustrative photograph instead of replacing it", async () => {
+  const fetch=vi.fn();vi.stubGlobal('fetch',fetch);
+  const articles=[{id:'licensed',featured_image_id:'licensed-id',media_assets:{storage_path:'photo.jpg',processing_status:'ready',rights_status:'licensed',rights_internal_notes:'{"provider":"wikimedia_commons"}'}}];
+  expect(await sourcePhotoBackfill(database({articles}))).toMatchObject({source_photos:[],remaining:0,complete:true});
+  expect(fetch).not.toHaveBeenCalled();
 });

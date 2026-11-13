@@ -8,6 +8,7 @@ it("gives every news headline a reviewed cover instead of a missing image", () =
   expect(newsLibraryCover("Nu Skin Enterprises Reports Third Quarter Earnings")).toBe(NEWS_COVER_LIBRARY.finance);
   expect(newsLibraryCover("Artistry skincare launch")).toBe(NEWS_COVER_LIBRARY.beauty);
   expect(newsLibraryCover("New eSpring for clean water")).toBe(NEWS_COVER_LIBRARY.water);
+  expect(newsLibraryCover("Nu Skin Reaches 900 Million Meals for Child Nutrition")).toBe(NEWS_COVER_LIBRARY.nutrition);
 });
 it("never treats missing, unprocessed or uncleared media as a usable cover", () => {
   expect(usableNewsCover(null)).toBe(false);

@@ -14,6 +14,7 @@ export function newsCoverFamily(title: string): keyof typeof NEWS_COVER_LIBRARY 
   if (/warehouse|pickline|logistic|almac[eé]n/i.test(title)) return "warehouse";
   if (/espring|water|acqua|água|agua/i.test(title)) return "water";
   if (/satinique|hair|capelli|shampoo/i.test(title)) return "hair";
+  if (/meals?|child nutrition/i.test(title)) return "nutrition";
   if (/artistry|skin|beauty|cosmetic|makeup|packaging/i.test(title) && !/earnings|quarter|dividend|financial/i.test(title)) return "beauty";
   if (/pickleball|sport|athlet/i.test(title)) return "sports";
   if (/nutrilite|nutrition|nutri[cç]|meal|wellness|benessere|energy program/i.test(title)) return "nutrition";
