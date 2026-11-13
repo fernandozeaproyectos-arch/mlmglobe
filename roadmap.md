@@ -7,6 +7,7 @@
 - [ ] Publish the tested search correction for future automated runs (awaiting explicit publishing request).
 
 ## Flask project adaptation (authorized maximum: 15 credits)
+- [x] Compare the newly uploaded mlmglobe-2.db with the original archive: all 67 article records are identical, so no duplicate imports were created. Re-run guarded validation after repairing missing source-verification audit fields in the one-time import script: 5 already public, 39 archive/source/language holds, 23 editorial/publication holds, zero newly published. Remaining news still requires authentic source photographs and resolution of imported share-navigation text, unsupported names or sensitive claims; do not bypass guards.
 - [x] Check all 67 supplied news records against existing source, language and publication safeguards; 5 are already public, 61 remain drafts and 1 empty record remains archive-only, with exact per-record blockers saved privately. No new story passed all checks. Eight import/link tests passed; production news page HTTP 200.
 - [ ] Make the remaining imported news public after authentic source verification, appropriate covers and language validation; current blockers include inaccessible/unverified sources, original non-English text and unsuitable cover images.
 - [x] Inspect supplied application without executing imported code.
