@@ -22,3 +22,5 @@
 - [x] Dispatch initial secured RSS pass; four sources completed at 02:28 UTC (28 items, zero new), recurring 30-minute job remains active.
 - [x] Verify published public sections, legacy search/article redirects, anonymous archive denial and desktop/mobile layout.
 - [ ] Verify authenticated archive browsing and writes (requesting user has no matching auth account; existing account selection needs authorization or preview sign-in).
+- [x] Publish imported Flask news (EN only, original photos, owner-authorized): 17 published 2026-11-13.
+- [ ] 44 imported news still held: 31 without a usable original photo (only 72px logos or none), 11 with a title identical to the source headline, 2 with pending-verification notes — waiting on the owner's decision.
