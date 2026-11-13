@@ -5,7 +5,7 @@ export function importedLanguageReady(language: string, title: string, body: str
 }
 
 export function importedSlug(title: string, id: number) {
-  return `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "news"}-${id}`;
+  return `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 70).replace(/^-+|-+$/g, "") || "news"}-${id}`;
 }
 
 export function importedBody(raw: string) {
