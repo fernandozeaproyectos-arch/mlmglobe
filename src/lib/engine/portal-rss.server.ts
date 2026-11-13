@@ -1,0 +1,83 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { portalBody, portalLanguage, portalOnTopic, portalSafetyHold, PORTAL_POLICY } from "./portal-rss";
+
+type Source = { label: string; status: string; verification_status: string; source_language: string | null; feed_url: string | null; verified_by: string | null; verified_at: string | null };
+type Signal = { id: string; headline: string; url: string; source_excerpt: string | null; watchlist_items: Source };
+/** Uploaded portal flow: approved feed -> sector filter -> exact dedupe -> attributed text -> publication. */
+export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
+  const log = async (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) => {
+    const result = await db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details: { policy: PORTAL_POLICY, ai_calls: 0, ...details } });
+    if (result.error) throw new Error(result.error.message);
+  };
+  const candidates = await db.from("watch_signals").select("id,headline,url,source_excerpt,watchlist_items!inner(label,status,verification_status,source_language,feed_url,verified_by,verified_at)")
+    .eq("status", "new").is("article_id", null).eq("requires_legal_review", false).eq("relevance_label", "relevant")
+    .order("observed_at", { ascending: false }).limit(100);
+  if (candidates.error) throw new Error(candidates.error.message);
+  const signals = (candidates.data ?? []) as unknown as Signal[];
+  const results: Record<string, unknown>[] = [];
+  for (const signal of signals) {
+    if (results.length >= 20 || Date.now() + 5000 >= deadline) break;
+    const source = signal.watchlist_items;
+    if (!signal.url || !source.feed_url || source.status !== "active" || source.verification_status !== "verified") continue;
+    const history = await db.from("editorial_events").select("event_type,occurred_at").eq("signal_id", signal.id).in("event_type", ["PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE", "PORTAL_RSS_FAILED"]).order("occurred_at", { ascending: false }).limit(1);
+    if (history.error) throw new Error(history.error.message);
+    const prior = history.data?.[0];
+    if (prior && (prior.event_type !== "PORTAL_RSS_FAILED" || Date.now() - Date.parse(prior.occurred_at) < 3600_000)) continue;
+    try {
+      const evidence = await db.from("source_evidence").select("body_text,title,published_at,headings").eq("signal_id", signal.id).eq("content_format", "portal_rss").eq("extraction_status", "ok").maybeSingle();
+      if (evidence.error) throw new Error(evidence.error.message);
+      // Never substitute saved page scraps for a feed entry. The next real scan supplies the payload.
+      if (!evidence.data?.body_text) continue;
+      const body = evidence.data.body_text;
+      const title = evidence.data.title ?? signal.headline;
+      const metadata = evidence.data.headings as { language?: string | null; image_url?: string | null } | null;
+      const language = portalLanguage(`${title} ${body}`, metadata?.language ?? source.source_language);
+      const reasons = [!portalOnTopic(title, body) ? "outside_sector" : "", !language ? "unknown_actual_language" : "", portalSafetyHold(`${title} ${body}`) ? "sensitive_claim_requires_review" : "", !body.trim() ? "empty_feed_body" : "", title.length > 200 ? "headline_exceeds_limit" : ""].filter(Boolean);
+      if (reasons.length || !language) {
+        await log("PORTAL_RSS_HOLD", signal.id, { reasons });
+        results.push({ signal: signal.id, decision: "review", reasons }); continue;
+      }
+      const paragraphs = body.split(/\n+/).filter((paragraph) => paragraph.trim());
+      const html = portalBody(paragraphs, source.label, signal.url, language);
+      const created = await db.rpc("portal_rss_create_draft", { p_signal: signal.id, p_language: language, p_title: title, p_body: html, p_source_body: body, p_source_date: evidence.data.published_at ?? null });
+      if (created.error) throw new Error(created.error.message);
+      const articleId = typeof created.data === "string" ? created.data : null;
+      if (!articleId) { await log("PORTAL_RSS_DUPLICATE", signal.id, {}); results.push({ signal: signal.id, decision: "duplicate" }); continue; }
+      // A photograph is enrichment, not a condition for web publication; no stock/rights fallback is asserted.
+      let cover: string | null = null; let photoError: string | null = null;
+      if (Date.now() + 30_000 < deadline) {
+        try {
+          const { sourceArticlePhoto } = await import("./source-photo.server");
+          cover = await sourceArticlePhoto(db, signal.id, undefined, metadata?.image_url);
+          const assigned = await db.from("articles").update({ featured_image_id: cover }).eq("id", articleId);
+          if (assigned.error) throw new Error(assigned.error.message);
+        } catch (error) { photoError = (error as Error).message.slice(0, 180); }
+      }
+      const published = await db.rpc("portal_rss_publish", { p_article: articleId });
+      if (published.error) throw new Error(published.error.message);
+      const publishedOk = published.data === true;
+      await log(publishedOk ? "PORTAL_RSS_PUBLISHED" : "PORTAL_RSS_HOLD", signal.id, { language, cover, photo_error: photoError, source: signal.url, source_date: evidence.data.published_at, feed_words: body.split(/\s+/).length }, articleId);
+      results.push({ signal: signal.id, article: articleId, language, cover, decision: publishedOk ? "published" : "review" });
+      // Existing zero-AI localization is used only when it can render genuinely translated facts.
+      if (publishedOk && language === "en" && Date.now() + 5000 < deadline) {
+        try {
+          const { extractNewsFacts, renderNews } = await import("./rss-writer");
+          const { draftHtml } = await import("./grounding");
+          const company = await db.from("watch_signals").select("company_id,companies(legal_name,trade_name)").eq("id", signal.id).maybeSingle();
+          const entity = company.data?.companies as unknown as { legal_name?: string; trade_name?: string } | null;
+          const facts = extractNewsFacts({ publication: source.label, url: signal.url, headline: title, published: evidence.data.published_at, text: body, subjects: [entity?.legal_name, entity?.trade_name].filter((name): name is string => !!name) });
+          for (const lang of ["es", "pt"] as const) {
+            const draft = renderNews(facts, lang);
+            const localized = await db.rpc("portal_rss_localize", { p_article: articleId, p_language: lang, p_title: draft.title, p_body: draftHtml(draft, lang) });
+            if (localized.error) throw new Error(localized.error.message);
+          }
+          await log("PORTAL_RSS_LOCALIZED", signal.id, { languages: ["es", "pt"] }, articleId);
+        } catch (error) { await log("PORTAL_RSS_TRANSLATION_PENDING", signal.id, { reason: (error as Error).message.slice(0, 200), original_language_published: true }, articleId); }
+      }
+    } catch (error) {
+      await log("PORTAL_RSS_FAILED", signal.id, { error: (error as Error).message.slice(0, 300) });
+      results.push({ signal: signal.id, decision: "failed" });
+    }
+  }
+  return { policy: PORTAL_POLICY, processed: results.length, published: results.filter((result) => result.decision === "published").length, results, ai_calls: 0 };
+}

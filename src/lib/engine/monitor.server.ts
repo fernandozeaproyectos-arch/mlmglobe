@@ -1,9 +1,10 @@
 import { isFeed, pageChange, parseFeed, toDetection, type Item } from "./pipeline";
+import { parsePortalFeed, portalOnTopic } from "./portal-rss";
 
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
 export type { Item };
 
-const BATCH = 5; // sources per tick
+const BATCH = 20; // all currently approved RSS sources fit in one half-hour pass
 const FETCH_TIMEOUT_MS = 15000;
 
 async function fetchText(url: string) {
@@ -18,17 +19,23 @@ async function reference(db: Admin) {
     db.from("company_domains").select("company_id,normalized_domain,status"),
     db.from("countries").select("id,iso_code,name_en,name_es"),
   ]);
-  if (c.error || d.error || k.error) throw new Error((c.error ?? d.error ?? k.error)!.message);
+  const error = c.error ?? d.error ?? k.error;
+  if (error) throw new Error(error.message);
   return { cos: c.data ?? [], doms: d.data ?? [], ctry: k.data ?? [] };
 }
 
 const rpc = (db: Admin, fn: string, args: Record<string, unknown>) => db.rpc(fn as never, args as never) as unknown as Promise<{ data: unknown; error: { message: string } | null }>;
 
 /** Records detections atomically (dedup + evidence merge in SQL). Never creates or publishes articles. */
-export async function recordDetections(db: Admin, itemId: string, runId: string, items: Item[], channel: "monitor" | "n8n", hash: string | null = null) {
+export async function recordDetections(db: Admin, itemId: string, runId: string, items: Item[], channel: "monitor" | "n8n", hash: string | null = null, portal = false) {
   const ref = await reference(db);
   const { data: src } = await db.from("watchlist_items").select("label").eq("id", itemId).maybeSingle();
-  const rows = items.map((i) => toDetection(i, ref.cos.map((c) => ({ ...c, legal_name: c.legal_name ?? "" })), ref.doms, ref.ctry, channel, src?.label ?? "")).filter(Boolean);
+  const rows = items.map((i) => {
+    const row = toDetection(i, ref.cos.map((c) => ({ ...c, legal_name: c.legal_name ?? "" })), ref.doms, ref.ctry, channel, src?.label ?? "");
+    if (!row || !portal) return row;
+    const relevant = portalOnTopic(i.title, i.text);
+    return { ...row, score: relevant ? Math.max(12, row.score) : 0, explanation: relevant ? `Uploaded portal sector filter; ${row.explanation}` : "Outside the uploaded portal sector filter" };
+  }).filter(Boolean);
   const { data, error } = await rpc(db, "engine_record_run", { p_item: itemId, p_run: runId, p_items: rows, p_content_hash: hash });
   if (error) throw new Error(error.message);
   return data as { items_found: number; new_items: number; duplicates: number; irrelevant_items: number };
@@ -48,9 +55,24 @@ export async function runSource(db: Admin, src: { id: string; url: string; feed_
   try {
     const { body, type } = await fetchText(src.feed_url ?? src.url);
     let items: Item[]; let hash: string | null = null;
-    if (isFeed(type, body)) items = parseFeed(body);
+    const portal = isFeed(type, body);
+    if (portal) items = parsePortalFeed(body);
     else { const p = pageChange(body, src.url, src.content_hash); items = p.items; hash = p.hash; }
-    const stats = await recordDetections(db, src.id, runId, items, "monitor", hash);
+    const stats = await recordDetections(db, src.id, runId, items, "monitor", hash, portal);
+    // Save the actual feed payload separately from page evidence; it is not a verified full-page extraction.
+    if (portal && items.length) {
+      const signals = await db.from("watch_signals").select("id,url").eq("watchlist_item_id", src.id).in("url", items.map((item) => item.url));
+      if (signals.error) throw new Error(signals.error.message);
+      for (const signal of signals.data ?? []) {
+        const item = (items as ReturnType<typeof parsePortalFeed>).find((candidate) => candidate.url === signal.url);
+        if (!item?.text) continue;
+        const saved = await db.from("source_evidence").select("id").eq("signal_id", signal.id).eq("content_format", "portal_rss").maybeSingle();
+        if (saved.error) throw new Error(saved.error.message);
+        const row = { signal_id: signal.id, watchlist_item_id: src.id, evidence_kind: "discovery_excerpt", authority: "discovery_only", url: item.url, canonical_url: item.url, title: item.title, body_text: item.text, char_count: item.text.length, content_format: "portal_rss", extraction_status: "ok", published_at: item.published && Number.isFinite(Date.parse(item.published)) ? new Date(item.published).toISOString() : null, headings: { language: item.language, image_url: item.imageUrl } };
+        const stored = saved.data ? await db.from("source_evidence").update(row as never).eq("id", saved.data.id) : await db.from("source_evidence").insert(row as never);
+        if (stored.error) throw new Error(stored.error.message);
+      }
+    }
     return { status: "completed", run_id: runId, ms: Date.now() - t0, ...stats, error: null };
   } catch (e) {
     const msg = (e as Error).message.slice(0, 500);
