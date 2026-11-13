@@ -1,7 +1,6 @@
 import { coverUrl } from "@/lib/public/seo";
 import type { ReactNode } from "react";
 import { fmtDate, path, t, type Lang } from "@/lib/public/i18n";
-import isotype from "@/assets/mlm-isotype.png.asset.json";
 import { articleSourceNames } from "@/lib/public/article-attribution";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -21,30 +20,11 @@ export function ArticleByline({ lang, authorName, authorSlug, sources }: { lang:
   );
 }
 
-/** Section/page masthead: burgundy eyebrow, large blue headline, supporting intro. */
-export function PageHeader({ title, intro, kicker, aside, compact }: { title: string; intro?: string | null; kicker?: ReactNode; aside?: ReactNode; compact?: boolean }) {
-  return (
-    <header className={`relative border-b border-divider pt-2 ${compact ? "mb-5 pb-5" : "mb-10 pb-8"}`}>
-      <span aria-hidden="true" className="absolute left-0 top-0 h-1 w-14 bg-burgundy" />
-      <div className="flex flex-col gap-6 pt-6 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0 max-w-3xl">
-          {kicker && <div className="eyebrow mb-3">{kicker}</div>}
-          <h1 className="font-display text-3xl leading-[1.1] text-brand sm:text-5xl">{title}</h1>
-          {intro && <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{intro}</p>}
-        </div>
-        {aside && <div className="shrink-0">{aside}</div>}
-      </div>
-    </header>
-  );
+export function PageHeader({ title, intro, kicker, aside }: { title: string; intro?: string | null; kicker?: ReactNode; aside?: ReactNode; compact?: boolean }) {
+  return <header className="portal-pagehead"><div>{kicker && <div className="portal-kicker">{kicker}</div>}<h1>{title}</h1>{intro && <p>{intro}</p>}</div>{aside}</header>;
 }
-
 export function SectionTitle({ children, href, more }: { children: ReactNode; href?: string; more?: string }) {
-  return (
-    <div className="mb-6 flex items-end justify-between gap-4 border-b-2 border-brand pb-2">
-      <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-brand">{children}</h2>
-      {href && more && <a href={href} className="shrink-0 text-sm font-semibold text-burgundy hover:underline">{more}</a>}
-    </div>
-  );
+  return <div className="portal-section-heading"><h2>{children}</h2>{href && more && <a href={href}>{more}</a>}</div>;
 }
 
 export function PartnerLabel({ lang, sponsor }: { lang: Lang; sponsor?: string | null }) {
@@ -66,56 +46,18 @@ function Meta({ lang, a }: { lang: Lang; a: any }) {
   );
 }
 
-/** Editorial story unit. Sizes create hierarchy: lead (dominant), md (supporting), sm (secondary list). */
+/** Uploaded portal feed: a full-width photo lead followed by horizontal story cards. */
 export function ArticleItem({ lang, a, size = "md", withImage = false, priority = false }: { lang: Lang; a: any; size?: "lg" | "md" | "sm"; withImage?: boolean; priority?: boolean }) {
-  const L = t(lang);
-  const fmt = L.formats_map[a.format as keyof typeof L.formats_map] ?? "";
   const href = path(lang, "news", a.slug);
-  const img = withImage && a.image_path ? coverUrl(lang, a.slug, a.image_path) : null;
-  if (size === "lg") {
-    return (
-      <article className="group">
-        <a href={href} className="block overflow-hidden rounded-md bg-brand">
-          <div className="relative flex aspect-[16/9] items-end p-6 sm:p-10">
-            {img ? (
-              <>
-                <img src={img} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-brand via-brand/60 to-transparent" />
-              </>
-            ) : (
-              <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-64 w-64 opacity-10 invert brightness-0 sm:h-96 sm:w-96" />
-            )}
-            <span aria-hidden="true" className="absolute left-0 top-0 h-1.5 w-24 bg-burgundy" />
-            <div className="relative min-w-0 max-w-2xl">
-              {fmt && <p className="mb-3 inline-block rounded-sm bg-burgundy px-2 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-foreground">{fmt}</p>}
-              <h3 className="font-display text-2xl leading-tight text-brand-foreground group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4 sm:text-5xl">{a.title}</h3>
-            </div>
-          </div>
-        </a>
-        {a.dek && <p className="mt-4 max-w-3xl text-lg leading-relaxed text-foreground">{a.dek}</p>}
-        <div className="flex items-center justify-between gap-4">
-          <Meta lang={lang} a={a} />
-          <a href={href} className="mt-3 text-sm font-semibold text-burgundy hover:underline">{L.read_more ?? "→"} →</a>
-        </div>
-      </article>
-    );
-  }
-  const cls = size === "md" ? "text-2xl" : "text-lg";
-  return (
-    <article className="group min-w-0">
-      {withImage && (
-        <a href={href} className="mb-3 block aspect-[16/9] overflow-hidden rounded-sm bg-surface" tabIndex={-1} aria-hidden="true">
-          {img && <img src={img} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform group-hover:scale-105" />}
-        </a>
-      )}
-      {fmt && <p className="eyebrow">{fmt}</p>}
-      <h3 className={`font-display mt-1.5 break-words leading-snug text-brand ${cls}`}>
-        <a href={href} className="group-hover:text-burgundy">{a.title}</a>
-      </h3>
-      {size !== "sm" && a.dek && <p className="mt-2 text-base leading-relaxed text-muted-foreground">{a.dek}</p>}
-      <Meta lang={lang} a={a} />
-    </article>
-  );
+  const image = withImage && a.image_path ? coverUrl(lang, a.slug, a.image_path) : null;
+  if (size === "lg") return <article className="portal-hero"><a href={href}>
+    {image && <img src={image} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} />}
+    <div className="portal-shade" /><div className="portal-hero-copy"><h2>{a.title}</h2><time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time></div>
+  </a></article>;
+  return <article className="portal-news-card"><a href={href}>
+    {image && <img src={image} alt={a.image_alt ?? ""} width={104} height={104} loading="lazy" />}
+    <div className="portal-news-text"><h3>{a.title}</h3>{a.dek && <p>{a.dek.slice(0, 90)}{a.dek.length > 90 ? "…" : ""}</p>}<time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time></div>
+  </a></article>;
 }
 
 export function Pager({ lang, page, total, pageSize, hrefFor }: { lang: Lang; page: number; total: number; pageSize: number; hrefFor: (p: number) => string }) {
@@ -131,20 +73,8 @@ export function Pager({ lang, page, total, pageSize, hrefFor }: { lang: Lang; pa
   );
 }
 
-/** Branded empty state. Never shows placeholder content — only an honest message and useful exits. */
 export function EmptyState({ title, text, actions, eyebrow }: { title: string; text?: string | null; actions?: ReactNode; eyebrow?: string }) {
-  return (
-    <section className="relative overflow-hidden rounded-md border border-divider bg-surface px-6 py-12 sm:px-12 sm:py-16">
-      <img src={isotype.url} alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-16 -right-16 h-64 w-64 opacity-[0.07]" />
-      <span aria-hidden="true" className="absolute left-0 top-0 h-full w-1 bg-burgundy" />
-      <div className="relative max-w-2xl">
-        {eyebrow && <p className="eyebrow mb-3">{eyebrow}</p>}
-        <p className="font-display text-2xl leading-snug text-brand sm:text-3xl">{title}</p>
-        {text && <p className="mt-3 text-base leading-relaxed text-muted-foreground">{text}</p>}
-        {actions && <div className="mt-6 flex flex-wrap gap-3">{actions}</div>}
-      </div>
-    </section>
-  );
+  return <div className="portal-empty">{eyebrow && <p>{eyebrow}</p>}<p>{title}</p>{text && <p>{text}</p>}{actions && <div className="mt-4">{actions}</div>}</div>;
 }
 
 export function Empty({ lang }: { lang: Lang }) {
