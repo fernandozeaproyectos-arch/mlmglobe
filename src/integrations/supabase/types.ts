@@ -2335,6 +2335,68 @@ export type Database = {
           },
         ]
       }
+      flask_import_links: {
+        Row: {
+          article_id: string
+          language: string
+          original_id: number
+          original_slug: string
+        }
+        Insert: {
+          article_id: string
+          language: string
+          original_id: number
+          original_slug: string
+        }
+        Update: {
+          article_id?: string
+          language?: string
+          original_id?: number
+          original_slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flask_import_links_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flask_import_records: {
+        Row: {
+          details: Json
+          disposition: string
+          imported_at: string
+          kind: string
+          original_id: number
+          payload: Json
+          target_id: string | null
+          target_slug: string | null
+        }
+        Insert: {
+          details?: Json
+          disposition?: string
+          imported_at?: string
+          kind: string
+          original_id: number
+          payload: Json
+          target_id?: string | null
+          target_slug?: string | null
+        }
+        Update: {
+          details?: Json
+          disposition?: string
+          imported_at?: string
+          kind?: string
+          original_id?: number
+          payload?: Json
+          target_id?: string | null
+          target_slug?: string | null
+        }
+        Relationships: []
+      }
       glossary_terms: {
         Row: {
           counterpart_term_id: string | null
