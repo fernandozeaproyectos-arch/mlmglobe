@@ -24,13 +24,13 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
     const prior = history.data?.[0];
     if (prior && (prior.event_type !== "PORTAL_RSS_FAILED" || Date.now() - Date.parse(prior.occurred_at) < 3600_000)) continue;
     try {
-      const evidence = await db.from("source_evidence").select("body_text,title,published_at,headings").eq("signal_id", signal.id).eq("content_format", "portal_rss").eq("extraction_status", "ok").maybeSingle();
+      const evidence = await db.from("source_evidence").select("body_text,title,published_at,headings").eq("signal_id", signal.id).eq("content_format", "feed").contains("headings", [{ policy: PORTAL_POLICY }]).eq("extraction_status", "ok").maybeSingle();
       if (evidence.error) throw new Error(evidence.error.message);
       // Never substitute saved page scraps for a feed entry. The next real scan supplies the payload.
       if (!evidence.data?.body_text) continue;
       const body = evidence.data.body_text;
       const title = evidence.data.title ?? signal.headline;
-      const metadata = evidence.data.headings as { language?: string | null; image_url?: string | null } | null;
+      const metadata = (evidence.data.headings as { language?: string | null; image_url?: string | null }[] | null)?.[0];
       const language = portalLanguage(`${title} ${body}`, metadata?.language ?? source.source_language);
       const reasons = [!portalOnTopic(title, body) ? "outside_sector" : "", !language ? "unknown_actual_language" : "", portalSafetyHold(`${title} ${body}`) ? "sensitive_claim_requires_review" : "", !body.trim() ? "empty_feed_body" : "", title.length > 200 ? "headline_exceeds_limit" : ""].filter(Boolean);
       if (reasons.length || !language) {
