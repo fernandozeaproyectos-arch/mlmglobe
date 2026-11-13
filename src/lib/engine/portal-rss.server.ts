@@ -43,7 +43,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (created.error) throw new Error(created.error.message);
       const articleId = typeof created.data === "string" ? created.data : null;
       if (!articleId) { await log("PORTAL_RSS_DUPLICATE", signal.id, {}); results.push({ signal: signal.id, decision: "duplicate" }); continue; }
-      // A photograph is enrichment, not a condition for web publication; no stock/rights fallback is asserted.
+      // Never publish an empty cover: retain the exact-source photo when available, otherwise a checked licensed illustration.
       let cover: string | null = null; let photoError: string | null = null;
       if (Date.now() + 30_000 < deadline) {
         try {
@@ -52,6 +52,12 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
           const assigned = await db.from("articles").update({ featured_image_id: cover }).eq("id", articleId);
           if (assigned.error) throw new Error(assigned.error.message);
         } catch (error) { photoError = (error as Error).message.slice(0, 180); }
+      }
+      if (!cover) {
+        const { licensedNewsCover } = await import("./cover-library.server");
+        cover = await licensedNewsCover(db, title);
+        const assigned = await db.from("articles").update({ featured_image_id: cover }).eq("id", articleId);
+        if (assigned.error) throw new Error(assigned.error.message);
       }
       const published = await db.rpc("portal_rss_publish", { p_article: articleId });
       if (published.error) throw new Error(published.error.message);

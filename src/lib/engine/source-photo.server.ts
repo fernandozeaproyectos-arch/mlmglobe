@@ -5,6 +5,7 @@ import { sourceCoverCandidates, sourceImageDimensions } from "./source-photo";
 import { checkUrl, sha256 } from "../imports/editorial-images.server";
 import { titleMatches, lostArticlePath } from "./evidence";
 import { extractHtml } from "./evidence";
+import { usableNewsCover } from "./cover-library";
 
 // Exact public hosts only, including each redirect. Never fetch arbitrary URLs from page metadata.
 const HOSTS = ["directsellingnews.com", "businessforhome.org", "amwayglobal.com", "amway.com", "newsroom.marykay.com", "marykay.com", "prnewswire.com", "businesswire.com", "globenewswire.com", "i0.wp.com", "i1.wp.com", "i2.wp.com", "i3.wp.com", "mma.prnewswire.com", "mms.businesswire.com", "ml.globenewswire.com"];
@@ -142,14 +143,15 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
     if ((page.data ?? []).length < 100) break;
   }
   const needsPhoto = (article: any) => !article.featured_image_id
+    || (article.media_assets && !usableNewsCover(article.media_assets))
     || /^a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)$/.test(article.featured_image_id)
-    || /"provider"\s*:\s*"(?:wikimedia_commons|openverse|generated|category_cover|ai_generated|openai|dall-e|brand_cover)"/.test(article.media_assets?.rights_internal_notes ?? "")
+    || /"provider"\s*:\s*"(?:generated|category_cover|ai_generated|openai|dall-e|brand_cover)"/.test(article.media_assets?.rights_internal_notes ?? "")
     || (article.media_assets?.storage_path && /(?:^|\/)(?:placeholders?|category-covers?|generated-covers?)\/|(?:neutral|gradient|placeholder)\.(?:svg|png|webp|jpg)$/i.test(article.media_assets.storage_path))
     || (article.media_assets?.mime_type && !["image/jpeg", "image/png", "image/webp"].includes(article.media_assets.mime_type))
     || article.media_assets?.processing_status === "image_processing_pending"
     || article.media_assets?.rights_status === "rights_not_confirmed";
   const audits = new Map<string, boolean>();
-  const uncertain = articles.filter((article) => !needsPhoto(article) && !/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? ""));
+  const uncertain = articles.filter((article) => !needsPhoto(article) && !/"provider"\s*:\s*"(?:article_source|wikimedia_commons|openverse)"/.test(article.media_assets?.rights_internal_notes ?? ""));
   const fingerprint = (article: any) => `${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
   for (let offset=0;offset<uncertain.length;offset+=100) {
     const history=await db.from("editorial_events").select("article_id,details").eq("event_type","SOURCE_PHOTO_AUDIT")
