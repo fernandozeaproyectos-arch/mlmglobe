@@ -14,5 +14,6 @@
 - [x] Sanitize and preserve all 1,117 supplied records; map companies and usable article versions without destructive changes.
 - [x] Preserve all 26 original image files privately; do not infer image rights or publish false translations.
 - [ ] Validate imported drafts, three ranking claims, people evidence and the unmatched Europe feed through existing review (missing verified evidence).
-- [ ] Activate initial RSS pass and authenticated 30-minute schedule after backup and deployment.
-- [ ] Verify authenticated writes, private access boundaries, public pages, SEO and desktop/mobile before cutover completion.
+- [x] Dispatch initial secured RSS pass; four sources completed at 02:28 UTC (28 items, zero new), recurring 30-minute job remains active.
+- [x] Verify published public sections, legacy search/article redirects, anonymous archive denial and desktop/mobile layout.
+- [ ] Verify authenticated archive browsing and writes (requesting user has no matching auth account; existing account selection needs authorization or preview sign-in).
