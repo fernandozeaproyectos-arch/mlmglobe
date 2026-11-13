@@ -12,7 +12,10 @@ export const resolveArchiveArticle = createServerFn({ method: "GET" })
     if (link.error) throw new Error("Archive address unavailable");
     if (!link.data) return null;
     // The private mapping alone never grants access to an unpublished article.
-    const article = await db.from("public_editorial_articles").select("slug").eq("id", link.data.article_id).maybeSingle();
+    const mapped = await db.from("articles").select("slug").eq("id", link.data.article_id).eq("article_language", "en").in("state", ["published", "corrected"]).maybeSingle();
+    if (mapped.error) throw new Error("Archive article unavailable");
+    if (!mapped.data?.slug) return null;
+    const article = await db.from("public_editorial_articles").select("slug").eq("slug", mapped.data.slug).eq("article_language", "en").maybeSingle();
     if (article.error) throw new Error("Archive article unavailable");
     return article.data?.slug ? `/en/news/${article.data.slug}` : null;
   });
