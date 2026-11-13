@@ -15,6 +15,13 @@
       "when": 1794534550943,
       "tag": "0001_flask_import_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794541347442,
+      "tag": "0002_imported_portal_rss_policy",
+      "breakpoints": true
     }
   ]
 }
