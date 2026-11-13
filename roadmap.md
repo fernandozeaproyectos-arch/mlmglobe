@@ -1,3 +1,4 @@
+- [ ] Replace the old automatic newsroom policy with the uploaded portal's RSS workflow (owner authorized 8–10 total credits): approved feeds, sector filtering, exact dedupe, attributed feed content, optional original covers, correct available languages, isolated errors, 30-minute schedule; test, deploy and verify the live cycle.
 - [x] Identify why the latest news lacks photographs without auditing unrelated systems.
 - [x] Use article content and workplace anchors in existing photo recovery.
 - [x] Assign a visually reviewed, licensed photograph to Atomy across EN/ES/PT.
