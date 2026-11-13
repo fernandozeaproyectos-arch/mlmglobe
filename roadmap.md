@@ -7,7 +7,7 @@
 - [ ] Publish the tested search correction for future automated runs (awaiting explicit publishing request).
 
 ## Flask project adaptation (authorized maximum: 15 credits)
-- [x] Check all 67 supplied news records against existing source, language and publication safeguards; 5 are already public, 62 remain drafts with exact per-record blockers saved in the private archive. No new story passed all checks. Eight import/link tests passed.
+- [x] Check all 67 supplied news records against existing source, language and publication safeguards; 5 are already public, 61 remain drafts and 1 empty record remains archive-only, with exact per-record blockers saved privately. No new story passed all checks. Eight import/link tests passed; production news page HTTP 200.
 - [ ] Make the remaining imported news public after authentic source verification, appropriate covers and language validation; current blockers include inaccessible/unverified sources, original non-English text and unsuitable cover images.
 - [x] Inspect supplied application without executing imported code.
 - [x] Prepare and inspect current source backup.
