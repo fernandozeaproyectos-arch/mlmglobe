@@ -687,6 +687,7 @@ export type Database = {
           risk_lowered_at: string | null
           risk_lowered_by: string | null
           risk_reason: string | null
+          rss_policy: string | null
           scheduled_for: string | null
           seo_description: string | null
           seo_title: string | null
@@ -714,6 +715,7 @@ export type Database = {
           risk_lowered_at?: string | null
           risk_lowered_by?: string | null
           risk_reason?: string | null
+          rss_policy?: string | null
           scheduled_for?: string | null
           seo_description?: string | null
           seo_title?: string | null
@@ -741,6 +743,7 @@ export type Database = {
           risk_lowered_at?: string | null
           risk_lowered_by?: string | null
           risk_reason?: string | null
+          rss_policy?: string | null
           scheduled_for?: string | null
           seo_description?: string | null
           seo_title?: string | null
@@ -5789,6 +5792,7 @@ export type Database = {
         Args: { p_company_id: string; p_hostname: string }
         Returns: boolean
       }
+      is_portal_rss_article: { Args: { p_article: string }; Returns: boolean }
       is_privileged_context: { Args: never; Returns: boolean }
       is_public_citation_role: {
         Args: { p: Database["public"]["Enums"]["source_role"] }
@@ -5869,6 +5873,27 @@ export type Database = {
         Args: { p_person_id: string }
         Returns: boolean
       }
+      portal_rss_create_draft: {
+        Args: {
+          p_body: string
+          p_language: string
+          p_signal: string
+          p_source_body: string
+          p_source_date?: string
+          p_title: string
+        }
+        Returns: string
+      }
+      portal_rss_localize: {
+        Args: {
+          p_article: string
+          p_body: string
+          p_language: string
+          p_title: string
+        }
+        Returns: string
+      }
+      portal_rss_publish: { Args: { p_article: string }; Returns: boolean }
       public_revenue_ranking: {
         Args: { p_slug?: string; p_year?: number }
         Returns: {

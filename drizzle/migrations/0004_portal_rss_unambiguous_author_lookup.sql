@@ -1,0 +1,1 @@
+DO $$ DECLARE definition text; BEGIN SELECT pg_get_functiondef('public.portal_rss_create_draft(uuid,text,text,text,text,timestamptz)'::regprocedure) INTO definition; definition:=replace(definition, 'SELECT id INTO author FROM public.authors WHERE slug=', 'SELECT au.id INTO author FROM public.authors au WHERE au.slug='); EXECUTE definition; END $$;
