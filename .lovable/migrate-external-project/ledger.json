@@ -2,11 +2,11 @@
   "source": "code-archive",
   "authorized_credit_ceiling": 15,
   "target": "Lovable Cloud and TanStack Start",
-  "replacement_blocked_until_current_database_export": true,
+  "replacement_blocked_until_current_database_export": false,
   "capabilities": [
     {"capability":"current_code_backup","source":"current project checkout","outcome":"preserve","status":"completed","next_action":"Keep the supplied source archive; credentials and dependencies are excluded."},
-    {"capability":"current_database_backup","source":"existing Lovable Cloud database","outcome":"preserve","status":"pending","next_action":"User must export through More > Database > Manage > Settings > Export data and confirm download before replacement."},
-    {"capability":"current_storage_backup","source":"existing storage buckets","outcome":"preserve","status":"pending","next_action":"User must download existing storage files through More > Storage; neither the database export nor daily backups include them."},
+    {"capability":"current_database_backup","source":"existing Lovable Cloud database","outcome":"preserve","status":"confirmed_by_user","next_action":"User confirmed backups downloaded on 2026-11-13 before adaptation."},
+    {"capability":"current_storage_backup","source":"existing storage buckets","outcome":"preserve","status":"confirmed_by_user","next_action":"Preserve existing files and downloaded user backups."},
     {"capability":"application_code","source":"app.py and templates; all source inspected without execution","outcome":"migrate","status":"pending","next_action":"Recreate news, search, companies, people, rankings, markets, partner and protected panel after backup confirmation."},
     {"capability":"schema","source":"engine/db.py and bundled SQLite schema","outcome":"migrate","status":"pending","next_action":"Use non-destructive Lovable Cloud migrations; preserve existing database and public URLs."},
     {"capability":"records","source":"bundled SQLite: 67 articles, 1023 companies, 5 people, 3 rankings, 5 sources, 7 errors, 1 partner message, 6 aliases","outcome":"migrate","status":"pending","next_action":"Sanitize record exports before reading values; compare separately uploaded SQLite with bundled database when available, preserve IDs and validate relations."},
@@ -18,7 +18,7 @@
     {"capability":"callbacks_webhooks","source":"none detected in Flask; existing Instagram and other Cloud integrations","outcome":"preserve","status":"pending","next_action":"Keep existing integrations and caller authentication unchanged during adaptation."},
     {"capability":"schedules","source":"engine/scheduler.py startup pass and 30-minute interval","outcome":"migrate","status":"pending","next_action":"Use authenticated managed schedules rather than Python threads; inspect existing jobs, prevent duplicate startup runs, run initial pass only after backup and deployment."},
     {"capability":"secrets","source":"no secret environment variables detected in supplied Flask call sites","outcome":"preserve","status":"pending","next_action":"Retain existing secure credentials; no new keys requested."},
-    {"capability":"cutover","source":"mlmglobe.com","outcome":"replace only after backup","status":"blocked","next_action":"Wait for current database export and storage backup confirmation before any replacement or publishing."},
+    {"capability":"cutover","source":"mlmglobe.com","outcome":"replace only after backup","status":"pending","next_action":"Implement and verify non-destructive adaptation before deployment."},
     {"capability":"verification","source":"source inspection only","outcome":"verify","status":"pending","next_action":"After implementation, verify pages, mobile/desktop, SEO, authenticated writes, privacy, RSS initial pass and recurring schedule; no completion claim before checks."}
   ]
 }
