@@ -49,7 +49,7 @@ export const getHome = createServerFn({ method: "GET" })
   .handler(async ({ data: { lang } }) => {
     const db = publicDb();
     const articles = must<Row[]>(await db.from("public_editorial_articles")
-      .select("slug,title,dek,format,author_name,author_slug,published_at,image_alt,image_path,image_width,image_height")
+      .select("slug,title,dek,format,author_name,author_slug,published_at,image_alt,image_path,image_width,image_height,primary_source_publication")
       .eq("article_language", lang).order("published_at", { ascending: false }).limit(13));
     // Home editorial blocks: reuse existing topics/formats only.
     const sel = "slug,title,dek,format,author_name,published_at,image_alt,image_path,image_width,image_height";
