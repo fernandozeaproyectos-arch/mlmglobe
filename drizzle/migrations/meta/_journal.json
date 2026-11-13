@@ -36,6 +36,13 @@
       "when": 1794541720002,
       "tag": "0004_portal_rss_unambiguous_author_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794541745536,
+      "tag": "0005_portal_rss_company_source_link",
+      "breakpoints": true
     }
   ]
 }
