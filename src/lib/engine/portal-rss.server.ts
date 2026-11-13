@@ -28,7 +28,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (evidence.error) throw new Error(evidence.error.message);
       // Never substitute saved page scraps for a feed entry. The next real scan supplies the payload.
       if (!evidence.data?.body_text) continue;
-      const body = evidence.data.body_text;
+      const body: string = evidence.data.body_text;
       const title = evidence.data.title ?? signal.headline;
       const metadata = (evidence.data.headings as { language?: string | null; image_url?: string | null }[] | null)?.[0];
       const language = portalLanguage(`${title} ${body}`, metadata?.language ?? source.source_language);
@@ -79,5 +79,5 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       results.push({ signal: signal.id, decision: "failed" });
     }
   }
-  return { policy: PORTAL_POLICY, processed: results.length, published: results.filter((result) => result.decision === "published").length, results, ai_calls: 0 };
+  return { policy: PORTAL_POLICY, processed: results.length, published: results.filter((result) => result["decision"] === "published").length, results, ai_calls: 0 };
 }
