@@ -12,7 +12,7 @@
 - [x] Confirm current Cloud database export and separate storage downloads (user confirmed 2026-11-13).
 - [x] Add private import archive plus legacy public-address redirects.
 - [x] Replace the old public design with the uploaded portal's header, feed, cards, typography, theme, mobile dock and article layout across all sections.
-- [ ] Verify the replacement design in production after one deployment.
+- [x] Verify the replacement design in production after one deployment: homepage, news, companies, people, rankings, markets, partner, search and article; desktop/mobile and no horizontal overflow.
 - [x] Sanitize and preserve all 1,117 supplied records; map companies and usable article versions without destructive changes.
 - [x] Preserve all 26 original image files privately; do not infer image rights or publish false translations.
 - [ ] Validate imported drafts, three ranking claims, people evidence and the unmatched Europe feed through existing review (missing verified evidence).
