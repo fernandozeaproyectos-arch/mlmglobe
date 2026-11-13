@@ -66,7 +66,7 @@ export async function runSource(db: Admin, src: { id: string; url: string; feed_
       for (const signal of signals.data ?? []) {
         const item = (items as ReturnType<typeof parsePortalFeed>).find((candidate) => candidate.url === signal.url);
         if (!item?.text) continue;
-        const saved = await db.from("source_evidence").select("id").eq("signal_id", signal.id).eq("content_format", "feed").contains("headings", JSON.stringify([{ policy: "rss-portal-v1" }])).maybeSingle();
+        const saved = await db.from("source_evidence").select("id").eq("signal_id", signal.id).eq("evidence_kind", "discovery_excerpt").eq("url", item.url).maybeSingle();
         if (saved.error) throw new Error(saved.error.message);
         const row = { signal_id: signal.id, watchlist_item_id: src.id, evidence_kind: "discovery_excerpt", authority: "discovery_only", url: item.url, canonical_url: item.url, title: item.title, body_text: item.text, content_hash: contentHash(item.text), content_format: "feed", extraction_status: "ok", published_at: item.published && Number.isFinite(Date.parse(item.published)) ? new Date(item.published).toISOString() : null, headings: [{ policy: "rss-portal-v1", language: item.language, image_url: item.imageUrl }] };
         const stored = saved.data ? await db.from("source_evidence").update(row as never).eq("id", saved.data.id) : await db.from("source_evidence").insert(row as never);
