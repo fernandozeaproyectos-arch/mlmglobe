@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { NEWS_COVER_LIBRARY } from "../engine/cover-library";
 /** Only the article's own processed, rights-confirmed photo may be used for Instagram. */
 export function requireArticlePhoto(m: any) {
-  if (!m || Object.values(NEWS_COVER_LIBRARY).some(id => id === m.id) || /^a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)$/.test(m.id ?? "") ||
+  if (!m || /^a1b2c3d4-0000-4000-8000-000000000(?:001|002|2\d\d)$/.test(m.id ?? "") ||
       /"provider"\s*:\s*"(?:wikimedia_commons|openverse)"/.test(m.rights_internal_notes ?? "") ||
       !["owned", "licensed", "official_press_confirmed", "editorial_source"].includes(m.rights_status) || m.processing_status !== "ready") {
     throw new Error("Instagram requires this article's ready, rights-confirmed photograph; generic covers are not allowed.");

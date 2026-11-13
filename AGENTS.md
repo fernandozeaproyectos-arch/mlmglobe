@@ -10,7 +10,6 @@
 <!-- LOVABLE:END -->
 - Editorial engine rules: see `src/lib/engine/AGENTS.md` — why: scoped to that module.
 - Scheduled news uses the imported portal RSS policy via `portal-rss.server.ts` and service-role-only provenance RPCs; old drafting modules remain for existing admin operations, not scheduled publication — why: replacing editorial policy must preserve authenticated access, immutable history and honest attribution.
-- News cover fallback uses the reviewed licensed library in `cover-library.ts`, verifies the stored file before RSS publication, and preserves valid licensed illustrations during repair; Instagram keeps its separate article-photo checks — why: no empty web covers without fabricated rights or event imagery.
 - Public article bylines use ArticleByline and attached public source names, separately from authorship — why: attribution must never be inferred from author labels or linked subjects.
 - Flask archive adaptation uses private sanitized records with explicit canonical ID mappings and public links only to published articles; retain current publication, language and rights checks — why: imported status and downloaded images are not verification or licensing evidence.
 - Legacy Flask addresses resolve through the root splat and public article mappings; the import archive is read under existing admin-only RLS in Imports — why: preserve available URLs without exposing drafts, unverified ranking claims or private contacts.
