@@ -43,6 +43,13 @@
       "when": 1794541745536,
       "tag": "0005_portal_rss_company_source_link",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794541927454,
+      "tag": "0006_portal_rss_exact_dedupe_and_safe_excerpt",
+      "breakpoints": true
     }
   ]
 }
