@@ -16,8 +16,9 @@ export async function runNewsCycle(db: SupabaseClient) {
     catch (error) { errors[name] = (error as Error).message.slice(0, 300); }
   };
   try {
+    await stage("company_coverage", () => import("./company-feeds.server").then(module => module.discoverCompanyFeeds(db)));
     await stage("monitor", async () => {
-      const result = await scanDueSources(db as never, undefined, Math.min(deadline, Date.now() + 60_000));
+      const result = await scanDueSources(db as never, undefined, Math.min(deadline, Date.now() + 45_000));
       stages["monitor"] = result;
       if (result.results.length && result.results.every((source) => source.status === "failed"))
         throw new Error("All attempted news sources failed; continuing the existing publication queue");
@@ -25,7 +26,7 @@ export async function runNewsCycle(db: SupabaseClient) {
     });
     // Repair existing covers even when the optional dedicated media cron has not been activated yet.
     if (Date.now() + 55_000 < deadline) await stage("source_photos", async () =>
-      (await import("./source-photo.server")).sourcePhotoBackfill(db, 2, Date.now()+50_000));
+      (await import("./source-photo.server")).sourcePhotoBackfill(db, 2, Date.now()+20_000));
     await stage("publishing", () => publishPortalQueue(db, deadline));
     // Independent, bounded recovery stages. Media and Instagram use their own scheduled worker.
     // Old grammar/secondary-source recovery rules are not run by the imported portal engine.

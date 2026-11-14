@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { portalBody, portalLanguage, portalOnTopic, portalSafetyHold, PORTAL_POLICY } from "./portal-rss";
+import { companyCatalog, catalogNames } from "./company-catalog.server";
 
 type Source = { label: string; status: string; verification_status: string; source_language: string | null; feed_url: string | null; verified_by: string | null; verified_at: string | null };
 type Signal = { article_id?: string | null; id: string; headline: string; url: string; source_excerpt: string | null; watchlist_items: Source };
 /** Uploaded portal flow: approved feed -> sector filter -> exact dedupe -> attributed text -> publication. */
 export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
+  const companyNames = catalogNames(await companyCatalog(db));
   const log = async (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) => {
     const result = await db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details: { policy: PORTAL_POLICY, ai_calls: 0, ...details } });
     if (result.error) throw new Error(result.error.message);
@@ -19,7 +21,8 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
     const prior = history.data?.[0];
     const priorDetails = prior?.details as { reasons?: string[] } | null | undefined;
     const photoPending = prior?.event_type === "PORTAL_RSS_HOLD" && priorDetails?.reasons?.length === 1 && priorDetails.reasons[0] === "missing_cover";
-    if (prior && ((!photoPending && prior.event_type !== "PORTAL_RSS_FAILED") || Date.now() - Date.parse(prior.occurred_at) < 60_000)) continue;
+    const catalogRecheck = prior?.event_type === "PORTAL_RSS_HOLD" && priorDetails?.reasons?.length === 1 && priorDetails.reasons[0] === "outside_sector";
+    if (prior && ((!photoPending && !catalogRecheck && prior.event_type !== "PORTAL_RSS_FAILED") || Date.now() - Date.parse(prior.occurred_at) < 60_000)) continue;
     try {
       const evidence = await db.from("source_evidence").select("body_text,title,published_at,headings").eq("signal_id", signal.id).eq("content_format", "feed").contains("headings", JSON.stringify([{ policy: PORTAL_POLICY }])).eq("extraction_status", "ok").maybeSingle();
       if (evidence.error) throw new Error(evidence.error.message);
@@ -27,9 +30,10 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (!evidence.data?.body_text) continue;
       const body: string = evidence.data.body_text;
       const title = evidence.data.title ?? signal.headline;
+      if (catalogRecheck && !portalOnTopic(title, body, companyNames)) continue;
       const metadata = (evidence.data.headings as { language?: string | null; image_url?: string | null }[] | null)?.[0];
       const language = portalLanguage(`${title} ${body}`, metadata?.language ?? source.source_language);
-      const reasons = [!portalOnTopic(title, body) ? "outside_sector" : "", !language ? "unknown_actual_language" : "", portalSafetyHold(`${title} ${body}`) ? "sensitive_claim_requires_review" : "", !body.trim() ? "empty_feed_body" : "", title.length > 200 ? "headline_exceeds_limit" : ""].filter(Boolean);
+      const reasons = [!portalOnTopic(title, body, companyNames) ? "outside_sector" : "", !language ? "unknown_actual_language" : "", portalSafetyHold(`${title} ${body}`) ? "sensitive_claim_requires_review" : "", !body.trim() ? "empty_feed_body" : "", title.length > 200 ? "headline_exceeds_limit" : ""].filter(Boolean);
       if (reasons.length || !language) {
         await log("PORTAL_RSS_HOLD", signal.id, { reasons });
         results.push({ signal: signal.id, decision: "review", reasons }); continue;

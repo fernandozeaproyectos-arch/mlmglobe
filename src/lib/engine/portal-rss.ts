@@ -8,9 +8,18 @@ export type PortalItem = Item & { paragraphs: string[]; imageUrl: string | null;
 const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-export function portalOnTopic(title: string, body: string) {
+export function portalOnTopic(title: string, body: string, companyNames: string[] = []) {
   const text = `${title} ${body}`.toLowerCase();
-  return PORTAL_KEYWORDS.some((keyword) => text.includes(keyword));
+  if (PORTAL_KEYWORDS.some((keyword) => text.includes(keyword))) return true;
+  // Catalog names are relevance evidence only, never source verification. Match whole names,
+  // not short ambiguous fragments ("Life", "IT") or substrings inside unrelated words.
+  const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const normalized = ` ${normalize(text)} `;
+  const generic = new Set(["global", "international", "health", "beauty", "natural", "network", "world", "company", "wellness"]);
+  return companyNames.some(name => {
+    const term = normalize(name);
+    return term.length >= 5 && !generic.has(term) && normalized.includes(` ${term} `);
+  });
 }
 export function portalParagraphs(raw: string) {
   const html = decode(raw).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");

@@ -1,10 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
+vi.mock("./company-feeds.server", () => ({ discoverCompanyFeeds: vi.fn(async () => ({ checked: 0, added: 0 })) }));
 vi.mock("./source-photo.server", () => ({ sourcePhotoBackfill: vi.fn(async () => ({ source_photos: [] })) }));
 vi.mock("./monitor.server", () => ({ scanDueSources: vi.fn() }));
 vi.mock("./portal-rss.server", () => ({ publishPortalQueue: vi.fn() }));
 import { scanDueSources } from "./monitor.server";
 import { publishPortalQueue } from "./portal-rss.server";
 import { sourcePhotoBackfill } from "./source-photo.server";
+import { discoverCompanyFeeds } from "./company-feeds.server";
 import { runNewsCycle } from "./news-cycle.server";
 
 function database(acquired = true) {
@@ -46,4 +48,12 @@ it("releases the lease when recording the heartbeat fails", async () => {
   db.from.mockReturnValue({ insert: vi.fn(async () => ({ error: { message: "write unavailable" } })) } as never);
   await expect(runNewsCycle(db as never)).rejects.toThrow("Could not record news cycle");
   expect(db.rpc.mock.calls.at(-1)?.[0]).toBe("engine_release_lease");
+});
+it("keeps discovering news and publishing if catalog feed expansion fails", async () => {
+  vi.mocked(discoverCompanyFeeds).mockRejectedValueOnce(new Error("one catalog service unavailable"));
+  vi.mocked(scanDueSources).mockResolvedValue({ processed: 0, results: [] });
+  vi.mocked(publishPortalQueue).mockResolvedValue({ published: 1 } as never);
+  const result = await runNewsCycle(database() as never);
+  expect(scanDueSources).toHaveBeenCalledOnce();
+  expect(result).toMatchObject({ publishing: { published: 1 }, errors: { company_coverage: "one catalog service unavailable" } });
 });

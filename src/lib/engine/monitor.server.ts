@@ -1,5 +1,6 @@
 import { contentHash, isFeed, pageChange, toDetection, type Item } from "./pipeline";
 import { parsePortalFeed, portalOnTopic } from "./portal-rss";
+import { companyCatalog, catalogNames } from "./company-catalog.server";
 
 type Admin = Awaited<typeof import("@/integrations/supabase/client.server")>["supabaseAdmin"];
 export type { Item };
@@ -15,13 +16,13 @@ async function fetchText(url: string) {
 
 async function reference(db: Admin) {
   const [c, d, k] = await Promise.all([
-    db.from("companies").select("id,legal_name,trade_name"),
+    companyCatalog(db as never),
     db.from("company_domains").select("company_id,normalized_domain,status"),
     db.from("countries").select("id,iso_code,name_en,name_es"),
   ]);
-  const error = c.error ?? d.error ?? k.error;
+  const error = d.error ?? k.error;
   if (error) throw new Error(error.message);
-  return { cos: c.data ?? [], doms: d.data ?? [], ctry: k.data ?? [] };
+  return { cos: c, doms: d.data ?? [], ctry: k.data ?? [] };
 }
 
 const rpc = (db: Admin, fn: string, args: Record<string, unknown>) => db.rpc(fn as never, args as never) as unknown as Promise<{ data: unknown; error: { message: string } | null }>;
@@ -33,11 +34,26 @@ export async function recordDetections(db: Admin, itemId: string, runId: string,
   const rows = items.map((i) => {
     const row = toDetection(i, ref.cos.map((c) => ({ ...c, legal_name: c.legal_name ?? "" })), ref.doms, ref.ctry, channel, src?.label ?? "");
     if (!row || !portal) return row;
-    const relevant = portalOnTopic(i.title, i.text);
+    const relevant = portalOnTopic(i.title, i.text, catalogNames(ref.cos));
     return { ...row, score: relevant ? Math.max(12, row.score) : 0, explanation: relevant ? `Uploaded portal sector filter; ${row.explanation}` : "Outside the uploaded portal sector filter" };
   }).filter(Boolean);
   const { data, error } = await rpc(db, "engine_record_run", { p_item: itemId, p_run: runId, p_items: rows, p_content_hash: hash });
   if (error) throw new Error(error.message);
+  if (portal) {
+    // A previously narrow filter must not leave company news permanently labelled low.
+    const relevantUrls = rows.filter(row => row && row.score >= 12).map(row => row!.url);
+    if (relevantUrls.length) {
+      const recovered = await db.from("watch_signals").update({ relevance_label: "relevant", relevance_score: 12,
+        relevance_explanation: "Matched the sector filter or full company catalog on a new RSS scan" })
+        .eq("watchlist_item_id", itemId).eq("status", "new").eq("relevance_label", "low").is("article_id", null)
+        .in("url", relevantUrls).select("id");
+      if (recovered.error) throw new Error(recovered.error.message);
+      if (recovered.data?.length) {
+        const logged = await db.from("editorial_events").insert({ event_type: "COMPANY_CATALOG_RELEVANCE_RECOVERED", details: { source_id: itemId, recovered: recovered.data.length } });
+        if (logged.error) throw new Error(logged.error.message);
+      }
+    }
+  }
   return data as { items_found: number; new_items: number; duplicates: number; irrelevant_items: number };
 }
 
@@ -103,9 +119,14 @@ export async function scanDueSources(db: Admin, onlyId?: string, deadline = Date
   const list = (due ?? []) as { id: string; url: string; feed_url: string | null; content_hash: string | null }[];
   if (onlyId && !list.length) return { processed: 0, results: [], skipped: "source is not eligible (paused, needs credentials, blocks automation, cooling down or already running)" };
   const results = [];
-  for (const s of list) {
+  for (let index = 0; index < list.length; index += 3) {
     if (Date.now() + FETCH_TIMEOUT_MS >= deadline) break;
-    results.push({ id: s.id, ...(await runSource(db, s)) });
+    // Slow feeds cannot consume the whole discovery window before healthy ones run.
+    const batch = await Promise.all(list.slice(index, index + 3).map(async s => {
+      try { return { id: s.id, ...(await runSource(db, s)) }; }
+      catch (error) { return { id: s.id, status: "failed", error: (error as Error).message.slice(0, 300) }; }
+    }));
+    results.push(...batch);
   }
   return { processed: results.length, results };
 }
