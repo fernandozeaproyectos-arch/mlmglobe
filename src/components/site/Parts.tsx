@@ -1,4 +1,4 @@
-import { coverUrl } from "@/lib/public/seo";
+import { ArticleCover } from "./ArticleCover";
 import type { ReactNode } from "react";
 import { fmtDate, path, t, type Lang } from "@/lib/public/i18n";
 import { articleSourceNames } from "@/lib/public/article-attribution";
@@ -49,13 +49,12 @@ function Meta({ lang, a }: { lang: Lang; a: any }) {
 /** Uploaded portal feed: a full-width photo lead followed by horizontal story cards. */
 export function ArticleItem({ lang, a, size = "md", withImage = false, priority = false }: { lang: Lang; a: any; size?: "lg" | "md" | "sm"; withImage?: boolean; priority?: boolean }) {
   const href = path(lang, "news", a.slug);
-  const image = withImage && a.image_path ? coverUrl(lang, a.slug, a.image_path) : null;
   if (size === "lg") return <article className="portal-hero"><a href={href}>
-    {image && <img src={image} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} />}
+    {withImage && <ArticleCover lang={lang} slug={a.slug} imagePath={a.image_path} alt={a.image_alt ?? ""} width={a.image_width ?? 1600} height={a.image_height ?? 900} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"} />}
     <div className="portal-shade" /><div className="portal-hero-copy"><h2>{a.title}</h2><time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time></div>
   </a></article>;
   return <article className="portal-news-card"><a href={href}>
-    {image && <img src={image} alt={a.image_alt ?? ""} width={104} height={104} loading="lazy" />}
+    {withImage && <ArticleCover lang={lang} slug={a.slug} imagePath={a.image_path} alt={a.image_alt ?? ""} width={104} height={104} loading="lazy" />}
     <div className="portal-news-text"><h3>{a.title}</h3>{a.dek && <p>{a.dek.slice(0, 90)}{a.dek.length > 90 ? "…" : ""}</p>}<time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time></div>
   </a></article>;
 }

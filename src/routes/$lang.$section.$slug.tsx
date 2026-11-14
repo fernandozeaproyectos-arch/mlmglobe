@@ -1,3 +1,4 @@
+import { ArticleCover } from "@/components/site/ArticleCover";
 import type { ReactNode } from "react";
 import { coverUrl } from "@/lib/public/seo";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
@@ -109,7 +110,7 @@ function Detail() {
     return (
       <article className="portal-article">
         <div className="portal-article-cover">
-          {a.image_path && <img src={coverUrl(lang, a.slug, a.image_path)} alt={a.image_alt ?? ""} width={a.image_width ?? 1200} height={a.image_height ?? 800} />}
+          <ArticleCover lang={lang} slug={a.slug} imagePath={a.image_path} alt={a.image_alt ?? ""} width={a.image_width ?? 1200} height={a.image_height ?? 800} />
           <div className="portal-shade" /><h1>{a.title}</h1>
         </div>
         <div className="portal-article-inner">

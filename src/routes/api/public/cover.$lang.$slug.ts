@@ -2,13 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { publicDb } from "@/lib/public/db.server";
 
-/**
- * Serves ONLY the web-ready cover copy of a PUBLISHED article, and only when its rights are cleared.
- * The storage path comes from the public article view (published articles only), never from the caller,
- * so private originals and unrelated files can never be requested through this endpoint.
- */
-const APPROVED = ["owned", "licensed", "official_press_confirmed", "editorial_source"];
-
+/** Public views establish visibility before any source-photo recovery is attempted. */
 export const Route = createFileRoute("/api/public/cover/$lang/$slug")({
   server: {
     handlers: {
@@ -17,21 +11,20 @@ export const Route = createFileRoute("/api/public/cover/$lang/$slug")({
         if (!p.success) return new Response("Not found", { status: 404 });
         const db = publicDb();
         let path: string | null = null;
+        let visible = false; let editorial = false;
         for (const view of ["public_editorial_articles", "public_partner_articles"]) {
-          const { data } = await db.from(view).select("image_path").eq("article_language", p.data.lang).eq("slug", p.data.slug).maybeSingle();
-          const ip = (data as { image_path?: string | null } | null)?.image_path;
-          if (ip) { path = ip; break; }
+          const { data, error } = await db.from(view).select("image_path").eq("article_language", p.data.lang).eq("slug", p.data.slug).maybeSingle();
+          if (error) return new Response("Cover unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
+          if (data) { path = data.image_path; visible = true; editorial = view === "public_editorial_articles"; break; }
         }
-        if (!path) return new Response("Not found", { status: 404 });
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: m } = await supabaseAdmin.from("media_assets").select("rights_status,storage_path").eq("storage_path", path).maybeSingle();
-        const type = path.endsWith(".webp") ? "image/webp" : path.endsWith(".jpg") ? "image/jpeg" : path.endsWith(".png") ? "image/png" : null;
-        if (!m || !APPROVED.includes(m.rights_status as string) || m.storage_path !== path || !type) {
-          return new Response("Not found", { status: 404 });
-        }
-        const { data: blob, error } = await supabaseAdmin.storage.from("media-variants").download(path);
-        if (error || !blob) return new Response("Not found", { status: 404 });
-        return new Response(blob, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+        if (!visible) return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+        try {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { publicCover } = await import("@/lib/engine/public-cover.server");
+          const cover = await publicCover(supabaseAdmin, p.data.lang, p.data.slug, path, editorial);
+          if (cover) return new Response(cover.blob, { headers: { "Content-Type": cover.type, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+        } catch { /* Provider/database failures stay retryable and never expose internal details. */ }
+        return new Response("Cover temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
       },
     },
   },
