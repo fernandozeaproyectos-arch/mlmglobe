@@ -4,7 +4,8 @@ import { parsePortalFeed, portalBody, portalDedupeKey, portalLanguage, portalOnT
 describe("uploaded portal RSS rules", () => {
   it("keeps the owner's thirty-minute interval", () => expect(PORTAL_INTERVAL_MINUTES).toBe(30));
   it("uses the uploaded portal sector filter", () => {
-    expect(portalOnTopic("New skincare launch", "A beauty update")).toBe(true);
+    expect(portalOnTopic("New skincare launch", "A beauty update")).toBe(false);
+    expect(portalOnTopic("Mary Kay launches skincare", "A direct selling update")).toBe(true);
     expect(portalOnTopic("Railway opens", "Passenger trains start running")).toBe(false);
   });
   it("retains full feed paragraphs rather than only a short summary", () => {
