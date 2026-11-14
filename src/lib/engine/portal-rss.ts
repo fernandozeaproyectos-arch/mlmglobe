@@ -15,10 +15,10 @@ export function portalOnTopic(title: string, body: string, companyNames: string[
   // not short ambiguous fragments ("Life", "IT") or substrings inside unrelated words.
   const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const normalized = ` ${normalize(text)} `;
-  const generic = new Set(["global", "international", "health", "beauty", "natural", "network", "world", "company", "wellness"]);
+  const generic = new Set(["life", "home", "club", "group", "global", "international", "health", "beauty", "natural", "network", "world", "company", "wellness"]);
   return companyNames.some(name => {
     const term = normalize(name);
-    return term.length >= 5 && !generic.has(term) && normalized.includes(` ${term} `);
+    return term.length >= 4 && !generic.has(term) && normalized.includes(` ${term} `);
   });
 }
 export function portalParagraphs(raw: string) {

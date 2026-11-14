@@ -6,6 +6,8 @@ it("recognizes catalog companies outside the fixed keywords without matching unr
   expect(portalOnTopic("proWIN Winter opens a logistics center", "The new facility opens in June", ["proWIN Winter"])).toBe(true);
   expect(portalOnTopic("Acmeglobalized rail network", "The railway opens", ["Acme", "Global", "IT"])).toBe(false);
   expect(portalOnTopic("Racco launches a distribution center", "The company opened the facility", ["Racco"])).toBe(true);
+  expect(portalOnTopic("QNET brings emerging talent into watchmaking", "A new design partnership", ["QNET"])).toBe(true);
+  expect(portalOnTopic("Life in a seaside home", "A club meets for lunch", ["Life", "Home", "Club"])).toBe(false);
 });
 it("accepts only feed links on the company's verified HTTPS domain", () => {
   expect(advertisedCompanyFeeds('<link rel="alternate" type="application/rss+xml" href="/news/feed/"><link rel="alternate" type="application/atom+xml" href="https://evil.test/feed">', 'https://company.test/', 'company.test')).toEqual(['https://company.test/news/feed/']);

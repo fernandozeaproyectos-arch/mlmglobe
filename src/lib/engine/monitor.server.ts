@@ -77,7 +77,7 @@ export async function runSource(db: Admin, src: { id: string; url: string; feed_
       items = parsePortalFeed(body);
       // WordPress RSS defaults to ten entries. Traverse two real feed pages so
       // a few held latest items cannot hide the rest of a sector publication.
-      if (src.feed_url && /<generator>[^<]*wordpress\.org/i.test(body) && !new URL(src.feed_url).searchParams.has("paged")) {
+      if (src.feed_url && /wordpress\.org|\/wp-content\//i.test(body) && !new URL(src.feed_url).searchParams.has("paged")) {
         for (const page of [2, 3]) {
           if (Date.now() + FETCH_TIMEOUT_MS >= deadline) break;
           try {

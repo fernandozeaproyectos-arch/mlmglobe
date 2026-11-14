@@ -16,6 +16,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
   const processSignal = async (signal: Signal) => {
     const source = signal.watchlist_items;
     if (!signal.url || !source.feed_url || source.status !== "active" || source.verification_status !== "verified") return;
+    try {
     const history = await db.from("editorial_events").select("event_type,occurred_at,details").eq("signal_id", signal.id).in("event_type", ["PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE", "PORTAL_RSS_FAILED"]).order("occurred_at", { ascending: false }).limit(1);
     if (history.error) throw new Error(history.error.message);
     const prior = history.data?.[0];
@@ -23,7 +24,6 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
     const photoPending = prior?.event_type === "PORTAL_RSS_HOLD" && priorDetails?.reasons?.length === 1 && priorDetails.reasons[0] === "missing_cover";
     const catalogRecheck = prior?.event_type === "PORTAL_RSS_HOLD" && priorDetails?.reasons?.length === 1 && priorDetails.reasons[0] === "outside_sector";
     if (prior && ((!photoPending && !catalogRecheck && prior.event_type !== "PORTAL_RSS_FAILED") || Date.now() - Date.parse(prior.occurred_at) < 60_000)) return;
-    try {
       const evidence = await db.from("source_evidence").select("body_text,title,published_at,headings").eq("signal_id", signal.id).eq("content_format", "feed").contains("headings", JSON.stringify([{ policy: PORTAL_POLICY }])).eq("extraction_status", "ok").maybeSingle();
       if (evidence.error) throw new Error(evidence.error.message);
       // Never substitute saved page scraps for a feed entry. The next real scan supplies the payload.
