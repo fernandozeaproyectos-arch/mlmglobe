@@ -9,6 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 - Editorial engine rules: see `src/lib/engine/AGENTS.md` — why: scoped to that module.
+- Public covers distinguish unavailable photos (uncached HTTP 204) from infrastructure errors (503); ArticleCover fetches valid image bytes before setting src and retries pending media at bounded minute intervals — why: missing approved photographs must not trigger broken-image requests or masquerade as server outages; visibility, provenance and recovery guards remain unchanged.
 - Scheduled news uses the imported portal RSS policy via `portal-rss.server.ts` and service-role-only provenance RPCs; old drafting modules remain for existing admin operations, not scheduled publication — why: replacing editorial policy must preserve authenticated access, immutable history and honest attribution.
 - Public article bylines use ArticleByline and attached public source names, separately from authorship — why: attribution must never be inferred from author labels or linked subjects.
 - Flask archive adaptation uses private sanitized records with explicit canonical ID mappings and public links only to published articles; retain current publication, language and rights checks — why: imported status and downloaded images are not verification or licensing evidence.

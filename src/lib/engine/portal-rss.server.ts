@@ -49,6 +49,11 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
           if (assigned.error) throw new Error(assigned.error.message);
         } catch (error) { photoError = (error as Error).message.slice(0, 180); }
       }
+      // Owner rule: news is never published without its own cover photograph; it stays in Review instead.
+      if (!cover) {
+        await log("PORTAL_RSS_HOLD", signal.id, { reasons: ["missing_cover"], photo_error: photoError }, articleId);
+        results.push({ signal: signal.id, article: articleId, decision: "review", reasons: ["missing_cover"] }); continue;
+      }
       const published = await db.rpc("portal_rss_publish", { p_article: articleId });
       if (published.error) throw new Error(published.error.message);
       const publishedOk = published.data === true;
