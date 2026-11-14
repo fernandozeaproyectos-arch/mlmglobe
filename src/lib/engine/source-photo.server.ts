@@ -7,7 +7,7 @@ import { titleMatches, lostArticlePath } from "./evidence";
 import { extractHtml } from "./evidence";
 
 // Exact public hosts only, including each redirect. Never fetch arbitrary URLs from page metadata.
-const HOSTS = ["directsellingnews.com", "businessforhome.org", "amwayglobal.com", "amway.com", "newsroom.marykay.com", "marykay.com", "prnewswire.com", "businesswire.com", "globenewswire.com", "i0.wp.com", "i1.wp.com", "i2.wp.com", "i3.wp.com", "mma.prnewswire.com", "mms.businesswire.com", "ml.globenewswire.com"];
+const HOSTS = ["directsellingnews.com", "businessforhome.org", "amwayglobal.com", "amway.com", "newsroom.marykay.com", "marykay.com", "prnewswire.com", "businesswire.com", "globenewswire.com", "i0.wp.com", "i1.wp.com", "i2.wp.com", "i3.wp.com", "mma.prnewswire.com", "mmx.prnewswire.com", "mms.businesswire.com", "ml.globenewswire.com"];
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const MAX_BYTES = 8_000_000;
 export async function fetchSourceAsset(url: string, accept: string, max = MAX_BYTES, deadline = Date.now() + 15_000) {
