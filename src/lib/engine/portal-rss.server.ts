@@ -45,20 +45,21 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (created.error) throw new Error(created.error.message);
       const articleId = typeof created.data === "string" ? created.data : null;
       if (!articleId) { await log("PORTAL_RSS_DUPLICATE", signal.id, {}); results.push({ signal: signal.id, decision: "duplicate" }); continue; }
-      // Every entry gets a source-photo lookup. Transient failures retry through the archive worker; other news continues.
+      // Every entry gets a bounded lookup in its feed and original article; other news continues.
       let cover: string | null = null; let photoError: string | null = null;
-      if (Date.now() + 30_000 < deadline) {
-        try {
+      try {
           const { sourceArticlePhoto } = await import("./source-photo.server");
           cover = await sourceArticlePhoto(db, signal.id, signal.article_id ?? undefined, metadata?.image_url);
+        } catch (error) { photoError = (error as Error).message.slice(0, 180); }
+      // Owner instruction: failed real-cover searches are terminal rejection, never a review queue.
+      if (!cover) {
+        const rejected = await db.rpc("portal_rss_reject_no_cover" as never, { p_signal: signal.id, p_reason: photoError } as never);
+        if (rejected.error) throw new Error(rejected.error.message);
+        results.push({ signal: signal.id, article: articleId, decision: rejected.data === true ? "rejected" : "skipped", reasons: ["missing_real_cover"] }); continue;
+      }
+      {
           const assigned = await db.from("articles").update({ featured_image_id: cover }).eq("id", articleId);
           if (assigned.error) throw new Error(assigned.error.message);
-        } catch (error) { photoError = (error as Error).message.slice(0, 180); }
-      }
-      // Owner rule: news is never published without its own cover photograph; it stays in Review instead.
-      if (!cover) {
-        await log("PORTAL_RSS_HOLD", signal.id, { reasons: ["missing_cover"], photo_error: photoError }, articleId);
-        results.push({ signal: signal.id, article: articleId, decision: "review", reasons: ["missing_cover"] }); continue;
       }
       const published = await db.rpc("portal_rss_publish", { p_article: articleId });
       if (published.error) throw new Error(published.error.message);

@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("./source-photo.server", () => ({ sourceArticlePhoto: vi.fn(async () => "photo") }));
 import { portalQueue, publishPortalQueue } from "./portal-rss.server";
+import { sourceArticlePhoto } from "./source-photo.server";
 
 const source = { label: "Amway Newsroom", status: "active", verification_status: "verified", source_language: "es", feed_url: "https://amway.com/feed" };
 const signal = (id: string, article_id: string | null = null) => ({ id, article_id, headline: "Amway anuncia una nueva oficina", url: `https://amway.com/${id}`, source_excerpt: null, watchlist_items: source });
 function database(rows: ReturnType<typeof signal>[], failPublish = false) {
   const calls: { table: string; method: string; args: any[] }[] = [];
-  const events: any[] = []; const published = new Set<string>();
+  const events: any[] = []; const published = new Set<string>(); const rejected = new Set<string>();
   let failing = failPublish;
   const rpc = vi.fn(async (name: string, args: any) => {
     if (name === "portal_rss_create_draft") {
@@ -18,6 +19,7 @@ function database(rows: ReturnType<typeof signal>[], failPublish = false) {
       if (failing) { failing = false; return { data: null, error: { message: "temporary database failure" } }; }
       published.add(args.p_article); return { data: true, error: null };
     }
+    if (name === "portal_rss_reject_no_cover") { rejected.add(args.p_signal); return { data: true, error: null }; }
     return { data: null, error: null };
   });
   return {
@@ -27,7 +29,7 @@ function database(rows: ReturnType<typeof signal>[], failPublish = false) {
       const chain: any = new Proxy({}, { get(_, method) {
         if (method === "then") return (resolve: any) => {
           if (operation !== "select") return resolve({ error: null });
-          if (table === "watch_signals") return resolve({ data: rows.filter(row => !!row.article_id === resume && row.id > cursor && !published.has(row.article_id ?? "")).slice(0, 100), error: null });
+          if (table === "watch_signals") return resolve({ data: rows.filter(row => !rejected.has(row.id) && !!row.article_id === resume && row.id > cursor && !published.has(row.article_id ?? "")).slice(0, 100), error: null });
           if (table === "editorial_events") return resolve({ data: events.filter(event => event.signal_id === id && ["PORTAL_RSS_FAILED", "PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE"].includes(event.event_type)).slice(-1).map(event => ({ ...event, occurred_at: new Date(Date.now() - 120_000).toISOString() })), error: null });
           if (table === "source_evidence") return resolve({ data: { title: "Amway anuncia una nueva oficina", body_text: "La empresa Amway anuncia una oficina para los distribuidores.", published_at: "2026-11-13T15:00:00Z", headings: [{ language: "es" }] }, error: null });
           return resolve({ data: null, error: null });
@@ -84,4 +86,13 @@ it("retries a temporary missing-cover hold on the existing draft while preservin
   db.events.push({ signal_id: "today", event_type: "PORTAL_RSS_HOLD", details: { reasons: ["missing_cover"] } });
   expect(await publishPortalQueue(db as never, Date.now() + 120_000)).toMatchObject({ published: 1 });
   expect(db.rpc.mock.calls.filter(([name]) => name === "portal_rss_create_draft")).toHaveLength(0);
+});
+it("rejects a missing real cover without publishing it and continues with the next article", async () => {
+  vi.mocked(sourceArticlePhoto).mockRejectedValueOnce(new Error("No usable original cover"));
+  const db = database([signal("a-no-photo"), signal("b-has-photo")]);
+  const result = await publishPortalQueue(db as never, Date.now() + 120_000);
+  expect(result).toMatchObject({ published: 1, results: [{ signal: "a-no-photo", decision: "rejected" }, { signal: "b-has-photo", decision: "published" }] });
+  expect(db.rpc.mock.calls).toContainEqual(["portal_rss_reject_no_cover", { p_signal: "a-no-photo", p_reason: "No usable original cover" }]);
+  expect(db.rpc.mock.calls.filter(([name]) => name === "portal_rss_publish")).toHaveLength(1);
+  expect(await publishPortalQueue(db as never, Date.now() + 120_000)).toMatchObject({ processed: 0 });
 });

@@ -5,15 +5,25 @@ import { sourceCoverCandidates, sourceImageDimensions } from "./source-photo";
 import { checkUrl, sha256 } from "../imports/editorial-images.server";
 import { titleMatches, lostArticlePath } from "./evidence";
 import { extractHtml } from "./evidence";
+import { checkShape, dohResolver, isPrivateIp, registrable } from "../companies/site-check";
 
 // Exact public hosts only, including each redirect. Never fetch arbitrary URLs from page metadata.
 const HOSTS = ["directsellingnews.com", "businessforhome.org", "amwayglobal.com", "amway.com", "newsroom.marykay.com", "marykay.com", "prnewswire.com", "businesswire.com", "globenewswire.com", "i0.wp.com", "i1.wp.com", "i2.wp.com", "i3.wp.com", "mma.prnewswire.com", "mmx.prnewswire.com", "mms.businesswire.com", "ml.globenewswire.com"];
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const MAX_BYTES = 8_000_000;
-export async function fetchSourceAsset(url: string, accept: string, max = MAX_BYTES, deadline = Date.now() + 15_000) {
+export async function fetchSourceAsset(url: string, accept: string, max = MAX_BYTES, deadline = Date.now() + 15_000, trustedHosts: string[] = []) {
   const signal = AbortSignal.timeout(Math.max(1, Math.min(15_000, deadline - Date.now())));
   for (let hop = 0; hop < 4; hop++) {
-    checkUrl(url, HOSTS);
+    // Old RSS links often still say http. Only upgrade to HTTPS on the same host.
+    const parsed = new URL(url); if (parsed.protocol === "http:") parsed.protocol = "https:";
+    url = parsed.href;
+    checkUrl(url, [...HOSTS, ...trustedHosts]);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    if (!HOSTS.includes(host)) {
+      checkShape(url);
+      const addresses = await dohResolver()(parsed.hostname);
+      if (!addresses.length || addresses.some(isPrivateIp)) throw new Error("Source cover host has no public address");
+    }
     const response = await fetch(url, { redirect: "manual", signal, headers: { accept, "user-agent": "MLMGlobe/1.0 (+editorial source cover)" } });
     if ([301,302,303,307,308].includes(response.status)) {
       const location = response.headers.get("location");
@@ -62,7 +72,7 @@ function validatePhotograph(bytes: Uint8Array) {
 export async function sourceArticlePhoto(db: any, signalId: string | null, articleId?: string, feedImage?: string | null): Promise<string> {
   let signal: any = null;
   if (signalId) {
-    const result = await db.from("watch_signals").select("id,url,headline,watchlist_items(label,status,verification_status)").eq("id", signalId).maybeSingle();
+    const result = await db.from("watch_signals").select("id,url,headline,watchlist_items(label,status,verification_status,normalized_hostname)").eq("id", signalId).maybeSingle();
     if (result.error) throw new Error(result.error.message);
     signal = result.data;
   }
@@ -79,11 +89,14 @@ export async function sourceArticlePhoto(db: any, signalId: string | null, artic
     if (source.error) throw new Error(source.error.message);
     if (source.data?.verification_status === "verified") signal = {
       url: source.data.url, headline: source.data.source_title,
-      watchlist_items: { label: source.data.publication_name, status: "active", verification_status: "verified" },
+      watchlist_items: { label: source.data.publication_name, status: "active", verification_status: "verified", normalized_hostname: new URL(source.data.url).hostname.replace(/^www\./, "") },
     };
   }
   if (!signal?.url || !signal.headline || signal.watchlist_items?.verification_status !== "verified" || (!articleId && signal.watchlist_items?.status !== "active"))
     throw new Error("No verified originating source for this article photograph");
+  const officialHost = signal.watchlist_items.normalized_hostname?.replace(/^www\./, "");
+  const sourceHost = new URL(signal.url).hostname.replace(/^www\./, "");
+  const trustedHosts: string[] = officialHost && sourceHost === officialHost ? [officialHost] : [];
   const { data: existing, error: lookupError } = await db.from("media_assets").select("id,rights_internal_notes,processing_status,rights_status,storage_path").eq("image_source", signal.url);
   if (lookupError) throw new Error(lookupError.message);
   for (const media of existing ?? []) {
@@ -108,7 +121,7 @@ export async function sourceArticlePhoto(db: any, signalId: string | null, artic
   const candidates: { url: string; page: string; credit: string }[] = [];
   if (feedImage) candidates.push({ url: feedImage, page: signal.url, credit: signal.watchlist_items.label });
   try {
-    const page = await fetchSourceAsset(signal.url, "text/html", 3_000_000, Math.min(deadline, Date.now() + 10_000));
+    const page = await fetchSourceAsset(signal.url, "text/html", 3_000_000, Math.min(deadline, Date.now() + 10_000), trustedHosts);
     const html = new TextDecoder().decode(page.bytes);
     const article = extractHtml(html, page.url);
     if (lostArticlePath(signal.url, page.url) || !titleMatches(article.title, signal.headline))
@@ -120,7 +133,9 @@ export async function sourceArticlePhoto(db: any, signalId: string | null, artic
     if (Date.now() >= deadline) break;
     const uploaded: string[] = [];
     try {
-      const image = await fetchSourceAsset(candidate.url, "image/jpeg,image/png,image/webp", MAX_BYTES, deadline);
+      const imageHost = new URL(candidate.url).hostname.replace(/^www\./, "");
+      const imageHosts = trustedHosts.length && registrable(imageHost) === registrable(sourceHost) ? [...trustedHosts, imageHost] : trustedHosts;
+      const image = await fetchSourceAsset(candidate.url, "image/jpeg,image/png,image/webp", MAX_BYTES, deadline, imageHosts);
       const dimensions = validatePhotograph(image.bytes);
       const id = crypto.randomUUID();
       const path = `${id}/article.${dimensions.mime === "image/png" ? "png" : dimensions.mime === "image/webp" ? "webp" : "jpg"}`;

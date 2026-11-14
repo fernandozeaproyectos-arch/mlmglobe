@@ -15,7 +15,7 @@ private DNS addresses, credentials, oversized responses and slow requests are re
 Progress persists in the service-only company_feed_discovery table. Existing source
 pauses remain intact. Discovery failure does not stop monitoring, photo recovery or
 publication. Monitoring handles three sources concurrently within its existing budget.
-Fresh scans can reclassify old unlinked low-relevance entries using the full catalog;
+A failed original-cover lookup rejects that story automatically, retires its unpublished draft and discards its signal with an audit reason. It does not wait in an image queue. New publications also require a real stored article-cover file at the database trigger. Fresh scans can reclassify old unlinked low-relevance entries using the full catalog;
 only outside-sector-only holds are reevaluated. Retired articles, duplicates and
 substantive editorial holds stay excluded. Instagram retains its two-hour schedule.
 
