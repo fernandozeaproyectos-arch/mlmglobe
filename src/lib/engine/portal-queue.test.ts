@@ -78,3 +78,10 @@ it("stops discovery when insufficient time remains for a cover and publication",
   for await (const row of portalQueue(db as never, Date.now() + 10_000)) ids.push(row.id);
   expect(ids).toEqual([]); expect(db.calls).toEqual([]);
 });
+
+it("retries a temporary missing-cover hold on the existing draft while preserving editorial holds", async () => {
+  const db = database([signal("today", "existing-draft")]);
+  db.events.push({ signal_id: "today", event_type: "PORTAL_RSS_HOLD", details: { reasons: ["missing_cover"] } });
+  expect(await publishPortalQueue(db as never, Date.now() + 120_000)).toMatchObject({ published: 1 });
+  expect(db.rpc.mock.calls.filter(([name]) => name === "portal_rss_create_draft")).toHaveLength(0);
+});

@@ -14,10 +14,12 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
     if (results.length >= 20 || Date.now() + 35_000 >= deadline) break;
     const source = signal.watchlist_items;
     if (!signal.url || !source.feed_url || source.status !== "active" || source.verification_status !== "verified") continue;
-    const history = await db.from("editorial_events").select("event_type,occurred_at").eq("signal_id", signal.id).in("event_type", ["PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE", "PORTAL_RSS_FAILED"]).order("occurred_at", { ascending: false }).limit(1);
+    const history = await db.from("editorial_events").select("event_type,occurred_at,details").eq("signal_id", signal.id).in("event_type", ["PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE", "PORTAL_RSS_FAILED"]).order("occurred_at", { ascending: false }).limit(1);
     if (history.error) throw new Error(history.error.message);
     const prior = history.data?.[0];
-    if (prior && (prior.event_type !== "PORTAL_RSS_FAILED" || Date.now() - Date.parse(prior.occurred_at) < 60_000)) continue;
+    const priorDetails = prior?.details as { reasons?: string[] } | null | undefined;
+    const photoPending = prior?.event_type === "PORTAL_RSS_HOLD" && priorDetails?.reasons?.length === 1 && priorDetails.reasons[0] === "missing_cover";
+    if (prior && ((!photoPending && prior.event_type !== "PORTAL_RSS_FAILED") || Date.now() - Date.parse(prior.occurred_at) < 60_000)) continue;
     try {
       const evidence = await db.from("source_evidence").select("body_text,title,published_at,headings").eq("signal_id", signal.id).eq("content_format", "feed").contains("headings", JSON.stringify([{ policy: PORTAL_POLICY }])).eq("extraction_status", "ok").maybeSingle();
       if (evidence.error) throw new Error(evidence.error.message);
