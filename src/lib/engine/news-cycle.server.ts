@@ -17,7 +17,7 @@ export async function runNewsCycle(db: SupabaseClient) {
   };
   try {
     await stage("monitor", async () => {
-      const result = await scanDueSources(db as never);
+      const result = await scanDueSources(db as never, undefined, Math.min(deadline, Date.now() + 60_000));
       stages["monitor"] = result;
       if (result.results.length && result.results.every((source) => source.status === "failed"))
         throw new Error("All attempted news sources failed; continuing the existing publication queue");

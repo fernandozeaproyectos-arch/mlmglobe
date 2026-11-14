@@ -95,14 +95,33 @@ export async function tick(db: Admin, onlyId?: string) {
 }
 
 /** The scheduled cycle already owns the engine lease; manual runs use tick(). */
-export async function scanDueSources(db: Admin, onlyId?: string) {
+export async function scanDueSources(db: Admin, onlyId?: string, deadline = Date.now() + 120_000) {
+  // A terminated worker must not leave its source permanently excluded by the one-running index.
+  await recoverStaleSourceRuns(db);
   const { data: due, error } = await rpc(db, "engine_due_items", { p_limit: BATCH, p_only: onlyId ?? null });
   if (error) throw new Error(error.message);
   const list = (due ?? []) as { id: string; url: string; feed_url: string | null; content_hash: string | null }[];
   if (onlyId && !list.length) return { processed: 0, results: [], skipped: "source is not eligible (paused, needs credentials, blocks automation, cooling down or already running)" };
   const results = [];
   for (const s of list) {
+    if (Date.now() + FETCH_TIMEOUT_MS >= deadline) break;
     results.push({ id: s.id, ...(await runSource(db, s)) });
   }
   return { processed: results.length, results };
+}
+
+
+/** The caller owns the engine lease. Normal source requests take at most 15s;
+ * only runs older than fifteen minutes are abandoned, never an active request.
+ */
+export async function recoverStaleSourceRuns(db: Admin) {
+  const result = await db.from("monitoring_runs").update({ status: "failed", completed_at: new Date().toISOString(),
+    error_message: "Previous monitoring worker interrupted; source eligible for the next scheduled retry", errors: 1 })
+    .in("status", ["queued", "running"]).lt("started_at", new Date(Date.now() - 15 * 60_000).toISOString()).select("id");
+  if (result.error) throw new Error(result.error.message);
+  if (result.data?.length) {
+    const logged = await db.from("editorial_events").insert({ event_type: "RSS_INTERRUPTED_RUNS_RECOVERED", details: { recovered: result.data.length } });
+    if (logged.error) throw new Error(logged.error.message);
+  }
+  return result.data?.length ?? 0;
 }

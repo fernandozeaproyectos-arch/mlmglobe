@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
             sec = { error: (e as Error).message.slice(0, 200) };
           }
         }
-        return Response.json({ newsroom_version: "rss-portal-v1", ...result, sec }, { status: "failed" in result && result.failed ? 500 : 200 });
+        return Response.json({ newsroom_version: "rss-portal-recovery-v2", ...result, sec }, { status: "failed" in result && result.failed ? 500 : 200 });
       },
     },
   },

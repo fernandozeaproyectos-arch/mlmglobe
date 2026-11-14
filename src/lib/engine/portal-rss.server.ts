@@ -2,20 +2,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { portalBody, portalLanguage, portalOnTopic, portalSafetyHold, PORTAL_POLICY } from "./portal-rss";
 
 type Source = { label: string; status: string; verification_status: string; source_language: string | null; feed_url: string | null; verified_by: string | null; verified_at: string | null };
-type Signal = { id: string; headline: string; url: string; source_excerpt: string | null; watchlist_items: Source };
+type Signal = { article_id?: string | null; id: string; headline: string; url: string; source_excerpt: string | null; watchlist_items: Source };
 /** Uploaded portal flow: approved feed -> sector filter -> exact dedupe -> attributed text -> publication. */
 export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
   const log = async (event_type: string, signal_id: string, details: Record<string, unknown>, article_id?: string) => {
     const result = await db.from("editorial_events").insert({ event_type, signal_id, article_id: article_id ?? null, details: { policy: PORTAL_POLICY, ai_calls: 0, ...details } });
     if (result.error) throw new Error(result.error.message);
   };
-  const candidates = await db.from("watch_signals").select("id,headline,url,source_excerpt,watchlist_items!inner(label,status,verification_status,source_language,feed_url,verified_by,verified_at)")
-    .eq("status", "new").is("article_id", null).eq("requires_legal_review", false).eq("relevance_label", "relevant")
-    .order("observed_at", { ascending: false }).limit(100);
-  if (candidates.error) throw new Error(candidates.error.message);
-  const signals = (candidates.data ?? []) as unknown as Signal[];
   const results: Record<string, unknown>[] = [];
-  for (const signal of signals) {
+  for await (const signal of portalQueue(db, deadline)) {
     if (results.length >= 20 || Date.now() + 35_000 >= deadline) break;
     const source = signal.watchlist_items;
     if (!signal.url || !source.feed_url || source.status !== "active" || source.verification_status !== "verified") continue;
@@ -39,7 +34,8 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       }
       const paragraphs = body.split(/\n+/).filter((paragraph) => paragraph.trim());
       const html = portalBody(paragraphs, source.label, signal.url, language);
-      const created = await db.rpc("portal_rss_create_draft", { p_signal: signal.id, p_language: language, p_title: title, p_body: html, p_source_body: body, p_source_date: evidence.data.published_at ?? null });
+      // A transient failure after creation must resume the same draft, not abandon it or create a duplicate.
+      const created = signal.article_id ? { data: signal.article_id, error: null } : await db.rpc("portal_rss_create_draft", { p_signal: signal.id, p_language: language, p_title: title, p_body: html, p_source_body: body, p_source_date: evidence.data.published_at ?? null });
       if (created.error) throw new Error(created.error.message);
       const articleId = typeof created.data === "string" ? created.data : null;
       if (!articleId) { await log("PORTAL_RSS_DUPLICATE", signal.id, {}); results.push({ signal: signal.id, decision: "duplicate" }); continue; }
@@ -48,7 +44,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (Date.now() + 30_000 < deadline) {
         try {
           const { sourceArticlePhoto } = await import("./source-photo.server");
-          cover = await sourceArticlePhoto(db, signal.id, undefined, metadata?.image_url);
+          cover = await sourceArticlePhoto(db, signal.id, signal.article_id ?? undefined, metadata?.image_url);
           const assigned = await db.from("articles").update({ featured_image_id: cover }).eq("id", articleId);
           if (assigned.error) throw new Error(assigned.error.message);
         } catch (error) { photoError = (error as Error).message.slice(0, 180); }
@@ -80,4 +76,31 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
     }
   }
   return { policy: PORTAL_POLICY, processed: results.length, published: results.filter((result) => result["decision"] === "published").length, results, ai_calls: 0 };
+}
+
+/** Recover linked portal drafts first, then traverse the entire new-signal queue.
+ * Pagination is ordered by an immutable unique ID and bounded by the cycle deadline.
+ * Published articles and editorial holds never re-enter automated publication.
+ */
+export async function* portalQueue(db: SupabaseClient, deadline: number): AsyncGenerator<Signal> {
+  for (const resume of [true, false]) {
+    let cursor: string | null = null;
+    while (Date.now() + 35_000 < deadline) {
+      const fields = "id,article_id,headline,url,source_excerpt,watchlist_items!inner(label,status,verification_status,source_language,feed_url,verified_by,verified_at)";
+      let query = db.from("watch_signals").select(resume ? `${fields},articles!inner(state,rss_policy)` : fields)
+        .eq("status", "new").eq("requires_legal_review", false).eq("relevance_label", "relevant");
+      query = resume ? query.not("article_id", "is", null).eq("articles.rss_policy", PORTAL_POLICY).in("articles.state", ["draft", "in_review"])
+        : query.is("article_id", null);
+      if (cursor) query = query.gt("id", cursor);
+      const page = await query.order("id").limit(100);
+      if (page.error) throw new Error(page.error.message);
+      const rows = (page.data ?? []) as unknown as Signal[];
+      for (const row of rows) {
+        if (Date.now() + 35_000 >= deadline) return;
+        yield row;
+      }
+      if (rows.length < 100) break;
+      cursor = rows[rows.length - 1]!.id;
+    }
+  }
 }
