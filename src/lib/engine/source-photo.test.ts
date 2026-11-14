@@ -10,6 +10,18 @@ const photo = png({ width: 600, height: 400, channels: 3, data: Uint8Array.from(
 const legacyPhoto = png({width:600,height:400,channels:3,data:Uint8Array.from({length:600*400*3},(_,i)=>(i*71+Math.floor(i/13)*97)%256)});
 const html = `<html><head><title>${headline}</title><meta property="og:image" content="${imageUrl}"></head><body><article><h1>${headline}</h1><p>Plexus celebrates 50 million meals donated. ${"The company describes its meal donation program and its participating employees. ".repeat(5)}</p></article></body></html>`;
 afterEach(() => vi.unstubAllGlobals());
+it("upgrades an old publisher HTTP link to the same HTTPS article", async () => {
+  const fetcher = vi.fn(async (_input: string | URL | Request) => new Response(new Uint8Array(photo).buffer));
+  vi.stubGlobal('fetch', fetcher);
+  await fetchSourceAsset(imageUrl.replace('https:', 'http:'), 'image/png');
+  expect(fetcher.mock.calls[0]?.[0]).toBe(imageUrl);
+});
+it("requires public DNS for newly verified company photo hosts", async () => {
+  const fetcher = vi.fn(async (_input: string | URL | Request) => Response.json({ Answer: [{ type: 1, data: '127.0.0.1' }] }));
+  vi.stubGlobal('fetch', fetcher);
+  await expect(fetchSourceAsset('https://newcompany.test/photo.jpg', 'image/jpeg', 1000, Date.now()+5000, ['newcompany.test'])).rejects.toThrow('public address');
+  expect(fetcher.mock.calls.every(call => String(call[0]).startsWith('https://cloudflare-dns.com/'))).toBe(true);
+});
 it("extracts the actual article image, rejects logos and resolves relative URLs", () => {
   expect(sourceCoverCandidates(`<meta content="/images/source.jpg?a=1&amp;b=2" property="og:image"><meta name="twitter:image" content="/logo.png">`, page, "DSN")).toEqual([{ url:"https://directsellingnews.com/images/source.jpg?a=1&b=2", page, credit:"DSN" }]);
 });
