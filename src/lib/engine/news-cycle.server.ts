@@ -3,7 +3,7 @@ import { scanDueSources } from "./monitor.server";
 import { publishPortalQueue } from "./portal-rss.server";
 
 /** One lease covers discovery and publication. Failures in discovery never discard the existing queue. */
-export async function runNewsCycle(db: SupabaseClient) {
+export async function runNewsCycle(db: SupabaseClient, onlySource?: string) {
   const holder = crypto.randomUUID();
   const { data: acquired, error: leaseError } = await db.rpc("engine_acquire_lease", { p_holder: holder, p_seconds: 600 });
   if (leaseError) throw new Error(leaseError.message);
@@ -18,7 +18,7 @@ export async function runNewsCycle(db: SupabaseClient) {
   try {
     await stage("company_coverage", () => import("./company-feeds.server").then(module => module.discoverCompanyFeeds(db)));
     await stage("monitor", async () => {
-      const result = await scanDueSources(db as never, undefined, Math.min(deadline, Date.now() + 45_000));
+      const result = await scanDueSources(db as never, onlySource, Math.min(deadline, Date.now() + 45_000));
       stages["monitor"] = result;
       if (result.results.length && result.results.every((source) => source.status === "failed"))
         throw new Error("All attempted news sources failed; continuing the existing publication queue");

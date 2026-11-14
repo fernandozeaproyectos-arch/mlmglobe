@@ -64,7 +64,7 @@ export async function startRun(db: Admin, itemId: string) {
   return data.id;
 }
 
-export async function runSource(db: Admin, src: { id: string; url: string; feed_url: string | null; content_hash: string | null }) {
+export async function runSource(db: Admin, src: { id: string; url: string; feed_url: string | null; content_hash: string | null }, deadline = Date.now() + 45_000) {
   const t0 = Date.now();
   const runId = await startRun(db, src.id);
   if (!runId) return { status: "skipped", reason: "already running" };
@@ -72,7 +72,26 @@ export async function runSource(db: Admin, src: { id: string; url: string; feed_
     const { body, type } = await fetchText(src.feed_url ?? src.url);
     let items: Item[]; let hash: string | null = null;
     const portal = isFeed(type, body);
-    if (portal) items = parsePortalFeed(body);
+    const pageErrors: string[] = [];
+    if (portal) {
+      items = parsePortalFeed(body);
+      // WordPress RSS defaults to ten entries. Traverse two real feed pages so
+      // a few held latest items cannot hide the rest of a sector publication.
+      if (src.feed_url && /<generator>[^<]*wordpress\.org/i.test(body) && !new URL(src.feed_url).searchParams.has("paged")) {
+        for (const page of [2, 3]) {
+          if (Date.now() + FETCH_TIMEOUT_MS >= deadline) break;
+          try {
+            const url = new URL(src.feed_url); url.searchParams.set("paged", String(page));
+            const next = await fetchText(url.href);
+            if (!isFeed(next.type, next.body)) break;
+            const entries = parsePortalFeed(next.body);
+            if (!entries.length) break;
+            items.push(...entries);
+          } catch (error) { pageErrors.push((error as Error).message.slice(0, 180)); }
+        }
+        items = [...new Map(items.map(item => [item.url, item])).values()];
+      }
+    }
     else { const p = pageChange(body, src.url, src.content_hash); items = p.items; hash = p.hash; }
     const stats = await recordDetections(db, src.id, runId, items, "monitor", hash, portal);
     // Save the actual feed payload separately from page evidence; it is not a verified full-page extraction.
@@ -89,7 +108,7 @@ export async function runSource(db: Admin, src: { id: string; url: string; feed_
         if (stored.error) throw new Error(stored.error.message);
       }
     }
-    return { status: "completed", run_id: runId, ms: Date.now() - t0, ...stats, error: null };
+    return { status: "completed", run_id: runId, ms: Date.now() - t0, ...stats, error: null, page_errors: pageErrors };
   } catch (e) {
     const msg = (e as Error).message.slice(0, 500);
     const { data: failures } = await rpc(db, "engine_record_failure", { p_item: src.id, p_run: runId, p_message: msg });
@@ -123,7 +142,7 @@ export async function scanDueSources(db: Admin, onlyId?: string, deadline = Date
     if (Date.now() + FETCH_TIMEOUT_MS >= deadline) break;
     // Slow feeds cannot consume the whole discovery window before healthy ones run.
     const batch = await Promise.all(list.slice(index, index + 3).map(async s => {
-      try { return { id: s.id, ...(await runSource(db, s)) }; }
+      try { return { id: s.id, ...(await runSource(db, s, deadline)) }; }
       catch (error) { return { id: s.id, status: "failed", error: (error as Error).message.slice(0, 300) }; }
     }));
     results.push(...batch);

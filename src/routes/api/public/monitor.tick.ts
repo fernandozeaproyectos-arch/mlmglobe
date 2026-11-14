@@ -15,9 +15,13 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
           if (denied) return denied;
         }
         const { runNewsCycle } = await import("@/lib/engine/news-cycle.server");
+        const input = await request.json().catch(() => null);
+        const sourceId = input?.source_id;
+        if (sourceId !== undefined && (typeof sourceId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sourceId)))
+          return Response.json({ error: "Invalid source ID" }, { status: 400 });
         let result: Awaited<ReturnType<typeof runNewsCycle>>;
         try {
-          result = await runNewsCycle(supabaseAdmin as never);
+          result = await runNewsCycle(supabaseAdmin as never, sourceId);
         } catch (e) {
           await supabaseAdmin.from("editorial_events").insert({ event_type: "NEWS_CYCLE_FAILED", details: { error: (e as Error).message.slice(0, 300), stage: "news_cycle" } } as never);
           return Response.json({ error: "News cycle failed" }, { status: 500 });
@@ -32,7 +36,7 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
             sec = { error: (e as Error).message.slice(0, 200) };
           }
         }
-        return Response.json({ newsroom_version: "company-catalog-real-covers-v3", ...result, sec }, { status: "failed" in result && result.failed ? 500 : 200 });
+        return Response.json({ newsroom_version: "company-catalog-photo-batch-v4", ...result, sec }, { status: "failed" in result && result.failed ? 500 : 200 });
       },
     },
   },

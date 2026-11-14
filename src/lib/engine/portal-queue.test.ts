@@ -96,3 +96,19 @@ it("rejects a missing real cover without publishing it and continues with the ne
   expect(db.rpc.mock.calls.filter(([name]) => name === "portal_rss_publish")).toHaveLength(1);
   expect(await publishPortalQueue(db as never, Date.now() + 120_000)).toMatchObject({ processed: 0 });
 });
+it("caps concurrent successful publications at ten and reports the real batch count", async () => {
+  const db = database(Array.from({ length: 15 }, (_, index) => signal(String(index).padStart(2, '0'))));
+  const result = await publishPortalQueue(db as never, Date.now() + 120_000);
+  expect(result).toMatchObject({ target: 10, minimum_target: 5, target_met: true, published: 10 });
+  expect(db.rpc.mock.calls.filter(([name]) => name === 'portal_rss_publish')).toHaveLength(10);
+});
+it("continues publishing another story while one original-photo download is slow", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(sourceArticlePhoto).mockImplementationOnce(async () => { await gate; return 'photo'; });
+  const db = database([signal('a-slow'), signal('b-fast')]);
+  const pending = publishPortalQueue(db as never, Date.now()+120_000);
+  try { await vi.waitFor(() => expect(db.rpc.mock.calls).toContainEqual(['portal_rss_publish', { p_article: 'article-b-fast' }])); }
+  finally { release(); }
+  expect(await pending).toMatchObject({ published: 2, target_met: false });
+});

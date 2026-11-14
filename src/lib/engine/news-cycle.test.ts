@@ -43,7 +43,7 @@ it("does no work when another cycle owns the lease", async () => {
 });
 it("releases the lease when recording the heartbeat fails", async () => {
   vi.mocked(scanDueSources).mockResolvedValue({ processed: 0, results: [] });
-  vi.mocked(publishPortalQueue).mockResolvedValue({ policy: "rss-portal-v1", processed: 0, published: 0, results: [], ai_calls: 0 });
+  vi.mocked(publishPortalQueue).mockResolvedValue({ policy: "rss-portal-v1", target: 10, minimum_target: 5, target_met: false, processed: 0, published: 0, results: [], ai_calls: 0 });
   const db = database();
   db.from.mockReturnValue({ insert: vi.fn(async () => ({ error: { message: "write unavailable" } })) } as never);
   await expect(runNewsCycle(db as never)).rejects.toThrow("Could not record news cycle");

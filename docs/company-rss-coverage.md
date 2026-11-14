@@ -23,3 +23,11 @@ Apply 20261114000300_company_feed_coverage.sql and deploy the matching applicati
 Verify company_coverage in the authenticated response and private discovery records.
 The catalog is traversed progressively: this is not a claim that all 1,030 websites
 have already been visited or that each has RSS. Verify actual publication separately.
+
+## Photo-backed batches
+
+The owner requests 5–10 actual canonical publications per half-hour run. Three story workers share the existing engine lease, claim at most ten publication slots and may make up to sixty decisions within the cycle deadline. Rejections, translations, duplicates and HTTP success never count as new canonical publications. The response reports target, minimum_target, target_met and the actual published count. A slow photo lookup cannot block the other workers.
+
+WordPress sources read the main RSS feed and up to two additional real feed pages within the existing monitoring budget; failures on a secondary page do not discard the main feed. The authenticated monitor accepts an optional UUID source_id for an owner-requested immediate scan, still using engine_due_items eligibility and the same lease. Anonymous callers cannot force a scan.
+
+On November 14 the existing approved Business For Home source was connected to its public RSS after an HTTP 200 response containing actual feed items. Failures inherited from the old homepage monitor were reset only after that successful feed verification. Other source pauses and credential exclusions remain untouched. The RSS draft slug migration trims after truncation and supplies a safe fallback for non-Latin headlines, retaining every existing article URL.
