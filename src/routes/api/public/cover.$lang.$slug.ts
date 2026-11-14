@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { publicDb } from "@/lib/public/db.server";
+import { coverResponse } from "@/lib/engine/cover-response";
 
 /** Public views establish visibility before any source-photo recovery is attempted. */
 export const Route = createFileRoute("/api/public/cover/$lang/$slug")({
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/api/public/cover/$lang/$slug")({
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { publicCover } = await import("@/lib/engine/public-cover.server");
           const cover = await publicCover(supabaseAdmin, p.data.lang, p.data.slug, path, editorial);
-          if (cover) return new Response(cover.blob, { headers: { "Content-Type": cover.type, "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+          return coverResponse(cover);
         } catch { /* Provider/database failures stay retryable and never expose internal details. */ }
         return new Response("Cover temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } });
       },
