@@ -29,11 +29,11 @@ it("blocks a source-image redirect to private hosts before making the second req
   await expect(fetchSourceAsset(imageUrl,'image/jpeg')).rejects.toThrow('host not authorized');
   expect(fetch).toHaveBeenCalledTimes(1);
 });
-function database(options: { insertError?: boolean; generic?: boolean; articles?: any[]; history?: any[]; noSignal?: boolean } = {}) {
+function database(options: { insertError?: boolean; generic?: boolean; articles?: any[]; history?: any[]; noSignal?: boolean; downloadError?: boolean; existingMedia?: any[]; feedImage?: string } = {}) {
   const queries: any[] = []; const uploads: any[] = []; const removes = vi.fn(async()=>({error:null}));
   const db = {
     queries,uploads,removes,
-    storage:{from:()=>({upload:async (...args:any[])=>{uploads.push(args);return {error:null};},download:async()=>({data:new Blob([new Uint8Array(legacyPhoto).buffer]),error:null}),remove:removes})},
+    storage:{from:()=>({upload:async (...args:any[])=>{uploads.push(args);return {error:null};},download:async()=>({data:options.downloadError?null:new Blob([new Uint8Array(legacyPhoto).buffer]),error:options.downloadError?{message:"Object not found"}:null}),remove:removes})},
     from(table:string) {
       let action='select'; const calls:any[]=[]; queries.push({table,calls});
       const chain:any = new Proxy({}, {get(_,key){
@@ -43,7 +43,8 @@ function database(options: { insertError?: boolean; generic?: boolean; articles?
           if(table==='watch_signals') return resolve({data:options.noSignal?null:{id:'signal',url:page,headline,watchlist_items:{label:'Direct Selling News',status:'active',verification_status:'verified'}},error:null});
           if(table==='sources') return resolve({data:{url:page,source_title:headline,publication_name:'Direct Selling News',verification_status:'verified'},error:null});
           if(table==='editorial_events') return resolve({data:options.history??[],error:null});
-          if(table==='media_assets') return resolve({data:[],error:null});
+          if(table==='media_assets') return resolve({data:options.existingMedia??[],error:null});
+          if(table==='source_evidence') return resolve({data:{headings:[{image_url:options.feedImage}]},error:null});
           if(table==='articles') {
             if(calls.some((c:any)=>c[0]==='select'&&c[1]==='primary_source_id'))return resolve({data:{primary_source_id:'source'},error:null});
             const range=calls.find((c:any)=>c[0]==='range');
@@ -101,7 +102,7 @@ it("repairs a standalone Spanish article beyond the first hundred rows from its 
   mockSource();const articles:any[]=Array.from({length:100},(_,i)=>({id:`real-${i}`,featured_image_id:`photo-${i}`,media_assets:{rights_internal_notes:'{"provider":"article_source"}'}}));
   articles.push({id:'older-es',featured_image_id:'a1b2c3d4-0000-4000-8000-000000000208'});
   const db=database({articles,noSignal:true});const result=await sourcePhotoBackfill(db);
-  expect(result).toMatchObject({scanned:101,remaining:0,complete:true,source_photos:[{article:'older-es',repaired:true}]});
+  expect(result).toMatchObject({scanned:101,remaining:92,complete:false,source_photos:[{article:'older-es',repaired:true}]});
   const row=db.queries.find(q=>q.table==='media_assets'&&q.calls.some((c:any)=>c[0]==='insert')).calls.find((c:any)=>c[0]==='insert')[1];
   expect(JSON.parse(row.rights_internal_notes)).toMatchObject({article_id:'older-es',signal_id:null});
   expect(db.queries.filter(q=>q.table==='articles').some(q=>q.calls.some((c:any)=>c[0]==='range'&&c[1]===100))).toBe(true);
@@ -125,3 +126,30 @@ it("rejects a flat source sharing image instead of replacing one generic cover w
   const db=database();await expect(sourceArticlePhoto(db,'signal')).rejects.toThrow('simple background');expect(db.uploads).toHaveLength(0);
 });
 
+
+it("recovers a feed-only cover for an already published story when the original page is unavailable", async () => {
+  const fetch=vi.fn(async (url:any) => String(url)===page ? new Response("unavailable",{status:503}) : new Response(new Uint8Array(photo).buffer));
+  vi.stubGlobal('fetch',fetch);
+  const db=database({feedImage:imageUrl});
+  expect(await sourcePhotoBackfill(db,1)).toMatchObject({source_photos:[{repaired:true}]});
+  expect(db.uploads).toHaveLength(1);
+});
+it("downloads a fresh source photo instead of reusing a ready media row whose file is missing", async () => {
+  mockSource();
+  const db=database({downloadError:true,existingMedia:[{id:'broken-photo',storage_path:'missing.jpg',processing_status:'ready',rights_status:'editorial_source',rights_internal_notes:JSON.stringify({provider:'article_source',signal_id:'signal'})}]});
+  expect(await sourceArticlePhoto(db,'signal')).not.toBe('broken-photo');
+  expect(db.uploads).toHaveLength(1);
+});
+it("audits and repairs broken covers even when they were previously downloaded from the source", async () => {
+  mockSource();
+  const db=database({downloadError:true,articles:[{id:'article',featured_image_id:'broken-photo',media_assets:{storage_path:'missing.jpg',mime_type:'image/jpeg',rights_status:'editorial_source',processing_status:'ready',rights_internal_notes:'{"provider":"article_source"}'}}]});
+  expect(await sourcePhotoBackfill(db)).toMatchObject({complete:true,source_photos:[{article:'article',repaired:true}]});
+});
+it("finds the original lead photo in lazy-loading markup and responsive image sets", () => {
+  const markup='<article><figure><img src="/placeholder.png" data-lazy-src="/original.jpg" data-srcset="/small.jpg 400w, /large.jpg 1200w"></figure></article>';
+  expect(sourceCoverCandidates(markup,page,'DSN').map(x=>new URL(x.url).pathname)).toEqual(['/original.jpg','/large.jpg','/small.jpg']);
+});
+it("tries the article photo after a broken social-sharing image", async () => {
+  vi.stubGlobal('fetch',vi.fn(async (url:any)=> String(url)===page ? new Response(html.replace('</article>', '<figure><img data-original="/real-photo.jpg"></figure></article>')) : String(url)===imageUrl ? new Response('gone',{status:404}) : new Response(new Uint8Array(photo).buffer)));
+  const db=database();expect(await sourceArticlePhoto(db,'signal')).toBeTruthy();expect(db.uploads).toHaveLength(1);
+});

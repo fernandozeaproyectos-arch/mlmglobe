@@ -49,7 +49,7 @@ export function parsePortalFeed(xml: string): PortalItem[] {
     const paragraphs = portalParagraphs(raw);
     const text = paragraphs.join("\n").slice(0, 100_000);
     const published = strip(tag(block, "pubDate") ?? tag(block, "published") ?? tag(block, "updated") ?? "");
-    const enclosure = block.match(/<(?:enclosure|media:content)\b[^>]*(?:url|href)=["']([^"']+)["']/i)?.[1];
+    const enclosure = block.match(/<(?:enclosure|media:content|media:thumbnail)\b[^>]*(?:url|href)=["']([^"']+)["']/i)?.[1];
     const embedded = decode(raw).match(/<img\b[^>]*src=["']([^"']+)["']/i)?.[1];
     let imageUrl: string | null = null;
     try { if (enclosure || embedded) imageUrl = new URL((enclosure ?? embedded ?? "").replace(/&amp;/g, "&"), url).href; } catch { /* optional cover */ }

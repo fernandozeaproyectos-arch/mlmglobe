@@ -50,10 +50,20 @@ export function sourceCoverCandidates(html: string, page: string, publication: s
       ?? (figure ? /<img\b[^>]*>/i.exec(figure)?.[0] : undefined);
     if (image) {
       const attributes = Object.fromEntries([...image.matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g)].map((m)=>[m[1]!.toLowerCase(),m[3]!]));
-      add(attributes['data-src'] ?? attributes['src']);
+      // Lazy-loading plugins often leave a spacer in src and the real photo in these attributes.
+      add(attributes['data-original']);
+      add(attributes['data-lazy-src']);
+      add(attributes['data-src']);
+      const srcset = attributes['data-srcset'] ?? attributes['srcset'];
+      if (srcset) {
+        const sizes = srcset.split(',').map((entry) => entry.trim().split(/\s+/))
+          .sort((a,b) => parseFloat(b[1] ?? '0') - parseFloat(a[1] ?? '0'));
+        for (const entry of sizes) add(entry[0]);
+      }
+      add(attributes['src']);
     }
   }
-  return urls.slice(0, 4).map((url) => ({ url, page, credit: publication }));
+  return urls.slice(0, 8).map((url) => ({ url, page, credit: publication }));
 }
 
 /** Read dimensions without canvas/native dependencies or decompression. */

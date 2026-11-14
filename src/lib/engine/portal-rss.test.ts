@@ -38,3 +38,7 @@ describe("uploaded portal RSS rules", () => {
     expect(html).toContain('href="https://example.com/news"');
   });
 });
+it("extracts a publisher media thumbnail when no enclosure or embedded img exists", () => {
+  const item=parsePortalFeed('<rss><item><title>Amway announces an event</title><link>https://example.com/event</link><description>The company and its team.</description><media:thumbnail url="https://example.com/news-photo.jpg" /></item></rss>')[0];
+  expect(item?.imageUrl).toBe('https://example.com/news-photo.jpg');
+});

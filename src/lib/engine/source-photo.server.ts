@@ -42,6 +42,22 @@ export async function fetchSourceAsset(url: string, accept: string, max = MAX_BY
   throw new Error("Too many source cover redirects");
 }
 
+/** Validate stored and freshly fetched photographs by the same rules. */
+function validatePhotograph(bytes: Uint8Array) {
+  if (bytes.length > MAX_BYTES) throw new Error("Source cover exceeds size limit");
+  const dimensions = sourceImageDimensions(bytes);
+  if (dimensions.width < 400 || dimensions.height < 240 || dimensions.width * dimensions.height > 4_000_000)
+    throw new Error("Source cover dimensions are unsuitable");
+  if(dimensions.mime==="image/jpeg") {
+    const raster=jpeg.decode(bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64});
+    if(simpleBackground(raster.data,raster.width,raster.height,4)) throw new Error("Source image is a simple background, not a news photograph");
+  } else if(dimensions.mime==="image/png") {
+    const raster=decodePng(bytes);
+    if(!raster.palette&&raster.depth===8&&simpleBackground(raster.data,raster.width,raster.height,raster.channels)) throw new Error("Source image is a simple background, not a news photograph");
+  }
+  return dimensions;
+}
+
 /** Explicit editorial source use, with provenance; never labelled owned, CC-licensed or a confirmed press license. */
 export async function sourceArticlePhoto(db: any, signalId: string | null, articleId?: string, feedImage?: string | null): Promise<string> {
   let signal: any = null;
@@ -68,19 +84,31 @@ export async function sourceArticlePhoto(db: any, signalId: string | null, artic
   }
   if (!signal?.url || !signal.headline || signal.watchlist_items?.verification_status !== "verified" || (!articleId && signal.watchlist_items?.status !== "active"))
     throw new Error("No verified originating source for this article photograph");
-  const { data: existing, error: lookupError } = await db.from("media_assets").select("id,rights_internal_notes,processing_status,rights_status").eq("image_source", signal.url);
+  const { data: existing, error: lookupError } = await db.from("media_assets").select("id,rights_internal_notes,processing_status,rights_status,storage_path").eq("image_source", signal.url);
   if (lookupError) throw new Error(lookupError.message);
   for (const media of existing ?? []) {
     try {
       const notes = JSON.parse(media.rights_internal_notes ?? "{}");
-      if (notes.provider === "article_source" && (signalId ? notes.signal_id === signalId : notes.article_id === articleId) && media.processing_status === "ready" && media.rights_status === "editorial_source") return media.id;
+      if (notes.provider === "article_source" && (signalId ? notes.signal_id === signalId : notes.article_id === articleId) && media.processing_status === "ready" && media.rights_status === "editorial_source" && media.storage_path) {
+        // A ready database row can outlive its file. Never recycle a broken cover during repair.
+        const stored = await db.storage.from("media-variants").download(media.storage_path);
+        if (stored.error || !stored.data) continue;
+        const dimensions = validatePhotograph(new Uint8Array(await stored.data.arrayBuffer()));
+        if (dimensions.width >= 400 && dimensions.height >= 240) return media.id;
+      }
     } catch { /* unrelated existing media is never reused */ }
   }
   const deadline = Date.now() + 25_000;
+  if (!feedImage && signalId) {
+    const evidence = await db.from("source_evidence").select("headings").eq("signal_id", signalId)
+      .eq("content_format", "feed").eq("extraction_status", "ok").order("retrieved_at", { ascending: false }).limit(1).maybeSingle();
+    if (evidence.error) throw new Error(evidence.error.message);
+    feedImage = evidence.data?.headings?.[0]?.image_url;
+  }
   const candidates: { url: string; page: string; credit: string }[] = [];
   if (feedImage) candidates.push({ url: feedImage, page: signal.url, credit: signal.watchlist_items.label });
   try {
-    const page = await fetchSourceAsset(signal.url, "text/html", 3_000_000, deadline);
+    const page = await fetchSourceAsset(signal.url, "text/html", 3_000_000, Math.min(deadline, Date.now() + 10_000));
     const html = new TextDecoder().decode(page.bytes);
     const article = extractHtml(html, page.url);
     if (lostArticlePath(signal.url, page.url) || !titleMatches(article.title, signal.headline))
@@ -88,21 +116,12 @@ export async function sourceArticlePhoto(db: any, signalId: string | null, artic
     candidates.push(...sourceCoverCandidates(html, page.url, signal.watchlist_items.label, signal.headline));
   } catch (error) { if (!candidates.length) throw error; }
   let lastError = "The source article has no usable cover photograph";
-  for (const candidate of candidates.slice(0, 4)) {
+  for (const candidate of candidates.slice(0, 8)) {
     if (Date.now() >= deadline) break;
     const uploaded: string[] = [];
     try {
       const image = await fetchSourceAsset(candidate.url, "image/jpeg,image/png,image/webp", MAX_BYTES, deadline);
-      const dimensions = sourceImageDimensions(image.bytes);
-      if (dimensions.width < 400 || dimensions.height < 240 || dimensions.width * dimensions.height > 4_000_000)
-        throw new Error("Source cover dimensions are unsuitable");
-      if(dimensions.mime==="image/jpeg") {
-        const raster=jpeg.decode(image.bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64});
-        if(simpleBackground(raster.data,raster.width,raster.height,4)) throw new Error("Source image is a simple background, not a news photograph");
-      } else if(dimensions.mime==="image/png") {
-        const raster=decodePng(image.bytes);
-        if(!raster.palette&&raster.depth===8&&simpleBackground(raster.data,raster.width,raster.height,raster.channels)) throw new Error("Source image is a simple background, not a news photograph");
-      }
+      const dimensions = validatePhotograph(image.bytes);
       const id = crypto.randomUUID();
       const path = `${id}/article.${dimensions.mime === "image/png" ? "png" : dimensions.mime === "image/webp" ? "webp" : "jpg"}`;
       const variant = { path, width: dimensions.width, height: dimensions.height };
@@ -149,10 +168,11 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
     || article.media_assets?.processing_status === "image_processing_pending"
     || article.media_assets?.rights_status === "rights_not_confirmed";
   const audits = new Map<string, boolean>();
-  const uncertain = articles.filter((article) => !needsPhoto(article) && !/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? ""));
+  const uncertain = articles.filter((article) => !needsPhoto(article));
   const fingerprint = (article: any) => `${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
   for (let offset=0;offset<uncertain.length;offset+=100) {
     const history=await db.from("editorial_events").select("article_id,details").eq("event_type","SOURCE_PHOTO_AUDIT")
+      .gte("occurred_at", new Date(Date.now() - 86400_000).toISOString())
       .in("article_id",uncertain.slice(offset,offset+100).map((article)=>article.id)).order("occurred_at",{ascending:false}).limit(1000);
     if(history.error)throw new Error(history.error.message);
     const page=new Map(uncertain.slice(offset,offset+100).map((article)=>[article.id,article]));
@@ -168,6 +188,7 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
       const bytes=new Uint8Array(await downloaded.data.arrayBuffer());
       const dimensions=sourceImageDimensions(bytes);
       if(bytes.length>MAX_BYTES||dimensions.width*dimensions.height>4_000_000)throw new Error("Legacy cover exceeds audit limits");
+      if (dimensions.width < 400 || dimensions.height < 240) throw new Error("Legacy cover is too small");
       if(dimensions.mime==="image/jpeg") {
         const decoded=jpeg.decode(bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64});
         simple=simpleBackground(decoded.data,decoded.width,decoded.height,4);
@@ -175,6 +196,8 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
         const decoded=decodePng(bytes);
         // Palette/unsupported sources remain due for exact-source replacement rather than being declared photographic.
         simple=decoded.palette||decoded.depth!==8?true:simpleBackground(decoded.data,decoded.width,decoded.height,decoded.channels);
+      } else if (dimensions.mime === "image/webp") {
+        simple = !/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? "");
       }
     } catch { /* missing/invalid/unsupported legacy files need the original article photo */ }
     const logged=await db.from("editorial_events").insert({event_type:"SOURCE_PHOTO_AUDIT",article_id:article.id,details:{fingerprint:fingerprint(article),needs_repair:simple}});

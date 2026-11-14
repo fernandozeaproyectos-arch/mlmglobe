@@ -1,15 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("./source-photo.server", () => ({ sourcePhotoBackfill: vi.fn(async () => ({ source_photos: [] })) }));
 vi.mock("./monitor.server", () => ({ scanDueSources: vi.fn() }));
-vi.mock("./autodraft.server", () => ({ autoDraftOnce: vi.fn() }));
-vi.mock("./reeval.server", () => ({
-  recentHeldSignals: vi.fn(async () => []),
-  reevaluateSecondaryDrafts: vi.fn(async () => ({ results: [] })),
-  retryPendingLanguages: vi.fn(async () => ({ language_retries: [] })),
-}));
+vi.mock("./portal-rss.server", () => ({ publishPortalQueue: vi.fn() }));
 import { scanDueSources } from "./monitor.server";
-import { autoDraftOnce } from "./autodraft.server";
-import { reevaluateSecondaryDrafts, retryPendingLanguages } from "./reeval.server";
+import { publishPortalQueue } from "./portal-rss.server";
+import { sourcePhotoBackfill } from "./source-photo.server";
 import { runNewsCycle } from "./news-cycle.server";
 
 function database(acquired = true) {
@@ -21,34 +16,32 @@ function database(acquired = true) {
 afterEach(() => vi.resetAllMocks());
 it("continues publication from the existing queue when discovery fails and records the partial failure", async () => {
   vi.mocked(scanDueSources).mockRejectedValue(new Error("feed query unavailable"));
-  vi.mocked(autoDraftOnce).mockResolvedValue({ drafted: "signal", decision: "AUTO_PUBLISH" } as never);
-  vi.mocked(reevaluateSecondaryDrafts).mockResolvedValue({ results: [] });
+  vi.mocked(publishPortalQueue).mockResolvedValue({ drafted: "signal", decision: "AUTO_PUBLISH" } as never);
   const db = database();
   const result = await runNewsCycle(db as never);
-  expect(autoDraftOnce).toHaveBeenCalledTimes(2);
+  expect(publishPortalQueue).toHaveBeenCalledOnce();
   expect(result).toMatchObject({ failed: true, errors: { monitor: "feed query unavailable" } });
   expect(db.rpc.mock.calls.map(([fn]) => fn)).toEqual(["engine_acquire_lease", "engine_release_lease"]);
 });
-it("isolates a failed drafting pass and recovery task so the remaining passes still run", async () => {
+it("repairs existing covers before processing the new queue and isolates photo failures", async () => {
   vi.mocked(scanDueSources).mockResolvedValue({ processed: 0, results: [] });
-  vi.mocked(autoDraftOnce).mockRejectedValueOnce(new Error("temporary database failure"))
-    .mockResolvedValueOnce({ drafted: "next-signal" } as never);
-  vi.mocked(reevaluateSecondaryDrafts).mockRejectedValue(new Error("recovery failed"));
+  vi.mocked(sourcePhotoBackfill).mockRejectedValueOnce(new Error("source unavailable"));
+  vi.mocked(publishPortalQueue).mockResolvedValue({ published: 1 } as never);
   const result = await runNewsCycle(database() as never);
-  expect(autoDraftOnce).toHaveBeenCalledTimes(2);
-  expect(retryPendingLanguages).toHaveBeenCalledOnce();
-  expect(result).toMatchObject({ failed: true, errors: { draft_0: "temporary database failure", recovery: "recovery failed" } });
+  expect(publishPortalQueue).toHaveBeenCalledOnce();
+  expect(vi.mocked(sourcePhotoBackfill).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(publishPortalQueue).mock.invocationCallOrder[0]!);
+  expect(result).toMatchObject({ publishing: { published: 1 }, errors: { source_photos: "source unavailable" } });
 });
 it("does no work when another cycle owns the lease", async () => {
   const db = database(false);
   expect(await runNewsCycle(db as never)).toEqual({ skipped: "another run is in progress" });
   expect(scanDueSources).not.toHaveBeenCalled();
-  expect(autoDraftOnce).not.toHaveBeenCalled();
+  expect(publishPortalQueue).not.toHaveBeenCalled();
   expect(db.rpc).toHaveBeenCalledTimes(1);
 });
 it("releases the lease when recording the heartbeat fails", async () => {
   vi.mocked(scanDueSources).mockResolvedValue({ processed: 0, results: [] });
-  vi.mocked(autoDraftOnce).mockResolvedValue({ skipped: "no eligible story" });
+  vi.mocked(publishPortalQueue).mockResolvedValue({ policy: "rss-portal-v1", processed: 0, published: 0, results: [], ai_calls: 0 });
   const db = database();
   db.from.mockReturnValue({ insert: vi.fn(async () => ({ error: { message: "write unavailable" } })) } as never);
   await expect(runNewsCycle(db as never)).rejects.toThrow("Could not record news cycle");

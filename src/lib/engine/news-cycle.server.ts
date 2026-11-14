@@ -23,10 +23,10 @@ export async function runNewsCycle(db: SupabaseClient) {
         throw new Error("All attempted news sources failed; continuing the existing publication queue");
       return result;
     });
-    await stage("publishing", () => publishPortalQueue(db, deadline));
     // Repair existing covers even when the optional dedicated media cron has not been activated yet.
     if (Date.now() + 55_000 < deadline) await stage("source_photos", async () =>
       (await import("./source-photo.server")).sourcePhotoBackfill(db, 2, Date.now()+50_000));
+    await stage("publishing", () => publishPortalQueue(db, deadline));
     // Independent, bounded recovery stages. Media and Instagram use their own scheduled worker.
     // Old grammar/secondary-source recovery rules are not run by the imported portal engine.
     const { error } = await db.from("editorial_events").insert({

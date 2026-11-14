@@ -16,7 +16,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
   const signals = (candidates.data ?? []) as unknown as Signal[];
   const results: Record<string, unknown>[] = [];
   for (const signal of signals) {
-    if (results.length >= 20 || Date.now() + 5000 >= deadline) break;
+    if (results.length >= 20 || Date.now() + 35_000 >= deadline) break;
     const source = signal.watchlist_items;
     if (!signal.url || !source.feed_url || source.status !== "active" || source.verification_status !== "verified") continue;
     const history = await db.from("editorial_events").select("event_type,occurred_at").eq("signal_id", signal.id).in("event_type", ["PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE", "PORTAL_RSS_FAILED"]).order("occurred_at", { ascending: false }).limit(1);
@@ -43,7 +43,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (created.error) throw new Error(created.error.message);
       const articleId = typeof created.data === "string" ? created.data : null;
       if (!articleId) { await log("PORTAL_RSS_DUPLICATE", signal.id, {}); results.push({ signal: signal.id, decision: "duplicate" }); continue; }
-      // A photograph is enrichment, not a condition for web publication; no stock/rights fallback is asserted.
+      // Every entry gets a source-photo lookup. Transient failures retry through the archive worker; other news continues.
       let cover: string | null = null; let photoError: string | null = null;
       if (Date.now() + 30_000 < deadline) {
         try {
