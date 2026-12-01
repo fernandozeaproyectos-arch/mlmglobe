@@ -3,7 +3,7 @@ import { decode as decodePng } from "fast-png";
 import { simpleBackground } from "./cover-audit";
 import { sourceCoverCandidates, sourceImageDimensions } from "./source-photo";
 import { checkUrl, sha256 } from "../imports/editorial-images.server";
-import { titleMatches, lostArticlePath } from "./evidence";
+import { titleMatches, lostArticlePath, wwwVariant } from "./evidence";
 import { extractHtml } from "./evidence";
 import { checkShape, dohResolver, isPrivateIp, registrable } from "../companies/site-check";
 
@@ -121,11 +121,19 @@ export async function sourceArticlePhoto(db: any, signalId: string | null, artic
   const candidates: { url: string; page: string; credit: string }[] = [];
   if (feedImage) candidates.push({ url: feedImage, page: signal.url, credit: signal.watchlist_items.label });
   try {
-    const page = await fetchSourceAsset(signal.url, "text/html", 3_000_000, Math.min(deadline, Date.now() + 10_000), trustedHosts);
-    const html = new TextDecoder().decode(page.bytes);
-    const article = extractHtml(html, page.url);
-    if (lostArticlePath(signal.url, page.url) || !titleMatches(article.title, signal.headline))
-      throw new Error("Source cover page does not match this news article");
+    const loadArticle = async (url: string) => {
+      const page = await fetchSourceAsset(url, "text/html", 3_000_000, Math.min(deadline, Date.now() + 10_000), trustedHosts);
+      const html = new TextDecoder().decode(page.bytes);
+      const article = extractHtml(html, page.url);
+      const matches = !lostArticlePath(signal.url, page.url) && titleMatches(article.title, signal.headline);
+      return { page, html, matches };
+    };
+    let { page, html, matches } = await loadArticle(signal.url);
+    // Some legacy DSN citations use the bare host, which can resolve to its homepage.
+    if (!matches && new URL(signal.url).hostname === "directsellingnews.com") {
+      ({ page, html, matches } = await loadArticle(wwwVariant(signal.url)));
+    }
+    if (!matches) throw new Error("Source cover page does not match this news article");
     candidates.push(...sourceCoverCandidates(html, page.url, signal.watchlist_items.label, signal.headline));
   } catch (error) { if (!candidates.length) throw error; }
   let lastError = "The source article has no usable cover photograph";

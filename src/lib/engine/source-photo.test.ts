@@ -165,3 +165,18 @@ it("tries the article photo after a broken social-sharing image", async () => {
   vi.stubGlobal('fetch',vi.fn(async (url:any)=> String(url)===page ? new Response(html.replace('</article>', '<figure><img data-original="/real-photo.jpg"></figure></article>')) : String(url)===imageUrl ? new Response('gone',{status:404}) : new Response(new Uint8Array(photo).buffer)));
   const db=database();expect(await sourceArticlePhoto(db,'signal')).toBeTruthy();expect(db.uploads).toHaveLength(1);
 });
+
+it("recovers a verified DSN citation through its www article URL when the bare host serves the homepage", async () => {
+  const wwwPage = page.replace("://", "://www.");
+  const fetcher = vi.fn(async (url: string) => {
+    if (url === page) return new Response(null, { status: 301, headers: { location: "https://directsellingnews.com/" } });
+    if (url === wwwPage) return new Response(html);
+    if (url === imageUrl) return new Response(new Uint8Array(photo).buffer);
+    return new Response("<title>Direct Selling News homepage</title>");
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const db = database();
+  await expect(sourceArticlePhoto(db, "signal")).resolves.toBeTruthy();
+  expect(fetcher).toHaveBeenCalledWith(wwwPage, expect.anything());
+  expect(db.uploads).toHaveLength(1);
+});

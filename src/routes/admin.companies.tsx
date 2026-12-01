@@ -33,7 +33,7 @@ function Companies({ role }: { role: Role }) {
   return (
     <div>
       <Regularization />
-      <Crud table="companies" title="Company list" orderBy="legal_name" searchKey="legal_name" canWrite={writable}
+      <Crud table="companies" title="Company list" orderBy="legal_name" searchKey="legal_name" canWrite={writable} filter={{ canonical_company_id: null }}
         note="is_public is changed only in the company detail, after the database guard passes."
         defaults={{ status: "active" }}
         rowActions={(r) => <button type="button" className="underline" onClick={() => setSel(r["id"] as string)}>Open</button>}
