@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { portalBody, portalLanguage, portalOnTopic, portalSafetyHold, PORTAL_POLICY } from "./portal-rss";
+import { portalBody, portalLanguage, portalEditoriallyRelevant, portalSafetyHold, PORTAL_POLICY } from "./portal-rss";
 import { eventType, freshness, freshnessDays } from "./brief";
 import { companyCatalog, catalogNames } from "./company-catalog.server";
 
@@ -31,7 +31,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       if (!evidence.data?.body_text) return;
       const body: string = evidence.data.body_text;
       const title = evidence.data.title ?? signal.headline;
-      if (catalogRecheck && !portalOnTopic(title, body, companyNames)) return;
+      if (catalogRecheck && !portalEditoriallyRelevant(title, body, companyNames)) return;
       const current = freshness(evidence.data.published_at, Date.now(), freshnessDays(eventType(title)));
       if (current !== "fresh") {
         await log("PORTAL_RSS_HOLD", signal.id, { reasons: [current === "stale" ? "stale_feed_entry" : "unverified_feed_date"] });
@@ -39,7 +39,7 @@ export async function publishPortalQueue(db: SupabaseClient, deadline: number) {
       }
       const metadata = (evidence.data.headings as { language?: string | null; image_url?: string | null }[] | null)?.[0];
       const language = portalLanguage(`${title} ${body}`, metadata?.language ?? source.source_language);
-      const reasons = [!portalOnTopic(title, body, companyNames) ? "outside_sector" : "", !language ? "unknown_actual_language" : "", portalSafetyHold(`${title} ${body}`) ? "sensitive_claim_requires_review" : "", !body.trim() ? "empty_feed_body" : "", title.length > 200 ? "headline_exceeds_limit" : ""].filter(Boolean);
+      const reasons = [!portalEditoriallyRelevant(title, body, companyNames) ? "outside_sector" : "", !language ? "unknown_actual_language" : "", portalSafetyHold(`${title} ${body}`) ? "sensitive_claim_requires_review" : "", !body.trim() ? "empty_feed_body" : "", title.length > 200 ? "headline_exceeds_limit" : ""].filter(Boolean);
       if (reasons.length || !language) {
         await log("PORTAL_RSS_HOLD", signal.id, { reasons });
         results.push({ signal: signal.id, decision: "review", reasons }); return;

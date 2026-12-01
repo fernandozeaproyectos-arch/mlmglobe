@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePortalFeed, portalBody, portalDedupeKey, portalLanguage, portalOnTopic, portalParagraphs, portalSafetyHold, PORTAL_INTERVAL_MINUTES } from "./portal-rss";
+import { parsePortalFeed, portalBody, portalDedupeKey, portalEditoriallyRelevant, portalLanguage, portalOnTopic, portalParagraphs, portalSafetyHold, PORTAL_INTERVAL_MINUTES } from "./portal-rss";
 
 describe("uploaded portal RSS rules", () => {
   it("keeps the owner's thirty-minute interval", () => expect(PORTAL_INTERVAL_MINUTES).toBe(30));
@@ -45,4 +45,10 @@ describe("uploaded portal RSS rules", () => {
 it("extracts a publisher media thumbnail when no enclosure or embedded img exists", () => {
   const item=parsePortalFeed('<rss><item><title>Amway announces an event</title><link>https://example.com/event</link><description>The company and its team.</description><media:thumbnail url="https://example.com/news-photo.jpg" /></item></rss>')[0];
   expect(item?.imageUrl).toBe('https://example.com/news-photo.jpg');
+});
+
+it("requires a headline subject or explicit sector context before editorial publication", () => {
+  expect(portalEditoriallyRelevant("How mobile data rolls over", "A link to the Movva company blog", ["Movva"])).toBe(false);
+  expect(portalEditoriallyRelevant("Movva opens a new market", "Company announcement", ["Movva"])).toBe(true);
+  expect(portalEditoriallyRelevant("New market opens", "The regional direct-selling industry welcomed the move", [])).toBe(true);
 });

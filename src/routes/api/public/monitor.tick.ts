@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/public/monitor/tick")({
             sec = { error: (e as Error).message.slice(0, 200) };
           }
         }
-        return Response.json({ newsroom_version: "company-catalog-photo-batch-v5", ...result, sec }, { status: "failed" in result && result.failed ? 500 : 200 });
+        return Response.json({ newsroom_version: "company-catalog-photo-batch-v6", ...result, sec }, { status: "failed" in result && result.failed ? 500 : 200 });
       },
     },
   },

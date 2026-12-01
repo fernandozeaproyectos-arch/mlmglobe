@@ -21,6 +21,17 @@ export function portalOnTopic(title: string, body: string, companyNames: string[
     return term.length >= 4 && !genericCompanyNames.has(term) && normalized.includes(` ${term} `);
   });
 }
+const explicitSectorTerms = [
+  "direct selling", "direct sales", "mlm", "multinivel", "network marketing",
+  "venta directa", "vendas diretas", "venda direta", "vente directe",
+];
+
+export function portalEditoriallyRelevant(title: string, body: string, companyNames: string[]) {
+  // An incidental brand mention in the body is enough for discovery, but not publication.
+  if (portalOnTopic(title, "", companyNames)) return true;
+  const normalizedBody = ` ${normalizeTopic(body)} `;
+  return explicitSectorTerms.some(term => normalizedBody.includes(` ${term} `));
+}
 export function portalParagraphs(raw: string) {
   const html = decode(raw).replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
   const blocks = [...html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((match) => match[1] ?? "");
