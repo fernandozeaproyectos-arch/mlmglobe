@@ -41,7 +41,7 @@ it("blocks a source-image redirect to private hosts before making the second req
   await expect(fetchSourceAsset(imageUrl,'image/jpeg')).rejects.toThrow('host not authorized');
   expect(fetch).toHaveBeenCalledTimes(1);
 });
-function database(options: { insertError?: boolean; generic?: boolean; articles?: any[]; history?: any[]; noSignal?: boolean; downloadError?: boolean; existingMedia?: any[]; feedImage?: string } = {}) {
+function database(options: { insertError?: boolean; generic?: boolean; articles?: any[]; history?: any[]; noSignal?: boolean; downloadError?: boolean; existingMedia?: any[]; feedImage?: string; missingSourceTitle?: boolean } = {}) {
   const queries: any[] = []; const uploads: any[] = []; const removes = vi.fn(async()=>({error:null}));
   const db = {
     queries,uploads,removes,
@@ -53,12 +53,12 @@ function database(options: { insertError?: boolean; generic?: boolean; articles?
           if(action==='insert') return resolve({error:options.insertError?{message:'write failed'}:null});
           if(action==='update') return resolve({error:null});
           if(table==='watch_signals') return resolve({data:options.noSignal?null:{id:'signal',url:page,headline,watchlist_items:{label:'Direct Selling News',status:'active',verification_status:'verified'}},error:null});
-          if(table==='sources') return resolve({data:{url:page,source_title:headline,publication_name:'Direct Selling News',verification_status:'verified'},error:null});
+          if(table==='sources') return resolve({data:{url:page,source_title:options.missingSourceTitle?null:headline,publication_name:'Direct Selling News',verification_status:'verified'},error:null});
           if(table==='editorial_events') return resolve({data:options.history??[],error:null});
           if(table==='media_assets') return resolve({data:options.existingMedia??[],error:null});
           if(table==='source_evidence') return resolve({data:{headings:[{image_url:options.feedImage}]},error:null});
           if(table==='articles') {
-            if(calls.some((c:any)=>c[0]==='select'&&c[1]==='primary_source_id'))return resolve({data:{primary_source_id:'source'},error:null});
+            if(calls.some((c:any)=>c[0]==='select'&&c[1]==='primary_source_id,title'))return resolve({data:{primary_source_id:'source'},error:null});
             const range=calls.find((c:any)=>c[0]==='range');
             const rows=options.articles??['article','es','pt'].map((id)=>({id,title:headline,article_language:id==='article'?'en':id,featured_image_id:options.generic===false?'real-photo':'a1b2c3d4-0000-4000-8000-000000000208',media_assets:options.generic===false?{storage_path:'legacy.png',mime_type:'image/png',rights_status:'owned',processing_status:'ready'}:undefined}));
             return resolve({data:range?rows.slice(range[1],range[2]+1):rows,error:null});
@@ -179,4 +179,14 @@ it("recovers a verified DSN citation through its www article URL when the bare h
   await expect(sourceArticlePhoto(db, "signal")).resolves.toBeTruthy();
   expect(fetcher).toHaveBeenCalledWith(wwwPage, expect.anything());
   expect(db.uploads).toHaveLength(1);
+});
+
+it("uses only article-scoped metadata for a verified citation without a saved title", async () => {
+  const article = { "@type": "NewsArticle", url: page, image: imageUrl };
+  const pageHtml = `<script type="application/ld+json">${JSON.stringify(article)}</script><meta property="og:image" content="/generic.jpg">`;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(url === page ? pageHtml : new Uint8Array(photo).buffer)));
+  const db = database({ noSignal: true, missingSourceTitle: true });
+  await expect(sourceArticlePhoto(db, null, "article")).resolves.toBeTruthy();
+  expect(db.uploads).toHaveLength(1);
+  expect(sourceCoverCandidates(pageHtml.replace(page, "https://directsellingnews.com/other"), page, "DSN", undefined, true)).toEqual([]);
 });

@@ -6,7 +6,7 @@ const decode = (s: string) => s.replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
   const value = code[0].toLowerCase() === "x" ? parseInt(code.slice(1), 16) : Number(code);
   return value > 0 && value <= 0x10ffff ? String.fromCodePoint(value) : entity;
 });
-export function sourceCoverCandidates(html: string, page: string, publication: string, headline?: string): SourceCover[] {
+export function sourceCoverCandidates(html: string, page: string, publication: string, headline?: string, exactStructuredOnly = false): SourceCover[] {
   const urls: string[] = [];
   const add = (raw: unknown) => {
     if (typeof raw !== "string") return;
@@ -28,7 +28,7 @@ export function sourceCoverCandidates(html: string, page: string, publication: s
           const identity = value.url ?? (typeof value.mainEntityOfPage === "string" ? value.mainEntityOfPage : value.mainEntityOfPage?.['@id']);
           let samePage = false;
           try { const clean = (url: string) => new URL(url, page).href.replace(/^https:\/\/www\./, "https://").replace(/[?#].*$/, "").replace(/\/$/, ""); samePage = !!identity && clean(identity) === clean(page); } catch { /* not an article identity */ }
-          if (!samePage && !(headline && titleMatches(value.headline ?? value.name, headline))) return;
+          if (!samePage && (exactStructuredOnly || !(headline && titleMatches(value.headline ?? value.name, headline)))) return;
           for (const image of [value.image].flat()) {
             add(typeof image === "string" ? image : image?.url ?? image?.contentUrl);
           }
@@ -38,6 +38,7 @@ export function sourceCoverCandidates(html: string, page: string, publication: s
       visit(JSON.parse(script[1]!));
     } catch { /* malformed JSON-LD does not justify an invented image */ }
   }
+  if (exactStructuredOnly) return urls.slice(0, 8).map((url) => ({ url, page, credit: publication }));
   for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
     const attributes = Object.fromEntries([...tag[0].matchAll(/([\w:-]+)\s*=\s*(["'])([\s\S]*?)\2/g)].map((m) => [m[1]!.toLowerCase(), m[3]!]));
     if (/^(og:image(?::secure_url)?|twitter:image(?::src)?)$/i.test(attributes['property'] ?? attributes['name'] ?? "")) add(attributes['content']);
