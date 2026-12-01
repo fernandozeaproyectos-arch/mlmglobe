@@ -28,3 +28,13 @@ test('refuses missing credentials, arbitrary SQL operations and unsafe origins b
 test('does not mistake a website HTML response for successful publication', async () => {
   await assert.rejects(operate('news', env, async () => new Response('<html>Login</html>')), /did not return JSON/);
 });
+
+test('runs only the scheduled Instagram operation and checks its version', async () => {
+  const result = await operate('instagram', env, async (url, options) => {
+    assert.equal(url.pathname, '/api/public/social/tick');
+    assert.equal(options.method, 'POST');
+    return Response.json({ social_version: 'recovery-v2', skipped: 'disabled' });
+  });
+  assert.equal(result.skipped, 'disabled');
+  await assert.rejects(operate('instagram', env, async () => Response.json({ media_version: 'archive' })), /instagram backend/);
+});

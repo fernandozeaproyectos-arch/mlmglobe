@@ -7,6 +7,9 @@ describe("uploaded portal RSS rules", () => {
     expect(portalOnTopic("New skincare launch", "A beauty update")).toBe(false);
     expect(portalOnTopic("Mary Kay launches skincare", "A direct selling update")).toBe(true);
     expect(portalOnTopic("Railway opens", "Passenger trains start running")).toBe(false);
+    expect(portalOnTopic("Navona Square opens", "Rome announces the reopening")).toBe(false);
+    expect(portalOnTopic("Direct-selling association", "Industry update")).toBe(true);
+    expect(portalOnTopic("QNET expands", "Company announcement", ["QNET"])).toBe(true);
   });
   it("retains full feed paragraphs rather than only a short summary", () => {
     const item = parsePortalFeed(`<rss><channel><language>en</language><item><title>Amway launches a program</title><link>https://example.com/news</link><description>Short</description><content:encoded><![CDATA[<p>Amway announced the program and its new team.</p><p>The launch starts with distributors in November.</p>]]></content:encoded></item></channel></rss>`)[0];

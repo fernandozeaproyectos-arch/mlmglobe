@@ -8,17 +8,17 @@ export type PortalItem = Item & { paragraphs: string[]; imageUrl: string | null;
 const decode = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
+const normalizeTopic = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const sectorTerms = PORTAL_KEYWORDS.map(normalizeTopic);
+const genericCompanyNames = new Set(["life", "home", "club", "group", "global", "international", "health", "beauty", "natural", "network", "world", "company", "wellness"]);
+
 export function portalOnTopic(title: string, body: string, companyNames: string[] = []) {
-  const text = `${title} ${body}`.toLowerCase();
-  if (PORTAL_KEYWORDS.some((keyword) => text.includes(keyword))) return true;
-  // Catalog names are relevance evidence only, never source verification. Match whole names,
-  // not short ambiguous fragments ("Life", "IT") or substrings inside unrelated words.
-  const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const normalized = ` ${normalize(text)} `;
-  const generic = new Set(["life", "home", "club", "group", "global", "international", "health", "beauty", "natural", "network", "world", "company", "wellness"]);
+  const normalized = ` ${normalizeTopic(`${title} ${body}`)} `;
+  if (sectorTerms.some(term => normalized.includes(` ${term} `))) return true;
+  // A catalog name is relevance evidence only. Short ambiguous fragments cannot establish relevance.
   return companyNames.some(name => {
-    const term = normalize(name);
-    return term.length >= 4 && !generic.has(term) && normalized.includes(` ${term} `);
+    const term = normalizeTopic(name);
+    return term.length >= 4 && !genericCompanyNames.has(term) && normalized.includes(` ${term} `);
   });
 }
 export function portalParagraphs(raw: string) {

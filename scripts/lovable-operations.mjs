@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
 
-const paths = { news: '/api/public/monitor/tick', covers: '/api/public/news-media/tick' };
+const operations = {
+  news: { path: '/api/public/monitor/tick', version: 'newsroom_version' },
+  covers: { path: '/api/public/news-media/tick', version: 'media_version' },
+  instagram: { path: '/api/public/social/tick', version: 'social_version' },
+};
 
 /** Uses existing authenticated server operations; never sends arbitrary SQL or a service-role key. */
 export async function operate(action, env = process.env, fetchImpl = fetch) {
-  if (!Object.hasOwn(paths, action)) throw new Error('Operation must be news or covers.');
+  if (!Object.hasOwn(operations, action)) throw new Error('Operation must be news, covers or instagram.');
+  const { path, version } = operations[action];
   const rawOrigin = env.MLM_OPERATIONS_ORIGIN;
   const token = env.MLM_OPERATIONS_TOKEN;
   if (!rawOrigin || !token) throw new Error('Configure MLM_OPERATIONS_ORIGIN and the secret MLM_OPERATIONS_TOKEN in the Codex environment.');
@@ -16,7 +21,7 @@ export async function operate(action, env = process.env, fetchImpl = fetch) {
   const clean = value => String(value).split(token).join('[REDACTED]');
   let response;
   try {
-    response = await fetchImpl(new URL(paths[action], origin), {
+    response = await fetchImpl(new URL(path, origin), {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(240_000),
       headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
     });
@@ -26,15 +31,14 @@ export async function operate(action, env = process.env, fetchImpl = fetch) {
   if (!response.ok) throw new Error(`Lovable HTTP ${response.status}: ${body.slice(0, 1500)}`);
   let result;
   try { result = JSON.parse(body); } catch { throw new Error('The backend did not return JSON; check MLM_OPERATIONS_ORIGIN.'); }
-  if (action === 'news' && !result.newsroom_version) throw new Error('Response is not from the RSS backend.');
-  if (action === 'covers' && !result.media_version) throw new Error('Response is not from the cover-recovery backend.');
+  if (typeof result?.[version] !== 'string' || !result[version]) throw new Error(`Response is not from the ${action} backend.`);
   return result;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const action = process.argv[2];
   if (action === '--help') {
-    process.stdout.write('Usage: node scripts/lovable-operations.mjs news|covers\nRequired environment: MLM_OPERATIONS_ORIGIN, MLM_OPERATIONS_TOKEN (secret).\n');
+    process.stdout.write('Usage: node scripts/lovable-operations.mjs news|covers|instagram\nRequired environment: MLM_OPERATIONS_ORIGIN, MLM_OPERATIONS_TOKEN (secret).\n');
   } else {
     try { process.stdout.write(`${JSON.stringify(await operate(action), null, 2)}\n`); }
     catch (error) { process.stderr.write(`${error.message}\n`); process.exitCode = 1; }
