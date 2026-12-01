@@ -184,14 +184,20 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
     || article.media_assets?.rights_status === "rights_not_confirmed";
   const audits = new Map<string, boolean>();
   const uncertain = articles.filter((article) => !needsPhoto(article));
-  const fingerprint = (article: any) => `v2|${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
+  const originalSourcePhoto = (article: any) => /"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? "");
+  const fingerprint = (article: any) => `${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
   for (let offset=0;offset<uncertain.length;offset+=100) {
     const history=await db.from("editorial_events").select("article_id,details").eq("event_type","SOURCE_PHOTO_AUDIT")
       .gte("occurred_at", new Date(Date.now() - 86400_000).toISOString())
       .in("article_id",uncertain.slice(offset,offset+100).map((article)=>article.id)).order("occurred_at",{ascending:false}).limit(1000);
     if(history.error)throw new Error(history.error.message);
     const page=new Map(uncertain.slice(offset,offset+100).map((article)=>[article.id,article]));
-    for(const event of history.data??[]) if(!audits.has(event.article_id)&&event.details?.fingerprint===fingerprint(page.get(event.article_id))) audits.set(event.article_id,!!event.details.needs_repair);
+    for (const event of history.data ?? []) {
+      const article = page.get(event.article_id);
+      if (audits.has(event.article_id) || event.details?.fingerprint !== fingerprint(article)) continue;
+      if (event.details.needs_repair && originalSourcePhoto(article) && event.details.validator !== 2) continue;
+      audits.set(event.article_id, !!event.details.needs_repair);
+    }
   }
   let auditCount=0;
   for(const article of uncertain) {
@@ -206,7 +212,7 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
       if (dimensions.width < 400 || dimensions.height < 240) throw new Error("Legacy cover is too small");
       // Recheck source photos with the same validator used when storing them.
       // Indexed PNGs accepted at ingestion should not be repaired on every cycle.
-      if (/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? "")) {
+      if (originalSourcePhoto(article)) {
         validatePhotograph(bytes);
         simple = false;
       } else if(dimensions.mime==="image/jpeg") {
@@ -220,7 +226,7 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
         simple = true;
       }
     } catch { /* missing/invalid/unsupported legacy files need the original article photo */ }
-    const logged=await db.from("editorial_events").insert({event_type:"SOURCE_PHOTO_AUDIT",article_id:article.id,details:{fingerprint:fingerprint(article),needs_repair:simple}});
+    const logged=await db.from("editorial_events").insert({event_type:"SOURCE_PHOTO_AUDIT",article_id:article.id,details:{fingerprint:fingerprint(article),needs_repair:simple,validator:2}});
     if(logged.error)throw new Error(logged.error.message);
     audits.set(article.id,simple);auditCount++;
   }
