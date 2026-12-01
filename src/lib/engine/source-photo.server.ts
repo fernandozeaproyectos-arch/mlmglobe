@@ -184,7 +184,7 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
     || article.media_assets?.rights_status === "rights_not_confirmed";
   const audits = new Map<string, boolean>();
   const uncertain = articles.filter((article) => !needsPhoto(article));
-  const fingerprint = (article: any) => `${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
+  const fingerprint = (article: any) => `v2|${article.featured_image_id}|${article.media_assets?.storage_path ?? ""}|${article.media_assets?.updated_at ?? ""}`;
   for (let offset=0;offset<uncertain.length;offset+=100) {
     const history=await db.from("editorial_events").select("article_id,details").eq("event_type","SOURCE_PHOTO_AUDIT")
       .gte("occurred_at", new Date(Date.now() - 86400_000).toISOString())
@@ -204,7 +204,12 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
       const dimensions=sourceImageDimensions(bytes);
       if(bytes.length>MAX_BYTES||dimensions.width*dimensions.height>4_000_000)throw new Error("Legacy cover exceeds audit limits");
       if (dimensions.width < 400 || dimensions.height < 240) throw new Error("Legacy cover is too small");
-      if(dimensions.mime==="image/jpeg") {
+      // Recheck source photos with the same validator used when storing them.
+      // Indexed PNGs accepted at ingestion should not be repaired on every cycle.
+      if (/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? "")) {
+        validatePhotograph(bytes);
+        simple = false;
+      } else if(dimensions.mime==="image/jpeg") {
         const decoded=jpeg.decode(bytes,{useTArray:true,maxResolutionInMP:4,maxMemoryUsageInMB:64});
         simple=simpleBackground(decoded.data,decoded.width,decoded.height,4);
       } else if(dimensions.mime==="image/png") {
@@ -212,7 +217,7 @@ export async function sourcePhotoBackfill(db: any, limit = 20, deadline = Date.n
         // Palette/unsupported sources remain due for exact-source replacement rather than being declared photographic.
         simple=decoded.palette||decoded.depth!==8?true:simpleBackground(decoded.data,decoded.width,decoded.height,decoded.channels);
       } else if (dimensions.mime === "image/webp") {
-        simple = !/"provider"\s*:\s*"article_source"/.test(article.media_assets?.rights_internal_notes ?? "");
+        simple = true;
       }
     } catch { /* missing/invalid/unsupported legacy files need the original article photo */ }
     const logged=await db.from("editorial_events").insert({event_type:"SOURCE_PHOTO_AUDIT",article_id:article.id,details:{fingerprint:fingerprint(article),needs_repair:simple}});
