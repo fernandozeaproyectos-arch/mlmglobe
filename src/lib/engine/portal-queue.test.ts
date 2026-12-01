@@ -5,7 +5,7 @@ import { sourceArticlePhoto } from "./source-photo.server";
 
 const source = { label: "Amway Newsroom", status: "active", verification_status: "verified", source_language: "es", feed_url: "https://amway.com/feed" };
 const signal = (id: string, article_id: string | null = null) => ({ id, article_id, headline: "Amway anuncia una nueva oficina", url: `https://amway.com/${id}`, source_excerpt: null, watchlist_items: source });
-function database(rows: ReturnType<typeof signal>[], failPublish = false) {
+function database(rows: ReturnType<typeof signal>[], failPublish = false, publishedAt = new Date().toISOString()) {
   const calls: { table: string; method: string; args: any[] }[] = [];
   const events: any[] = []; const published = new Set<string>(); const rejected = new Set<string>();
   let failing = failPublish;
@@ -31,7 +31,7 @@ function database(rows: ReturnType<typeof signal>[], failPublish = false) {
           if (operation !== "select") return resolve({ error: null });
           if (table === "watch_signals") return resolve({ data: rows.filter(row => !rejected.has(row.id) && !!row.article_id === resume && row.id > cursor && !published.has(row.article_id ?? "")).slice(0, 100), error: null });
           if (table === "editorial_events") return resolve({ data: events.filter(event => event.signal_id === id && ["PORTAL_RSS_FAILED", "PORTAL_RSS_HOLD", "PORTAL_RSS_DUPLICATE"].includes(event.event_type)).slice(-1).map(event => ({ ...event, occurred_at: new Date(Date.now() - 120_000).toISOString() })), error: null });
-          if (table === "source_evidence") return resolve({ data: { title: "Amway anuncia una nueva oficina", body_text: "La empresa Amway anuncia una oficina para los distribuidores.", published_at: "2026-11-13T15:00:00Z", headings: [{ language: "es" }] }, error: null });
+          if (table === "source_evidence") return resolve({ data: { title: "Amway anuncia una nueva oficina", body_text: "La empresa Amway anuncia una oficina para los distribuidores.", published_at: publishedAt, headings: [{ language: "es" }] }, error: null });
           return resolve({ data: null, error: null });
         };
         return (...args: any[]) => {
@@ -111,4 +111,15 @@ it("continues publishing another story while one original-photo download is slow
   try { await vi.waitFor(() => expect(db.rpc.mock.calls).toContainEqual(['portal_rss_publish', { p_article: 'article-b-fast' }])); }
   finally { release(); }
   expect(await pending).toMatchObject({ published: 2, target_met: false });
+});
+
+it("holds historical feed entries before creating a draft or requesting its cover", async () => {
+  const db = database([signal("old")], false, "2024-01-01T12:00:00Z");
+  expect(await publishPortalQueue(db as never, Date.now() + 120_000)).toMatchObject({ published: 0 });
+  expect(db.events).toContainEqual(expect.objectContaining({
+    event_type: "PORTAL_RSS_HOLD",
+    details: expect.objectContaining({ reasons: ["stale_feed_entry"] }),
+  }));
+  expect(db.rpc).not.toHaveBeenCalled();
+  expect(sourceArticlePhoto).not.toHaveBeenCalled();
 });
