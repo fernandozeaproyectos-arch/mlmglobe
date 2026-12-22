@@ -1,13 +1,26 @@
-import { createFileRoute, notFound, Outlet, useMatches } from "@tanstack/react-router";
+import { createFileRoute, notFound, Outlet, redirect, useMatches } from "@tanstack/react-router";
 import logoColor from "@/assets/mlm-logo-color.png.asset.json";
 import { PageLoading } from "@/components/site/Parts";
 import { SiteShell } from "@/components/site/Shell";
 import { getShell } from "@/lib/public/public.functions";
 import { isLang, t, type Lang } from "@/lib/public/i18n";
+import { legacySectionPath } from "@/lib/imports/flask-links";
+import { resolveArchiveArticle } from "@/lib/imports/flask-links.functions";
 
 export const Route = createFileRoute("/$lang")({
-  loader: async ({ params }) => {
-    if (!isLang(params.lang)) throw notFound();
+  loader: async ({ params, location }) => {
+    if (!isLang(params.lang)) {
+      const section = legacySectionPath(location.pathname, location.searchStr);
+      if (section) throw redirect({ href: section, statusCode: 301 });
+      const news = location.pathname.match(/^\/news\/([a-z0-9-]+)-(\d+)$/);
+      const numeric = location.pathname.match(/^\/noticia\/(\d+)$/);
+      const id = Number(news?.[2] ?? numeric?.[1]);
+      if (Number.isSafeInteger(id) && id > 0) {
+        const target = await resolveArchiveArticle({ data: { id, originalSlug: news ? `${news[1]}-${news[2]}` : undefined } });
+        if (target) throw redirect({ href: target, statusCode: 301 });
+      }
+      throw notFound();
+    }
     return getShell({ data: { lang: params.lang } });
   },
   staleTime: 60_000,

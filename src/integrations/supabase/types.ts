@@ -687,6 +687,7 @@ export type Database = {
           risk_lowered_at: string | null
           risk_lowered_by: string | null
           risk_reason: string | null
+          rss_policy: string | null
           scheduled_for: string | null
           seo_description: string | null
           seo_title: string | null
@@ -714,6 +715,7 @@ export type Database = {
           risk_lowered_at?: string | null
           risk_lowered_by?: string | null
           risk_reason?: string | null
+          rss_policy?: string | null
           scheduled_for?: string | null
           seo_description?: string | null
           seo_title?: string | null
@@ -741,6 +743,7 @@ export type Database = {
           risk_lowered_at?: string | null
           risk_lowered_by?: string | null
           risk_reason?: string | null
+          rss_policy?: string | null
           scheduled_for?: string | null
           seo_description?: string | null
           seo_title?: string | null
@@ -2335,6 +2338,68 @@ export type Database = {
           },
         ]
       }
+      flask_import_links: {
+        Row: {
+          article_id: string
+          language: string
+          original_id: number
+          original_slug: string
+        }
+        Insert: {
+          article_id: string
+          language: string
+          original_id: number
+          original_slug: string
+        }
+        Update: {
+          article_id?: string
+          language?: string
+          original_id?: number
+          original_slug?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flask_import_links_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flask_import_records: {
+        Row: {
+          details: Json
+          disposition: string
+          imported_at: string
+          kind: string
+          original_id: number
+          payload: Json
+          target_id: string | null
+          target_slug: string | null
+        }
+        Insert: {
+          details?: Json
+          disposition?: string
+          imported_at?: string
+          kind: string
+          original_id: number
+          payload: Json
+          target_id?: string | null
+          target_slug?: string | null
+        }
+        Update: {
+          details?: Json
+          disposition?: string
+          imported_at?: string
+          kind?: string
+          original_id?: number
+          payload?: Json
+          target_id?: string | null
+          target_slug?: string | null
+        }
+        Relationships: []
+      }
       glossary_terms: {
         Row: {
           counterpart_term_id: string | null
@@ -3917,6 +3982,7 @@ export type Database = {
           attempts: number
           caption: string
           created_at: string
+          feed_container_id: string | null
           feed_path: string | null
           hashtags: string[]
           id: string
@@ -3924,8 +3990,11 @@ export type Database = {
           ig_permalink: string | null
           ig_story_id: string | null
           last_error: string | null
+          next_attempt_at: string | null
           posted_at: string | null
+          posting_started_at: string | null
           public_url: string
+          source_media_id: string | null
           status: string
           story_path: string | null
           updated_at: string
@@ -3937,6 +4006,7 @@ export type Database = {
           attempts?: number
           caption: string
           created_at?: string
+          feed_container_id?: string | null
           feed_path?: string | null
           hashtags?: string[]
           id?: string
@@ -3944,8 +4014,11 @@ export type Database = {
           ig_permalink?: string | null
           ig_story_id?: string | null
           last_error?: string | null
+          next_attempt_at?: string | null
           posted_at?: string | null
+          posting_started_at?: string | null
           public_url: string
+          source_media_id?: string | null
           status?: string
           story_path?: string | null
           updated_at?: string
@@ -3957,6 +4030,7 @@ export type Database = {
           attempts?: number
           caption?: string
           created_at?: string
+          feed_container_id?: string | null
           feed_path?: string | null
           hashtags?: string[]
           id?: string
@@ -3964,8 +4038,11 @@ export type Database = {
           ig_permalink?: string | null
           ig_story_id?: string | null
           last_error?: string | null
+          next_attempt_at?: string | null
           posted_at?: string | null
+          posting_started_at?: string | null
           public_url?: string
+          source_media_id?: string | null
           status?: string
           story_path?: string | null
           updated_at?: string
@@ -3983,6 +4060,13 @@ export type Database = {
             columns: ["article_id"]
             isOneToOne: true
             referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_packages_source_media_id_fkey"
+            columns: ["source_media_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
             referencedColumns: ["id"]
           },
         ]
@@ -5596,6 +5680,10 @@ export type Database = {
         Args: { p_holder: string; p_seconds?: number }
         Returns: boolean
       }
+      engine_acquire_media_lease: {
+        Args: { p_holder: string }
+        Returns: boolean
+      }
       engine_auto_create_draft: {
         Args: {
           p_author: string
@@ -5651,6 +5739,10 @@ export type Database = {
         Returns: Json
       }
       engine_release_lease: { Args: { p_holder: string }; Returns: undefined }
+      engine_release_media_lease: {
+        Args: { p_holder: string }
+        Returns: undefined
+      }
       engine_verify_token: { Args: { p_token: string }; Returns: boolean }
       ensure_my_profile: {
         Args: { p_full_name?: string }
@@ -5700,6 +5792,7 @@ export type Database = {
         Args: { p_company_id: string; p_hostname: string }
         Returns: boolean
       }
+      is_portal_rss_article: { Args: { p_article: string }; Returns: boolean }
       is_privileged_context: { Args: never; Returns: boolean }
       is_public_citation_role: {
         Args: { p: Database["public"]["Enums"]["source_role"] }
@@ -5780,6 +5873,27 @@ export type Database = {
         Args: { p_person_id: string }
         Returns: boolean
       }
+      portal_rss_create_draft: {
+        Args: {
+          p_body: string
+          p_language: string
+          p_signal: string
+          p_source_body: string
+          p_source_date?: string
+          p_title: string
+        }
+        Returns: string
+      }
+      portal_rss_localize: {
+        Args: {
+          p_article: string
+          p_body: string
+          p_language: string
+          p_title: string
+        }
+        Returns: string
+      }
+      portal_rss_publish: { Args: { p_article: string }; Returns: boolean }
       public_revenue_ranking: {
         Args: { p_slug?: string; p_year?: number }
         Returns: {
@@ -5858,6 +5972,7 @@ export type Database = {
         Args: { p_article_id: string; p_source_id: string }
         Returns: string
       }
+      social_recover_stale_posts: { Args: never; Returns: number }
       source_satisfies_policy: {
         Args: {
           p_company_id: string
@@ -5970,8 +6085,8 @@ export type Database = {
         | "owned"
         | "licensed"
         | "official_press_confirmed"
-        | "editorial_source"
         | "rights_not_confirmed"
+        | "editorial_source"
       inquiry_status: "new" | "in_progress" | "closed" | "spam"
       institutional_page_key:
         | "about"
@@ -6273,8 +6388,8 @@ export const Constants = {
         "owned",
         "licensed",
         "official_press_confirmed",
-        "editorial_source",
         "rights_not_confirmed",
+        "editorial_source",
       ],
       inquiry_status: ["new", "in_progress", "closed", "spam"],
       institutional_page_key: [

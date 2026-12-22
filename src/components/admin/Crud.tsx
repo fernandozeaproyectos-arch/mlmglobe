@@ -28,7 +28,9 @@ function useFk(f: Field) {
     queryKey: ["fk", f.fk?.table, f.fk?.label], enabled: !!f.fk,
     queryFn: async () => {
       const v = f.fk!.value ?? "id";
-      const { data, error } = await from(f.fk!.table).select(`${v},${f.fk!.label}`).order(f.fk!.label as "id").limit(1000);
+      let query = from(f.fk!.table).select(`${v},${f.fk!.label}`);
+      if (f.fk!.table === "companies") query = query.is("canonical_company_id", null);
+      const { data, error } = await query.order(f.fk!.label as "id").limit(1000);
       if (error) throw error;
       return (data as unknown as Row[]).map((r) => ({ value: String(r[v]), label: String(r[f.fk!.label] ?? r[v]) }));
     },
@@ -82,7 +84,7 @@ export function Crud(p: CrudProps) {
     queryFn: async () => {
       let s = from(p.table).select("*").limit(500);
       if (p.orderBy) s = s.order(p.orderBy as "id", { ascending: p.ascending ?? true });
-      for (const [k, v] of Object.entries(p.filter ?? {})) s = s.eq(k as "id", v as string);
+      for (const [k, v] of Object.entries(p.filter ?? {})) s = v === null ? s.is(k, null) : s.eq(k as "id", v as string);
       if (search && p.searchKey) s = s.ilike(p.searchKey as "id", `%${search.replace(/[%,()]/g, "")}%`);
       const { data, error } = await s;
       if (error) throw error;

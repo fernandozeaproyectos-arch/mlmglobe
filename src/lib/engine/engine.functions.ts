@@ -21,6 +21,17 @@ export const runMonitorNow = createServerFn({ method: "POST" })
     return JSON.parse(JSON.stringify(await tick(supabaseAdmin, data.itemId)));
   });
 
+/** Run the scheduled discovery and publishing pipeline with the same lease and editorial checks. */
+export const runNewsroomNow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await roleOf(context.supabase as never, context.userId);
+    if (role !== "admin" && role !== "editor") throw new Error("Only editors and admins can run the newsroom.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { runNewsCycle } = await import("./news-cycle.server");
+    return runNewsCycle(supabaseAdmin as never);
+  });
+
 /** Clears the 3-failure pause after a human has checked the source. */
 export const resetSourceFailures = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -162,13 +173,14 @@ export const newsroomStatus = createServerFn({ method: "GET" })
     const role = await roleOf(context.supabase as never, context.userId);
     if (role !== "admin" && role !== "editor") throw new Error("Editors and admins only.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [cycle, news] = await Promise.all([
+    const [cycle, attempt, news] = await Promise.all([
       supabaseAdmin.from("editorial_events").select("occurred_at").eq("event_type", "NEWS_CYCLE_COMPLETED").order("occurred_at", { ascending: false }).limit(1).maybeSingle(),
+      supabaseAdmin.from("editorial_events").select("occurred_at,event_type,details").in("event_type", ["NEWS_CYCLE_COMPLETED", "NEWS_CYCLE_FAILED"]).order("occurred_at", { ascending: false }).limit(1).maybeSingle(),
       supabaseAdmin.from("articles").select("published_at").eq("state", "published").eq("article_language", "en").eq("format", "news").order("published_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
     ]);
-    if (cycle.error || news.error) throw new Error("Could not read newsroom continuity status");
+    if (cycle.error || attempt.error || news.error) throw new Error("Could not read newsroom continuity status");
     const { continuityWarnings } = await import("./continuity");
     const lastCycle = cycle.data?.occurred_at ?? null;
     const lastPublication = news.data?.published_at ?? null;
-    return { lastCycle, lastPublication, warnings: continuityWarnings(lastCycle, lastPublication) };
+    return { lastCycle, lastPublication, lastAttempt: attempt.data, warnings: continuityWarnings(lastCycle, lastPublication) };
   });

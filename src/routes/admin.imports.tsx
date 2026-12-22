@@ -7,9 +7,19 @@ import { download, parseCsv, toCsv } from "@/lib/csv";
 import { HEADERS, ORDER, planImport, type Kind, type Plan, type Ref } from "@/lib/imports";
 import { dbMessage, must } from "@/lib/articles";
 import type { Role } from "@/lib/admin-access";
+import { FlaskArchive } from "@/components/admin/FlaskArchive";
 
 export const Route = createFileRoute("/admin/imports")({
   beforeLoad: () => ({}),
+  head: () => ({ meta: [
+    { title: "Imports | MLM Globe administration" },
+    { name: "description", content: "Private MLM Globe imports and preserved portal records." },
+    { property: "og:title", content: "Imports | MLM Globe administration" },
+    { property: "og:description", content: "Private MLM Globe import management." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex, nofollow" },
+  ] }),
   component: () => <Guard section="imports" title="Imports">{(role, uid) => <Imports role={role} uid={uid} />}</Guard>,
 });
 
@@ -129,6 +139,7 @@ function Imports({ role, uid }: { role: Role; uid: string }) {
           <ul className="text-sm">{results.map((r, i) => <li key={i} className={r.ok ? "" : "text-destructive"}>Line {r.line} {r.key}: {r.msg}</li>)}</ul>
         </div>
       )}
+      {role === "admin" && <FlaskArchive />}
     </div>
   );
 }

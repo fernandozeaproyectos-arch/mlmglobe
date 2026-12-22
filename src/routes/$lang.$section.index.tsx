@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { createFileRoute, getRouteApi, notFound } from "@tanstack/react-router";
 import { z } from "zod";
 import {
@@ -151,10 +152,13 @@ function SectionIndex() {
             {r.topics.length > 0 && <label className="flex flex-col">{L.topic}<select name="topic" defaultValue={search.topic ?? ""} className="field py-2"><option value="">{L.all}</option>{r.topics.map((x: any) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></label>}
             {r.formats.length > 1 && <label className="flex flex-col">{L.format}<select name="format" defaultValue={search.format ?? ""} className="field py-2"><option value="">{L.all}</option>{r.formats.map((x: string) => <option key={x} value={x}>{L.formats_map[x as keyof typeof L.formats_map]}</option>)}</select></label>}
             {r.countries.length > 0 && <label className="flex flex-col">{L.markets}<select name="country" defaultValue={search.country ?? ""} className="field py-2"><option value="">{L.all}</option>{r.countries.map((x: any) => <option key={x.slug} value={x.slug}>{x.name}</option>)}</select></label>}
-            <button className="btn-brand">{L.filter}</button>
+            <Button type="submit">{L.filter}</Button>
           </form>
         )}
-        {r.items.length ? (<div className="grid gap-10 lg:grid-cols-12"><div className="lg:col-span-8">{r.page === 1 && <div className="mb-10"><ArticleItem lang={lang} a={r.items[0]} size="lg" /></div>}<div className="divide-y divide-divider">{(r.page === 1 ? r.items.slice(1) : r.items).map((a: any) => <div key={a.slug} className="py-6 first:pt-0"><ArticleItem lang={lang} a={a} /></div>)}</div></div><aside className="hidden lg:col-span-4 lg:block"><div className="sticky top-24 rounded-md bg-surface p-6"><p className="eyebrow">{L.newsletter}</p><p className="font-display mt-2 text-xl text-brand">{L.newsletter_title}</p><a className="btn-brand mt-4" href={path(lang, "newsletter")}>{L.newsletter} →</a></div></aside></div>) : <Empty lang={lang} />}
+        {r.items.length ? <>
+          {r.page === 1 && <ArticleItem lang={lang} a={r.items[0]} size="lg" withImage />}
+          <div className="portal-feed mt-5">{(r.page === 1 ? r.items.slice(1) : r.items).map((a: any) => <ArticleItem key={a.slug} lang={lang} a={a} withImage />)}</div>
+        </> : <Empty lang={lang} />}
         <Pager lang={lang} page={r.page} total={r.total} pageSize={r.pageSize} hrefFor={(p) => qs({ topic: search.topic, format: search.format, country: search.country, page: p })} />
       </>
     );
@@ -178,15 +182,9 @@ function SectionIndex() {
         <PageHeader title={L.companies} intro={descFor(lang, s, d)} />
         <form role="search" action={base} method="get" className="mb-4 flex w-full max-w-xl items-center gap-2">
           <input type="search" name="q" defaultValue={search.q ?? ""} maxLength={100} placeholder={lang === "es" ? "Buscar empresas..." : "Search companies..."} aria-label={lang === "es" ? "Buscar empresas" : "Search companies"} className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base" />
-          <button type="submit" className="h-11 rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground">{lang === "es" ? "Buscar" : "Search"}</button>
+          <Button type="submit">{L.search_btn}</Button>
           {search.q ? <a href={base} className="text-sm text-brand underline">{lang === "es" ? "Limpiar" : "Clear"}</a> : null}
         </form>
-        {r.items.length > 0 || search.letter ? (
-          <nav aria-label="A–Z" className="mb-8 flex flex-wrap gap-1 rounded-md bg-surface p-3 text-sm font-semibold [&>a]:grid [&>a]:h-8 [&>a]:min-w-8 [&>a]:place-items-center [&>a]:rounded [&>a]:px-2 [&>a:hover]:bg-background">
-            <a href={base} className={!search.letter ? "font-semibold text-brand" : "text-brand"}>{L.all}</a>
-            {"abcdefghijklmnopqrstuvwxyz".split("").map((c) => <a key={c} href={qs({ letter: c })} aria-current={search.letter === c ? "page" : undefined} className={search.letter === c ? "font-semibold text-brand" : "text-brand"}>{c.toUpperCase()}</a>)}
-          </nav>
-        ) : null}
         {r.items.length ? (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {r.items.map((c: any) => (
@@ -256,9 +254,6 @@ function SectionIndex() {
     return (
       <>
         <PageHeader title={L.partner} intro={L.partner_intro} kicker={<PartnerLabel lang={lang} />} />
-        <p className="mb-10 max-w-3xl rounded-md border-l-4 border-burgundy bg-surface p-5 text-base">{L.partner_rules}</p>
-        <h2 className="font-display mb-3 text-2xl text-brand">{L.formats}</h2>
-        <ul className="mb-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.values(L.partner_types).map((v, i) => <li key={v} className="flex items-center gap-3 rounded-md border border-divider p-4"><span className="font-display text-2xl text-burgundy">{String(i + 1).padStart(2, "0")}</span><span className="font-semibold text-brand">{v}</span></li>)}</ul>
         {r.items.length > 0 && (
           <>
             <h2 className="font-display mb-3 text-2xl text-brand">{L.partner_archive}</h2>
@@ -272,7 +267,7 @@ function SectionIndex() {
             </ul>
           </>
         )}
-        <div id="inquiry" className="rounded-md border border-divider bg-surface p-6 sm:p-10"><h2 className="font-display mb-3 text-3xl text-brand">{L.inquiry_title}</h2>
+        <div id="inquiry" className="portal-contact"><h2 className="font-display mb-3 text-3xl text-brand">{L.inquiry_title}</h2>
         {shell.settings.contact_partnerships && <p className="mb-4 text-sm">{L.footer_contact}: <a className="text-brand underline" href={`mailto:${shell.settings.contact_partnerships}`}>{shell.settings.contact_partnerships}</a></p>}
         <InquiryForm lang={lang} enabled={shell.settings.forms_enabled} countries={r.countries} /></div>
       </>
@@ -291,7 +286,7 @@ function SectionIndex() {
         <form method="get" action={base} role="search" className="mb-10 flex flex-wrap items-end gap-3 rounded-md bg-surface p-5 text-sm font-semibold">
           <label className="flex flex-1 flex-col text-sm">{L.search_label}<input name="q" type="search" defaultValue={search.q ?? ""} maxLength={80} minLength={2} className="field" /></label>
           <label className="flex flex-col text-sm">{L.all_types}<select name="type" defaultValue={r.type} className="field"><option value="all">{L.all_types}</option>{Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <button className="btn-brand">{L.search_btn}</button>
+          <Button type="submit">{L.search_btn}</Button>
         </form>
         <div aria-live="polite">
           {search.q !== undefined && r.groups === null && <p className="text-muted-foreground">{L.query_short}</p>}

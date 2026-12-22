@@ -1,3 +1,4 @@
+import { ArticleCover } from "@/components/site/ArticleCover";
 import type { ReactNode } from "react";
 import { coverUrl } from "@/lib/public/seo";
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
@@ -107,29 +108,24 @@ function Detail() {
   if (s === "news" || s === "partner") {
     const a = d.article;
     return (
-      <article className="mx-auto max-w-3xl pt-4">
-        {s === "partner" && <div className="mb-4"><PartnerLabel lang={lang} /><p className="mt-2 border border-partner bg-partner px-3 py-2 text-sm text-partner-foreground">{a.partner_disclosure || L.partner_disclosure}</p></div>}
-        <p className="eyebrow">{L.formats_map[a.format as keyof typeof L.formats_map]}</p>
-        <h1 className="font-display mt-3 text-4xl leading-[1.1] text-brand sm:text-6xl">{a.title}</h1>
-        {a.dek && <p className="mt-5 text-xl leading-relaxed text-foreground/80 sm:text-2xl">{a.dek}</p>}
-         <div className="mt-6 border-y border-divider py-4 text-sm text-muted-foreground">
-           <ArticleByline lang={lang} authorName={a.author_name} authorSlug={a.author_slug} sources={d.sources} />
-           <p className="mt-2">
-          {L.published} <time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
+      <article className="portal-article">
+        <div className="portal-article-cover">
+          <ArticleCover lang={lang} slug={a.slug} imagePath={a.image_path} alt={a.image_alt ?? ""} width={a.image_width ?? 1200} height={a.image_height ?? 800} />
+          <div className="portal-shade" /><h1>{a.title}</h1>
+        </div>
+        <div className="portal-article-inner">
+        {s === "partner" && <div className="mb-4"><PartnerLabel lang={lang} /><p className="mt-2 text-sm">{a.partner_disclosure || L.partner_disclosure}</p></div>}
+        <div className="portal-article-byline">
+          <ArticleByline lang={lang} authorName={a.author_name} authorSlug={a.author_slug} sources={d.sources} />
+          <p className="mt-2 text-xs text-muted-foreground"><time dateTime={a.published_at}>{fmtDate(a.published_at, lang)}</time>
           {a.updated_at && a.updated_at !== a.published_at && <> · {L.updated} <time dateTime={a.updated_at}>{fmtDate(a.updated_at, lang)}</time></>}
-          {alternate && Object.keys(alternate).length > 0 && <> · {L.read_in} {Object.entries(alternate).map(([l, h], i) => <span key={l}>{i > 0 && ", "}<a className="text-brand underline" href={h} hrefLang={l}>{({ en: "English", es: "Español", pt: "Português" } as Record<string, string>)[l] ?? l}</a></span>)}</>}
-           </p>
-         </div>
-        {a.image_path && (
-          <figure className="mt-8">
-            <img src={coverUrl(lang, a.slug, a.image_path)} alt={a.image_alt ?? ""} width={a.image_width ?? undefined} height={a.image_height ?? undefined} className="h-auto w-full rounded-sm border border-divider object-cover" />
-            {/^(wm|ov)\|/.test(a.image_caption ?? "") ? <CommonsCredit caption={a.image_caption} credit={a.image_credit ?? ""} lang={lang} /> : (a.image_caption || a.image_credit) && (
-              <figcaption className="mt-2 text-sm text-muted-foreground">
-                {a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit && <span>{a.image_credit}</span>}
-              </figcaption>
-            )}
-          </figure>
-        )}
+          {alternate && Object.entries(alternate).map(([l,h]) => <a key={l} href={h} hrefLang={l} className="ml-3 underline">{l.toUpperCase()}</a>)}
+          </p>
+        </div>
+        {a.image_path && (a.image_caption || a.image_credit) && <figure className="portal-photo-credit">
+          {/^(wm|ov)\|/.test(a.image_caption ?? "") ? <CommonsCredit caption={a.image_caption} credit={a.image_credit ?? ""} lang={lang} /> : <figcaption>{a.image_caption}{a.image_caption && a.image_credit && " · "}{a.image_credit}</figcaption>}
+        </figure>}
+        {a.dek && <p className="portal-article-lead">{a.dek}</p>}
         <div className="prose-article mt-8 " dangerouslySetInnerHTML={{ __html: a.body_html }} />
         {d.corrections.length > 0 && (
           <section className="mt-12 rounded-md border-l-4 border-burgundy bg-surface p-5"><h2 className="font-display text-xl text-brand">{L.corrections}</h2>
@@ -145,6 +141,8 @@ function Detail() {
           </section>
         )}
         {d.related?.length > 0 && <section className="mt-12"><SectionTitle>{L.related}</SectionTitle><ArticleList lang={lang} items={d.related} /></section>}
+        <a className="portal-back" href={path(lang)}>← {L.home}</a>
+        </div>
       </article>
     );
   }

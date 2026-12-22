@@ -1,0 +1,12 @@
+CREATE TABLE public.flask_import_records (kind text NOT NULL, original_id integer NOT NULL, payload jsonb NOT NULL, target_id uuid, target_slug text, disposition text NOT NULL DEFAULT 'pending', details jsonb NOT NULL DEFAULT '{}'::jsonb, imported_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (kind, original_id));
+GRANT SELECT ON public.flask_import_records TO authenticated;
+GRANT ALL ON public.flask_import_records TO service_role;
+ALTER TABLE public.flask_import_records ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Administrators read migration archive" ON public.flask_import_records FOR SELECT TO authenticated USING (private.role_in('{admin}'::public.user_role[]));
+COMMENT ON TABLE public.flask_import_records IS 'Sanitized external SQLite records and canonical mappings. Source status does not grant publication, media rights or language verification.';
+CREATE TABLE public.flask_import_links (original_id integer NOT NULL, language text NOT NULL, article_id uuid NOT NULL REFERENCES public.articles(id), original_slug text NOT NULL, PRIMARY KEY (original_id, language));
+GRANT SELECT ON public.flask_import_links TO anon, authenticated;
+GRANT ALL ON public.flask_import_links TO service_role;
+ALTER TABLE public.flask_import_links ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Published imported article addresses" ON public.flask_import_links FOR SELECT TO anon, authenticated USING (EXISTS (SELECT 1 FROM public.articles a WHERE a.id=article_id AND a.state IN ('published','corrected')));
+CREATE POLICY "Administrators inspect imported addresses" ON public.flask_import_links FOR SELECT TO authenticated USING (private.role_in('{admin}'::public.user_role[]));
